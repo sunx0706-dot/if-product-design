@@ -47,7 +47,10 @@ POCKET_FLOOR_T = 0.3    # 槽底厚度（背后放充电线圈）
 POCKET_WALL_T = 0.25    # 槽周围加厚的壁厚
 SHOW_CABLE = True       # 是否画出从背面接出的电源线
 SHOW_PENDANT = True     # 是否把挂坠放进槽里
-PENDANT_FACE = 'calm'   # 挂坠圆顶里的小眼睛：'' 不亮 / 'calm'（最好认）/ 'happy'（回到底座时眯眼笑）/ 'sleepy' / 'surprised'
+PENDANT_FACE = 'charging'  # 挂坠圆顶的小点阵。放在底座上时一直待机：'charging' 没充满时的充电图案 / '' 充满后黑屏；
+                           # 戴在身上时的表情：'calm' / 'happy' / 'sleepy' / 'surprised'
+PENDANT_RING = 0.0      # 挂坠灯圈亮度：放在底座上待机时不亮（0）；戴着工作时约 5
+CHAMFER = 0.3           # 槽口上沿 45° 斜倒角的宽度（3 mm）：手指从上方一勾就能把挂坠拿出来
 
 SHELL_ROUGH = 0.04      # 球壳外表面的粗糙度。定稿：亮面（0.04）；0.4 是哑光磨砂，仅供对比
 SHELL_GLOSS = 0.3       # 反光强度：1 = 普通亮面塑料，0.3 ≈ 加了防反光（AR）镀膜，0 = 完全不反光
@@ -410,7 +413,7 @@ def build():
         'rim_light': material('碗沿状态光', (1, 1, 1), emission=hex_rgb('#7FE8FF'), strength=RIM_LIGHT_BRIGHTNESS),
         'pendant': material('挂坠机身（暖白）', hex_rgb('#ECE6DC'), rough=0.38),
         'pendant_dome': material('挂坠圆顶（黑色亮面）', (0.006, 0.006, 0.008), rough=0.06),
-        'pendant_light': material('挂坠灯圈', (1, 1, 1), emission=hex_rgb('#34D399'), strength=5.0),
+        'pendant_light': material('挂坠灯圈', (0.6, 0.62, 0.6), emission=hex_rgb('#7FE8FF'), strength=PENDANT_RING),
         'board': material('电路板', hex_rgb('#2E7D4F'), rough=0.6),
         'metal': material('金属件', hex_rgb('#8AA0C0'), rough=0.3, metal=1.0),
         'part': material('零件占位', hex_rgb('#C9D1DC'), rough=0.6),
@@ -516,6 +519,21 @@ def build():
     boolean(base, boss, 'UNION')
     cutter = to_object('_槽', cylinder(pocket_r, 3.0, align_z(normal, floor_pt + normal * 1.5), segs=160), tmp, [])
     boolean(base, cutter)
+    if CHAMFER > 0:
+        # 只在上沿：一个往上偏心的斜筒，下口和槽一样大、和槽同心，越往外越往上偏，切出 45° 的斜面
+        bot_c = mouth - normal * CHAMFER
+        top_c = mouth + normal * 2.0 + in_plane * (2.0 + CHAMFER)
+        cb = bmesh.new()
+        rings = []
+        for ctr in (bot_c, top_c):
+            rings.append([cb.verts.new(ctr + pocket_r * (math.cos(a) * side + math.sin(a) * in_plane))
+                          for a in [2 * math.pi * k / 160 for k in range(160)]])
+        for k in range(160):
+            cb.faces.new((rings[0][k], rings[0][(k + 1) % 160], rings[1][(k + 1) % 160], rings[1][k]))
+        cb.faces.new(list(reversed(rings[0])))
+        cb.faces.new(rings[1])
+        bmesh.ops.recalc_face_normals(cb, faces=cb.faces)
+        boolean(base, to_object('_上沿倒角', cb, tmp, [], smooth=False))
 
     plate_z0 = CENTER_Z - FLAT_BELOW_CENTER
 

@@ -36,11 +36,35 @@ FACES = {
     'happy': ('happy', 'happy', '#FFB38A'),
     'sleepy': ('sleepy', 'sleepy', '#7E86E8'),
     'surprised': ('wide', 'wide', '#E6FBFF'),
+    'charging': (None, None, '#34D399'),     # 放在底座上、没充满：小电池按电量从下往上填满；充满后整个熄灭
 }
+CHARGE_LEVEL = 0.6
+
+
+def _charging(level):
+    """竖着的小电池：外框 5×9 颗，顶上一颗小帽，里面按电量填满（最上面一格在呼吸，这里画成半亮）。"""
+    out = {}
+    c0, c1, r0, r1 = 6, 10, 4, 12
+    for c in range(c0, c1 + 1):
+        for r in range(r0, r1 + 1):
+            if c in (c0, c1) or r in (r0, r1):
+                out[(c, r)] = 0.45
+    for c in (7, 8, 9):
+        out[(c, r0 - 1)] = 0.45
+    inner = list(range(r1 - 1, r0, -1))               # 从下往上
+    filled = level * len(inner)
+    for i, r in enumerate(inner):
+        v = 1.0 if i + 1 <= filled else (0.5 if i < filled else 0)
+        if v:
+            for c in (7, 8, 9):
+                out[(c, r)] = v
+    return out
 
 
 def cells(name):
     """{(列, 行): 亮度 0–1}，列行从 0 开始，中心是 (HALF, HALF)。"""
+    if name == 'charging':
+        return _charging(CHARGE_LEVEL)
     l, r, _ = FACES[name]
     shapes = (_eye(l, -EYE_X), _eye(r, EYE_X))
     out = {}
