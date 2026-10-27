@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=1600"><title>App 图标（渲染版）</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&amp;display=swap">
+<style>body{margin:0;background:#0B0E14;color:#EEF1F6;font-family:'Noto Sans SC',system-ui,sans-serif}
+.c{display:flex;flex-direction:column;align-items:center;gap:10px;font-size:13px;color:#8E9AAF}
+.desk{width:600px;padding:34px 30px;border-radius:36px;background:linear-gradient(160deg,#3B4A63,#1C2333 60%,#11151E);display:grid;grid-template-columns:repeat(4,1fr);gap:22px 10px}
+.app{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#fff}.ph{width:78px;height:78px;border-radius:18px;background:rgba(255,255,255,.14)}
+</style></head><body>
+<div style="width:1600px;height:900px;box-sizing:border-box;padding:64px 96px 52px;display:flex;flex-direction:column;gap:40px">
+<div><div style="font-size:14px;letter-spacing:.18em;color:#7FE8FF">工作页 · App 图标</div>
+<h2 style="margin:14px 0 0;font-size:44px;font-weight:700">App 图标 · 渲染版</h2>
+<p style="margin:10px 0 0;font-size:16px;color:#B7C1D1">用真实渲染图：深色背景，伊芙撑满宽度，上方留出空间，底座被下沿切掉；球上的高光已去掉。</p></div>
+<div style="display:flex;gap:80px;align-items:center">
+<div style="display:flex;gap:40px;align-items:flex-end">
+<div class="c"><img src="../assets/app-icon/icon_1024.png" width="260" height="260">260px</div>
+<div class="c"><img src="../assets/app-icon/icon_180.png" width="120" height="120">120px</div>
+<div class="c"><img src="../assets/app-icon/icon_120.png" width="76" height="76">76px</div>
+<div class="c"><img src="../assets/app-icon/icon_60.png" width="48" height="48">48px</div></div>
+<div class="desk">
+<script>for(let i=0;i<12;i++)document.write(i==5?'<div class="app"><img src="../assets/app-icon/icon_180.png" width="78" height="78"><span>伊芙</span></div>':'<div class="app"><div class="ph"></div><span style="opacity:.55">App</span></div>')</script>
+</div></div></div></body></html>
