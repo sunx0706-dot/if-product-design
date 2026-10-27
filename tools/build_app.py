@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_dc import main as build_dc  # noqa: E402
 from build_faces import SHELL, header, page  # noqa: E402
-from glow_faces import defs as glow_defs, face_svg  # noqa: E402
+from glow_faces import C as FACE_C, defs as glow_defs, render_layers  # noqa: E402
 from mini_faces import svg_paths  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -18,6 +18,9 @@ MUTED, TEXT, SUB, CARD, LINE = '#8E9AAF', '#EEF1F6', '#B7C1D1', '#161C28', '#232
 EXTRA_DEFS = '''<radialGradient id="apw" cx="40%" cy="32%" r="80%"><stop offset="0" stop-color="#FBF8F3"></stop><stop offset=".7" stop-color="#E6E0D6"></stop><stop offset="1" stop-color="#BDB6AB"></stop></radialGradient>
 <radialGradient id="apd" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#2E3440"></stop><stop offset=".5" stop-color="#0C0E13"></stop><stop offset="1" stop-color="#020304"></stop></radialGradient>
 <filter id="afg" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"></feGaussianBlur></filter>
+<radialGradient id="avb" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#2A303B"></stop><stop offset=".55" stop-color="#0B0D12"></stop><stop offset="1" stop-color="#020304"></stop></radialGradient>
+<filter id="avg" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"></feGaussianBlur></filter>
+<clipPath id="avc"><circle r="45"></circle></clipPath>
 '''
 
 
@@ -73,9 +76,21 @@ def button(t, color=CYAN, ghost=False):
     return f'<div style="flex: 1; text-align: center; font-size: 13px; padding: 9px 0; border-radius: 12px; {style}">{t}</div>'
 
 
+SAFE_C = {'confirm': '#FFC233', 'error': '#FF3D8B', 'mute': '#FF4D4D'}
+
+
 def ball(face, size=56, rim=None):
-    extra = f'<path d="M-41 8.75H41" stroke="{rim}" stroke-width="3.2"></path>' if rim else ''
-    return face_svg(face, size, face, extra=extra)
+    """App 头像：只取球的正脸，眼睛居中，黑色亮面 + 左上高光 + 外圈细光环。"""
+    col = SAFE_C.get(face) or FACE_C.get(face, FACE_C['calm'])
+    layers = render_layers(face, pitch=3.7, size=3.1)
+    dy = (15.5 - 11.8) * 3.7                       # 眼睛中心挪到圆心
+    eyes = ''.join(f'<path d="{d}" fill="{col}" opacity="{op:.2f}"></path>' for op, d in layers)
+    ring = rim or '#2A3345'
+    return (f'<svg viewBox="-50 -50 100 100" width="{size}" height="{size}" role="img" aria-label="伊芙头像" style="flex: 0 0 {size}px">'
+            f'<circle r="49" fill="none" stroke="{ring}" stroke-width="2" opacity="{1 if rim else .9}"></circle>'
+            f'<circle r="45" fill="url(#avb)"></circle>'
+            f'<g clip-path="url(#avc)"><g transform="translate(0 {dy:.1f})"><g filter="url(#avg)" opacity=".8">{eyes}</g>{eyes}</g></g>'
+            f'<ellipse cx="-17" cy="-25" rx="15" ry="6" transform="rotate(-32 -17 -25)" fill="#fff" opacity=".16"></ellipse></svg>')
 
 
 def pendant(face, size=40, ring=None):
