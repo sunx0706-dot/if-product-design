@@ -91,7 +91,7 @@ STATUS = ('<svg viewBox="0 0 66 12" width="66" height="12" aria-hidden="true">'
           '<rect x="41.3" y="2.8" width="16" height="7.4" rx="2" fill="#fff"></rect><path d="M64 4.6v3.8" stroke="rgba(255,255,255,.4)" stroke-width="1.4" stroke-linecap="round"></path></svg>')
 
 
-def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right='', back_label='', bg='#000'):
+def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right='', back_label='', bg='#000', light=False):
     tab_html = ''
     if tabs:
         items = [('eve', '伊芙'), ('task', '任务'), ('memory', '记忆'), ('me', '我的')]
@@ -99,7 +99,9 @@ def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right
                     'background: rgba(22,22,24,.82); backdrop-filter: saturate(180%) blur(20px); border-top: .5px solid rgba(84,84,88,.6); display: flex">'
                     + ''.join(f'<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; font-size: 9.5px; font-weight: 500; color: {CYAN if i == active else "#8E8E93"}">'
                               f'{ic(n, CYAN if i == active else "#8E8E93", 22, 1.8)}{t}</div>' for i, (n, t) in enumerate(items)) + '</div>')
-    indicator = '<div style="position: absolute; left: 50%; bottom: 7px; width: 96px; height: 4px; margin-left: -48px; border-radius: 2px; background: #fff"></div>'
+    ink = '#000' if light else '#fff'
+    indicator = f'<div style="position: absolute; left: 50%; bottom: 7px; width: 96px; height: 4px; margin-left: -48px; border-radius: 2px; background: {ink}"></div>'
+    status = STATUS.replace('#fff', ink).replace('rgba(255,255,255,.4)', 'rgba(0,0,0,.35)' if light else 'rgba(255,255,255,.4)')
     nav = ''
     if back:
         nav = (f'<div style="height: 30px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between">'
@@ -113,8 +115,8 @@ def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right
 <span style="position: absolute; left: -2px; top: 212px; width: 3px; height: 46px; border-radius: 2px 0 0 2px; background: #3A3B3F"></span>
 <span style="position: absolute; right: -2px; top: 170px; width: 3px; height: 70px; border-radius: 0 2px 2px 0; background: #3A3B3F"></span>
 <div style="width: 100%; height: 100%; border-radius: 47px; background: #000; padding: 7px; box-sizing: border-box">
-<div style="position: relative; width: 100%; height: 100%; border-radius: 40px; overflow: hidden; background: {bg}; {FONT}; color: {TEXT}">
-<div style="height: 40px; display: flex; justify-content: space-between; align-items: center; padding: 2px 24px 0 30px; font-size: 13px; font-weight: 600"><span>9:41</span>{STATUS}</div>
+<div style="position: relative; width: 100%; height: 100%; border-radius: 40px; overflow: hidden; background: {bg}; {FONT}; color: {"#1D1D1F" if light else TEXT}">
+<div style="position: relative; z-index: 2; height: 40px; display: flex; justify-content: space-between; align-items: center; padding: 2px 24px 0 30px; font-size: 13px; font-weight: 600"><span>9:41</span>{status}</div>
 <div style="position: absolute; left: 50%; top: 9px; width: 80px; height: 23px; margin-left: -40px; border-radius: 12px; background: #000; box-shadow: 0 0 0 .5px #111"></div>
 {nav}{big}
 <div style="padding: 10px 12px 72px; display: flex; flex-direction: column; gap: 10px">{body}</div>
