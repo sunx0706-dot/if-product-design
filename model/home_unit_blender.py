@@ -732,6 +732,7 @@ def setup_render(stage):
     def light(name, loc, energy, size, color=(1, 1, 1)):
         ld = bpy.data.lights.new(name, 'AREA')
         ld.energy, ld.size, ld.color = energy, size, color
+        ld.shape = 'DISK'                           # 圆形灯：球面上的高光是柔和的圆点，不像窗户
         ob = bpy.data.objects.new(name, ld)
         ob.location = loc
         ob.rotation_euler = (Vector((0, 0, 0.08)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
