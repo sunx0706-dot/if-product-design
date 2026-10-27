@@ -1,0 +1,768 @@
+# -*- coding: utf-8 -*-
+"""
+家庭版球体 · Blender 建模脚本（自动生成，请勿手改表情数据部分）
+
+用法：
+  1. 打开 Blender（4.2 或更新版本），切到顶部的「Scripting」标签页
+  2. 在文本编辑器里点「打开」，选这个文件，然后点 ▶（Run Script）
+  3. 切回「Layout」标签页；按小键盘 0 进入相机视角，按 F12 渲染
+  注意：运行时会清空当前场景，请在新建的空白文件里运行。
+
+所有尺寸单位都是厘米，改下面「参数」区的数字后重新运行即可。
+运行后在 Scripting 页的文本编辑器里切到「检查报告」可以看到间隙检查结果。
+"""
+import math
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+# ======================== 参数 ========================
+SPHERE_R = 8.0          # 球半径（球径 16）
+SHELL_T = 0.25          # 球壳厚度
+EXPOSED = 10.0          # 露出底座的高度
+BASE_H = 6.2            # 底座高度（= 露出 × 0.618）
+BASE_TOP_R = 8.3        # 底座口外半径（口径 16.6，和球差不多宽）
+BASE_CURVE = ((8.75, 4.3), (7.7, 1.6))   # 外壁曲线的两个控制点 (半径, 高度)：顺着球的弧线往下收
+BASE_BOTTOM_R = 6.0     # 底座主体下沿半径
+FOOT_R = 5.0            # 悬浮底脚半径（比主体内缩 1 cm）
+FOOT_H = 0.7            # 底脚高度（阴影缝高 7 mm）
+GLOW_BRIGHTNESS = 3.0   # 底部缝里的待机光亮度（0 = 不亮）
+WALL_T = 0.6            # 底座壁厚
+FLOOR_T = 0.6           # 底座底板厚
+LIP_DEPTH = 0.6         # 碗沿唇边厚度
+SLOT = 0.15             # 碗口与球之间的窄缝
+FLAT_BELOW_CENTER = 5.2 # 球底切平的位置：球心以下多少（藏在底座里，多切一点给底座腾出 2.4 cm 净高）
+
+LED_PITCH = 0.5         # 像素间距
+LED_SIZE = 0.36         # 单颗灯珠发光面边长
+LED_GAP = 0.15          # 灯珠到球壳内表面的距离：贴近（1.5 mm）像素方块清楚；拉远到约 5 mm 会柔化成光斑
+
+PENDANT_D = 3.8         # 挂坠直径（为了在收窄的底座上半嵌，从 Ø45 缩到 Ø38）
+PENDANT_T = 0.9         # 挂坠厚度
+POCKET_Z = 2.6          # 挂坠槽中心离桌面的高度
+POCKET_TILT = 30        # 槽口朝下倾斜的角度（顺着底座下半部的斜度）
+POCKET_DEPTH = 0.4      # 槽深：挂坠一半坐进去，另一半露在外面
+POCKET_FLOOR_T = 0.3    # 槽底厚度（背后放充电线圈）
+POCKET_WALL_T = 0.25    # 槽周围加厚的壁厚
+SHOW_CABLE = True       # 是否画出从背面接出的电源线
+SHOW_PENDANT = True     # 是否把挂坠放进槽里
+PENDANT_FACE = 'happy'  # 挂坠圆顶里的小眼睛：'' 不亮 / 'calm' / 'happy'（回到底座时眯眼笑）/ 'sleepy' / 'surprised'
+
+SHELL_ROUGH = 0.04      # 球壳外表面的粗糙度。定稿：亮面（0.04）；0.4 是哑光磨砂，仅供对比
+SHELL_GLOSS = 0.3       # 反光强度：1 = 普通亮面塑料，0.3 ≈ 加了防反光（AR）镀膜，0 = 完全不反光
+SHELL_TINT = 0.25       # 球壳透光（烟熏深浅）：越小越黑
+DIFFUSION = 0.9         # 球壳内侧扩散膜：0 = 没有膜（能看进球里），1 = 完全看不进去
+LED_BRIGHTNESS = 9.0    # 亮起像素的亮度
+RIM_LIGHT_BRIGHTNESS = 3.0   # 碗沿状态光亮度（0 = 不亮，比如待机时）
+
+FACE = 'calm'           # 球上显示的表情：calm 平静 / happy 开心 / joy 大笑 / shy 害羞 / curious 好奇 / puzzled 疑惑 / surprised 惊讶 /
+                        # sad 难过 / sleepy 困了 / focus 专注 / content 满足 / talk_b 说话 / laugh 大笑张嘴 / wow 惊讶小圆嘴 / confirm / error / mute
+SECTION = False         # True：沿中线切开，从侧面看内部结构
+EXPORT_DIR = ''         # 填一个文件夹路径（如 'C:/Users/me/Desktop/stl'）就导出球壳和底座的 STL，单位毫米
+RENDER_PATH = ''        # 填一个图片路径（如 'C:/Users/me/Desktop/render.png'）运行后直接渲染并保存
+BASE_FINISH = '暖白陶瓷'  # 底座材质。定稿：暖白陶瓷（量产用暖白哑光塑料仿陶瓷）；其余 '哑光金属' / '织物包覆' / '胡桃木' 仅供对比
+COMPARE_DIR = ''        # 填一个文件夹路径，就把四种底座各渲染一张存进去（每张一两分钟）
+TRANSPARENT_BG = False  # True：背景透明、只保留影子，出的 PNG 可以直接放进设计稿
+DECK_DIR = ''           # 填一个文件夹路径：用透明背景把几个常用表情各渲染一张，给设计稿用
+DECK_FACES = ('calm', 'happy', 'curious', 'talk_b')   # DECK_DIR 要出的表情
+# =====================================================
+
+# ---- 表情数据（由 tools/build_blender.py 从 tools/pixel_faces.py 生成） ----
+MINI_FACES = __MINI__   # 挂坠小眼睛：表情名 → [[列, 行, 亮度], 颜色]，17×17、1.6 mm 间距
+FACES = __FACES__     # 表情名 → [[列, 行, 亮度 0–1, 颜色]]（第二版：柔和光边，边缘灯珠只亮一部分）
+GRID = 32
+
+CENTER_Z = BASE_H + (EXPOSED - SPHERE_R)            # 球心离桌面的高度（碗口在球心以下 2 cm）
+RIM_Z = BASE_H
+report = []
+
+
+# ---------------- 工具函数 ----------------
+
+def srgb_to_linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def hex_rgb(h):
+    h = h.lstrip('#')
+    return tuple(srgb_to_linear(int(h[i:i + 2], 16) / 255) for i in (0, 2, 4))
+
+
+def material(name, color, rough=0.5, metal=0.0, transmission=0.0, ior=1.45, emission=None, strength=0.0):
+    m = bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True          # Blender 5 起默认就是节点材质
+    except AttributeError:
+        pass
+    bsdf = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+
+    def put(key, value):
+        if key in bsdf.inputs:
+            bsdf.inputs[key].default_value = value
+
+    put('Base Color', (*color, 1))
+    put('Roughness', rough)
+    put('Metallic', metal)
+    put('IOR', ior)
+    put('Transmission Weight', transmission)
+    put('Transmission', transmission)
+    if emission:
+        put('Emission Color', (*emission, 1))
+        put('Emission', (*emission, 1))
+        put('Emission Strength', strength)
+    m.diffuse_color = (*color, 1)
+    return m
+
+
+def shell_material():
+    """烟熏球壳：透光部分保持清晰（像素不糊），反光部分按 SHELL_ROUGH 柔化。
+    细磨砂只是外表面一层浅纹理，它改变的是反光，不应该把透过去的像素也磨糊。"""
+    m = bpy.data.materials.new('烟熏球壳')
+    try:
+        m.use_nodes = True
+    except AttributeError:
+        pass
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    mix = nt.nodes.new('ShaderNodeMixShader')
+    fres = nt.nodes.new('ShaderNodeFresnel')
+    fres.inputs['IOR'].default_value = 1.49
+    refr = nt.nodes.new('ShaderNodeBsdfRefraction')
+    refr.inputs['Color'].default_value = (SHELL_TINT, SHELL_TINT * 1.03, SHELL_TINT * 1.08, 1)
+    refr.inputs['Roughness'].default_value = 0.0
+    refr.inputs['IOR'].default_value = 1.0      # 薄壳：不让整颗球像透镜一样把像素放大变形
+    try:
+        gloss = nt.nodes.new('ShaderNodeBsdfGlossy')
+    except RuntimeError:
+        gloss = nt.nodes.new('ShaderNodeBsdfAnisotropic')
+    gloss.inputs['Roughness'].default_value = SHELL_ROUGH
+    gloss_amt = nt.nodes.new('ShaderNodeMath')
+    gloss_amt.operation = 'MULTIPLY'
+    gloss_amt.inputs[1].default_value = SHELL_GLOSS
+    nt.links.new(fres.outputs['Fac'], gloss_amt.inputs[0])
+    nt.links.new(gloss_amt.outputs[0], mix.inputs[0])
+    nt.links.new(refr.outputs[0], mix.inputs[1])
+    nt.links.new(gloss.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs['Surface'])
+    m.diffuse_color = (0.05, 0.055, 0.06, 1)
+    return m
+
+
+def diffuser_material():
+    """球壳内侧的扩散膜：一部分光被打散（看不到里面的结构），一部分直接透过（像素保持轮廓）。"""
+    m = bpy.data.materials.new('扩散膜')
+    try:
+        m.use_nodes = True
+    except AttributeError:
+        pass
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    mix = nt.nodes.new('ShaderNodeMixShader')
+    mix.inputs[0].default_value = DIFFUSION
+    clear = nt.nodes.new('ShaderNodeBsdfTransparent')
+    soft = nt.nodes.new('ShaderNodeBsdfTranslucent')
+    soft.inputs['Color'].default_value = (0.6, 0.6, 0.62, 1)
+    nt.links.new(clear.outputs[0], mix.inputs[1])
+    nt.links.new(soft.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs['Surface'])
+    m.diffuse_color = (0.05, 0.055, 0.06, 1)
+    return m
+
+
+def base_material(finish):
+    """底座的四种候选材质。"""
+    if finish == '暖白陶瓷':
+        return material('底座 · 暖白陶瓷', hex_rgb('#ECE6DC'), rough=0.38)
+    if finish == '哑光金属':
+        return material('底座 · 哑光金属', hex_rgb('#5A606A'), rough=0.42, metal=1.0)
+    m = material(f'底座 · {finish}', (0.5, 0.5, 0.5), rough=0.6)
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    coord = nt.nodes.new('ShaderNodeTexCoord')
+    if finish == '织物包覆':
+        bsdf.inputs['Base Color'].default_value = (*hex_rgb('#7D828A'), 1)
+        bsdf.inputs['Roughness'].default_value = 0.95
+        for key in ('Sheen Weight', 'Sheen'):
+            if key in bsdf.inputs:
+                bsdf.inputs[key].default_value = 0.6
+        noise = nt.nodes.new('ShaderNodeTexNoise')
+        noise.inputs['Scale'].default_value = 900
+        noise.inputs['Detail'].default_value = 2
+        bump = nt.nodes.new('ShaderNodeBump')
+        bump.inputs['Strength'].default_value = 0.35
+        nt.links.new(coord.outputs['Object'], noise.inputs['Vector'])
+        nt.links.new(noise.outputs['Fac'], bump.inputs['Height'])
+        nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+    elif finish == '胡桃木':
+        bsdf.inputs['Roughness'].default_value = 0.5
+        wave = nt.nodes.new('ShaderNodeTexWave')
+        wave.wave_type = 'BANDS'
+        wave.bands_direction = 'Z'
+        wave.inputs['Scale'].default_value = 140     # 物体坐标是米：约 4–5 mm 一道木纹
+        wave.inputs['Distortion'].default_value = 4
+        wave.inputs['Detail'].default_value = 3
+        ramp = nt.nodes.new('ShaderNodeValToRGB')
+        ramp.color_ramp.elements[0].color = (*hex_rgb('#3A2416'), 1)
+        ramp.color_ramp.elements[1].color = (*hex_rgb('#6E4B32'), 1)
+        nt.links.new(coord.outputs['Object'], wave.inputs['Vector'])
+        nt.links.new(wave.outputs['Fac'], ramp.inputs['Fac'])
+        nt.links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
+    else:
+        raise ValueError(f'不认识的底座材质：{finish}')
+    return m
+
+
+def collection(name, parent=None):
+    c = bpy.data.collections.new(name)
+    (parent or bpy.context.scene.collection).children.link(c)
+    return c
+
+
+def to_object(name, bm, coll, mats, smooth=True, sharp_angle=35):
+    if smooth:
+        for f in bm.faces:
+            f.smooth = True
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for m in mats:
+        me.materials.append(m)
+    if smooth:
+        try:
+            me.set_sharp_from_angle(angle=math.radians(sharp_angle))
+        except AttributeError:
+            me.use_auto_smooth = True
+    ob = bpy.data.objects.new(name, me)
+    coll.objects.link(ob)
+    return ob
+
+
+def apply_modifiers(ob):
+    mats = list(ob.data.materials)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    if not me.materials:
+        for m in mats:
+            me.materials.append(m)
+    old = ob.data
+    ob.modifiers.clear()
+    ob.data = me
+    bpy.data.meshes.remove(old)
+
+
+def boolean(ob, cutter, op='DIFFERENCE'):
+    """布尔运算。结果为空（或面数异常变少）时换另一种算法重试；都失败就保留原样并写进检查报告，
+    避免出现「整个底座消失」的情况。"""
+    backup = ob.data.copy()
+    before = len(ob.data.polygons)
+    for solver in ('EXACT', 'FLOAT', 'FAST', 'MANIFOLD'):
+        mod = ob.modifiers.new('bool', 'BOOLEAN')
+        mod.operation = op
+        mod.object = cutter
+        try:
+            mod.solver = solver
+        except TypeError:
+            ob.modifiers.remove(mod)
+            continue
+        apply_modifiers(ob)
+        if len(ob.data.polygons) >= max(8, before // 4):
+            bpy.data.meshes.remove(backup)
+            return True
+        broken = ob.data
+        ob.data = backup.copy()
+        bpy.data.meshes.remove(broken)
+    ob.data = backup
+    report.append(f'⚠ {ob.name} 和 {cutter.name} 的布尔运算失败，已跳过这一步（模型其余部分正常）')
+    return False
+
+
+def revolve(profile, segs=128, matrix=None):
+    """把 (r, z) 轮廓绕 Z 轴旋转一圈。"""
+    bm = bmesh.new()
+    rings = []
+    for i in range(segs):
+        a = 2 * math.pi * i / segs
+        rings.append([bm.verts.new((r * math.cos(a), r * math.sin(a), z)) for r, z in profile])
+    n = len(profile)
+    for i in range(segs):
+        A, B = rings[i], rings[(i + 1) % segs]
+        for j in range(n):
+            k = (j + 1) % n
+            try:
+                bm.faces.new((A[j], B[j], B[k], A[k]))
+            except ValueError:
+                pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if matrix:
+        bmesh.ops.transform(bm, matrix=matrix, verts=bm.verts)
+    return bm
+
+
+def ring(r, z, minor, segs=128):
+    pts = [(r + minor * math.cos(2 * math.pi * i / 16), z + minor * math.sin(2 * math.pi * i / 16)) for i in range(16)]
+    return revolve(pts, segs)
+
+
+def cylinder(radius, depth, matrix, segs=64, bm=None):
+    bm = bm or bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs,
+                          radius1=radius, radius2=radius, depth=depth, matrix=matrix)
+    return bm
+
+
+def box(size, matrix):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0, matrix=matrix @ Matrix.Diagonal((*size, 1)))
+    return bm
+
+
+def align_z(direction, location):
+    """把 Z 轴转到 direction 方向，放到 location。"""
+    rot = Vector((0, 0, 1)).rotation_difference(Vector(direction).normalized()).to_matrix().to_4x4()
+    return Matrix.Translation(location) @ rot
+
+
+def truncated_sphere(radius, cut_z_local):
+    """球心在原点、在 cut_z_local 处切掉下部的开口球面。"""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=128, v_segments=64, radius=radius)
+    geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, cut_z_local), plane_no=(0, 0, 1), clear_inner=True)
+    return bm
+
+
+# ---------------- 底座轮廓 ----------------
+
+def bezier(t, p0, p1, p2, p3):
+    u = 1 - t
+    return tuple(u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * d for a, b, c, d in zip(p0, p1, p2, p3))
+
+
+# 外壁曲线和平面稿一致：(口外沿) → (底面边)
+OUTER = [bezier(i / 64, (BASE_TOP_R, BASE_H), BASE_CURVE[0], BASE_CURVE[1], (BASE_BOTTOM_R, FOOT_H)) for i in range(65)]
+
+
+def outer_r(z):
+    pts = sorted(OUTER, key=lambda p: p[1])
+    for (r0, z0), (r1, z1) in zip(pts, pts[1:]):
+        if z0 <= z <= z1:
+            return r0 + (r1 - r0) * (z - z0) / (z1 - z0 or 1)
+    return pts[-1][0] if z > pts[-1][1] else pts[0][0]
+
+
+def sphere_r_at(z):
+    dz = z - CENTER_Z
+    return math.sqrt(max(0.0, SPHERE_R ** 2 - dz ** 2))
+
+
+def inner_r(z):
+    """底座内壁：外壁往里一个壁厚；离球太近时让壁变薄一点，但始终在外壁里面。"""
+    return max(outer_r(z) - WALL_T, min(sphere_r_at(z) + 0.2, outer_r(z) - 0.25))
+
+
+def base_profile():
+    opening = sphere_r_at(RIM_Z) + SLOT
+    lip_bottom = BASE_H - LIP_DEPTH
+    shelf = FOOT_H + WALL_T
+    prof = [(0.0, 0.0), (FOOT_R, 0.0), (FOOT_R, FOOT_H)]    # 底脚：底面、侧面
+    prof += [(r, z) for r, z in reversed(OUTER)]            # 主体外壁：从下沿到口
+    prof += [(opening, BASE_H), (opening, lip_bottom)]      # 口沿上表面、唇边内侧
+    steps = 40
+    for i in range(steps + 1):                               # 内壁：从唇边下面到主体底板
+        z = lip_bottom - (lip_bottom - shelf) * i / steps
+        prof.append((inner_r(z), z))
+    prof += [(FOOT_R - WALL_T, shelf), (FOOT_R - WALL_T, FLOOR_T), (0.0, FLOOR_T)]   # 底脚内腔（电机放在这里）
+    return prof, opening
+
+
+# ---------------- 主流程 ----------------
+
+def clear_scene():
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob, do_unlink=True)
+    for c in list(bpy.data.collections):
+        bpy.data.collections.remove(c)
+    for block in (bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras):
+        for item in list(block):
+            if item.users == 0:
+                block.remove(item)
+
+
+def build():
+    clear_scene()
+    sc = bpy.context.scene
+    sc.unit_settings.system = 'METRIC'
+    sc.unit_settings.length_unit = 'CENTIMETERS'
+
+    M = {
+        'shell': shell_material(),
+        'diffuser': diffuser_material(),
+        'carrier': material('灯板（黑）', (0.008, 0.008, 0.01), rough=0.8),
+        'led_off': material('灯珠（不亮）', (0.008, 0.008, 0.01), rough=0.8),   # 和灯板一样纯黑，避免正面出现一圈色差
+        'base': base_material(BASE_FINISH),
+        'felt': material('毛毡唇边', (0.02, 0.02, 0.022), rough=1.0),
+        'rim_light': material('碗沿状态光', (1, 1, 1), emission=hex_rgb('#7FE8FF'), strength=RIM_LIGHT_BRIGHTNESS),
+        'pendant': material('挂坠机身（暖白）', hex_rgb('#ECE6DC'), rough=0.38),
+        'pendant_dome': material('挂坠圆顶（黑色亮面）', (0.006, 0.006, 0.008), rough=0.06),
+        'pendant_light': material('挂坠灯圈', (1, 1, 1), emission=hex_rgb('#34D399'), strength=5.0),
+        'board': material('电路板', hex_rgb('#2E7D4F'), rough=0.6),
+        'metal': material('金属件', hex_rgb('#8AA0C0'), rough=0.3, metal=1.0),
+        'part': material('零件占位', hex_rgb('#C9D1DC'), rough=0.6),
+        'psu': material('电源占位', hex_rgb('#E58A5A'), rough=0.6),
+        'floor': material('桌面', (0.012, 0.013, 0.016), rough=0.6),
+    }
+
+    body = collection('外观')
+    inner = collection('内部结构')
+    tmp = collection('_临时')
+    center = Vector((0, 0, CENTER_Z))
+    cut_local = -FLAT_BELOW_CENTER
+
+    # 球壳：开口球面 + 实体化（向内加厚），底部切平
+    shell = to_object('球壳', truncated_sphere(SPHERE_R, cut_local), body, [M['shell']])
+    shell.location = center
+    sol = shell.modifiers.new('厚度', 'SOLIDIFY')
+    sol.thickness = SHELL_T
+    sol.offset = -1
+    sol.use_rim = True
+    apply_modifiers(shell)
+
+    # 球底板（球体底部切平后的封板，转轴固定在这里）
+    plate_r = math.sqrt(max(0.0, (SPHERE_R - SHELL_T) ** 2 - FLAT_BELOW_CENTER ** 2))
+    to_object('球底板', cylinder(plate_r, SHELL_T, Matrix.Translation((0, 0, CENTER_Z - FLAT_BELOW_CENTER + SHELL_T / 2))),
+              body, [M['carrier']], smooth=False)
+
+    # 扩散膜：贴在球壳内侧
+    diffuser = to_object('扩散膜', truncated_sphere(SPHERE_R - SHELL_T - 0.01, cut_local), body, [M['diffuser']])
+    diffuser.location = center
+
+    # 灯板：灯珠后面的黑色球面，挡住内部
+    led_r = SPHERE_R - SHELL_T - LED_GAP
+    carrier = to_object('灯板', truncated_sphere(led_r - 0.06, cut_local), body, [M['carrier']])
+    carrier.location = center
+
+    # 像素：按 5 mm 网格投影到球面正面，只铺露出底座的部分
+    lit = {}
+    for c, r, v, col in FACES.get(FACE, []):              # 同一颗像素有多层时（如脸红）取更亮的
+        if v > lit.get((c, r), (0, ''))[0]:
+            lit[(c, r)] = (v, col)
+    led_mats = [M['led_off']]
+    mat_index = {}
+
+    def led_material(v, col):
+        level = max(1, round(v * 6))                         # 亮度分 6 档
+        key = (col, level)
+        if key not in mat_index:
+            mat_index[key] = len(led_mats)
+            led_mats.append(material(f'灯珠 {col} {level}/6', (1, 1, 1), emission=hex_rgb(col), strength=LED_BRIGHTNESS * level / 6))
+        return mat_index[key]
+
+    bm = bmesh.new()
+    count = lit_count = 0
+    for c in range(GRID):
+        for r in range(GRID):
+            x = (c - GRID / 2 + 0.5) * LED_PITCH
+            zc = -(r - GRID / 2 + 0.5) * LED_PITCH
+            if x * x + zc * zc >= led_r ** 2 * 0.92 or CENTER_Z + zc < RIM_Z + 0.2:
+                continue
+            p = Vector((x, -math.sqrt(led_r ** 2 - x * x - zc * zc), zc))
+            n = p.normalized()
+            u = Vector((0, 0, 1)).cross(n).normalized()
+            v = n.cross(u)
+            s = LED_SIZE / 2
+            vs = [bm.verts.new(p + n * 0.01 + a * u * s + b * v * s) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            f = bm.faces.new(vs)
+            on = (c, r) in lit
+            f.material_index = led_material(*lit[(c, r)]) if on else 0
+            count += 1
+            lit_count += on
+    leds = to_object('像素（正面）', bm, body, led_mats, smooth=False)
+    leds.location = center
+    report.append(f'正面可见像素：{count} 颗（其中亮起 {lit_count} 颗，表情：{FACE}）')
+
+    # 底座
+    prof, opening = base_profile()
+    base = to_object('底座', revolve(prof), body, [M['base']])
+    report.append(f'底座网格：{len(base.data.polygons)} 个面' + ('' if len(base.data.polygons) > 100 else '（⚠ 生成异常）'))
+
+    # 挂坠半嵌槽：槽口平面先放在外壁上，再往里推到整圈槽边都在外壁里面
+    pocket_r = PENDANT_D / 2 + 0.05
+    rim_r = pocket_r + POCKET_WALL_T
+    tilt = math.radians(POCKET_TILT)
+    normal = Vector((0, -math.cos(tilt), -math.sin(tilt)))        # 朝前、朝下
+    side = Vector((1, 0, 0))
+    in_plane = normal.cross(side).normalized()
+    surface = Vector((0, -outer_r(POCKET_Z), POCKET_Z))
+
+    def ring_pts(center, radius, back=0.0, count=72):
+        return [center + radius * (math.cos(a) * side + math.sin(a) * in_plane) - normal * back
+                for a in [2 * math.pi * k / count for k in range(count)]]
+
+    inset = -1.0
+    while inset < 3.0:
+        mouth = surface - normal * inset
+        if all(p.z > FOOT_H + 0.05 and math.hypot(p.x, p.y) - outer_r(p.z) < -0.02 for p in ring_pts(mouth, rim_r)):
+            break
+        inset += 0.02
+    floor_pt = mouth - normal * (POCKET_DEPTH + 0.05)
+    boss_len = POCKET_DEPTH + 0.05 + POCKET_FLOOR_T
+    boss = to_object('_槽加厚', cylinder(rim_r, boss_len, align_z(normal, mouth - normal * boss_len / 2), segs=160), tmp, [])
+    boolean(base, boss, 'UNION')
+    cutter = to_object('_槽', cylinder(pocket_r, 3.0, align_z(normal, floor_pt + normal * 1.5), segs=160), tmp, [])
+    boolean(base, cutter)
+
+    plate_z0 = CENTER_Z - FLAT_BELOW_CENTER
+
+    def clearance(p):
+        if p.z >= plate_z0:
+            return (p - Vector((0, 0, CENTER_Z))).length - SPHERE_R
+        return math.hypot(max(0.0, math.hypot(p.x, p.y) - sphere_r_at(plate_z0)), plate_z0 - p.z)
+
+    back_gap = min(clearance(p) for p in ring_pts(mouth, rim_r, boss_len) + [mouth - normal * boss_len])
+    center_out = PENDANT_T - POCKET_DEPTH - inset                 # 外壁在这里鼓出来，中间凸出得少
+    edge_out = PENDANT_T - POCKET_DEPTH
+    report.append(f'挂坠槽：挂坠 Ø{PENDANT_D * 10:.0f}×{PENDANT_T * 10:.0f} mm，槽口朝下 {POCKET_TILT}°，从外壁量下去约 {(POCKET_DEPTH + inset) * 10:.0f} mm 深；'
+                  f'挂坠中间{"凸出" if center_out >= 0 else "低于"}外壁 {abs(center_out) * 10:.1f} mm，边缘凸出约 {edge_out * 10:.0f} mm；槽背面离球 {back_gap * 10:.1f} mm')
+    if back_gap < 0.2:
+        report.append('⚠ 槽背面离球不到 2 mm，可减小 POCKET_DEPTH、挂坠尺寸，或调 POCKET_Z / POCKET_TILT')
+
+    # 出声孔：藏在底部阴影缝里（主体底面一圈）
+    holes = bmesh.new()
+    hole_r = (FOOT_R + BASE_BOTTOM_R) / 2
+    for i in range(48):
+        a = 2 * math.pi * i / 48
+        cylinder(0.1, 1.0, Matrix.Translation((hole_r * math.cos(a), hole_r * math.sin(a), FOOT_H)), segs=12, bm=holes)
+    hole_ob = to_object('_出声孔', holes, tmp, [], smooth=False)
+    boolean(base, hole_ob)
+
+    # 底部缝里的待机光：洒到桌面上
+    if GLOW_BRIGHTNESS > 0:
+        M['glow'] = material('底部待机光', (1, 1, 1), emission=hex_rgb('#7FE8FF'), strength=GLOW_BRIGHTNESS)
+        to_object('底部待机光', ring(FOOT_R + 0.2, FOOT_H - 0.05, 0.05), body, [M['glow']])
+
+    # 碗沿：毛毡唇边、状态光、麦克风孔
+    to_object('毛毡唇边', ring(opening + 0.02, BASE_H - 0.08, 0.1), body, [M['felt']])
+    # 状态光在碗沿外侧边缘、比顶面低一点：朝外打，球面照不到它，不会在亮面球壳上留下倒影
+    rim_z = BASE_H - 0.12
+    to_object('碗沿状态光', ring(outer_r(rim_z) + 0.01, rim_z, 0.05), body, [M['rim_light']])
+    for i in range(6):
+        a = 2 * math.pi * i / 6 + math.pi / 2
+        rr = (opening + BASE_TOP_R) / 2
+        to_object(f'麦克风孔 {i + 1}', cylinder(0.07, 0.04, Matrix.Translation((rr * math.cos(a), rr * math.sin(a), BASE_H + 0.01)), 16),
+                  body, [M['felt']], smooth=False)
+
+    # 挂坠（半嵌在槽里）
+    if SHOW_PENDANT:
+        # 小伊芙：暖白机身（6 mm）+ 黑色亮面圆顶（3 mm，本身是按键）+ 交界处一圈状态灯
+        body_t = PENDANT_T - 0.3
+        back = floor_pt + normal * 0.05
+        dome_r = PENDANT_D / 2 * 0.74
+        to_object('挂坠机身', revolve([(0, 0), (PENDANT_D / 2 - 0.1, 0), (PENDANT_D / 2, 0.1), (PENDANT_D / 2, body_t - 0.12),
+                                      (PENDANT_D / 2 - 0.12, body_t), (dome_r + 0.12, body_t), (0, body_t)], 128, align_z(normal, back)),
+                  body, [M['pendant']])
+        cap_h = 0.3                                                   # 圆顶高 3 mm：一段球冠
+        cap_R = (dome_r ** 2 + cap_h ** 2) / (2 * cap_h)
+        cap = [(dome_r * i / 24, body_t + cap_h - (cap_R - math.sqrt(cap_R ** 2 - (dome_r * i / 24) ** 2))) for i in range(25)]
+        to_object('挂坠圆顶（按键）', revolve(cap + [(0, body_t)], 128, align_z(normal, back)), body, [M['pendant_dome']])
+        to_object('挂坠灯圈', revolve([(dome_r + 0.06 + 0.04 * math.cos(2 * math.pi * i / 12), body_t + 0.01 + 0.04 * math.sin(2 * math.pi * i / 12))
+                                       for i in range(12)], 128, align_z(normal, back)), body, [M['pendant_light']])
+        if PENDANT_FACE in MINI_FACES:
+            mtx = align_z(normal, back)
+            up = mtx.to_3x3().inverted() @ Vector((0, 0, 1))
+            up.z = 0
+            up.normalize()
+            right = up.cross(Vector((0, 0, 1)))
+            cells, col = MINI_FACES[PENDANT_FACE]
+            mbm = bmesh.new()
+            pitch, half = 0.16, 8
+            for c, r, v in cells:
+                px, py = (c - half) * pitch, (r - half) * pitch
+                rho = math.hypot(px, py)
+                z = body_t + cap_h - (cap_R - math.sqrt(max(0.0, cap_R ** 2 - rho ** 2))) + 0.004
+                ctr = right * px - up * py + Vector((0, 0, z))
+                h = pitch * 0.4
+                vs = [mbm.verts.new(ctr + a * right * h + b * up * h) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                mbm.faces.new(vs).material_index = led_material(v, col)
+            bmesh.ops.transform(mbm, matrix=mtx, verts=mbm.verts)
+            to_object('挂坠小眼睛', mbm, body, led_mats, smooth=False)
+
+    # ---------- 内部结构（占位尺寸，等零件选型后替换） ----------
+    plate_z = CENTER_Z - FLAT_BELOW_CENTER
+    board_z = plate_z + 0.6
+    board_r = sphere_r_at(board_z) - SHELL_T - 0.4
+    to_object('主控板', cylinder(board_r, 0.16, Matrix.Translation((0, 0, board_z))), inner, [M['board']], smooth=False)
+    motor_h, ring_h = 0.5, 0.7
+    to_object('扁平电机 Ø4.2', cylinder(2.1, motor_h, Matrix.Translation((0, 0, FLOOR_T + motor_h / 2))), inner, [M['metal']])
+    to_object('滑环 Ø2', cylinder(1.0, ring_h, Matrix.Translation((0, 0, FLOOR_T + motor_h + ring_h / 2))), inner, [M['part']])
+    to_object('空心转轴', cylinder(0.4, board_z - FLOOR_T, Matrix.Translation((0, 0, (board_z + FLOOR_T) / 2))), inner, [M['metal']])
+    shelf = FOOT_H + WALL_T
+    spk_r, spk_h = 2.0, 1.5                                        # Ø40 全频扬声器，朝下发声，声音从底部缝里的出声孔出去
+    to_object('扬声器 Ø40（朝下）', cylinder(spk_r, spk_h, Matrix.Translation((-4.0, 0, shelf + spk_h / 2))), inner, [M['part']])
+    psu = (2.5, 5.0, 1.5)                                          # 内置电源模块（15–20 W 薄款）
+    to_object('电源模块 5×2.5×1.5', box(psu, Matrix.Translation((4.2, 0, shelf + psu[2] / 2))), inner, [M['psu']], smooth=False)
+    to_object('充电线圈', cylinder(pocket_r - 0.4, 0.2, align_z(normal, floor_pt - normal * (POCKET_FLOOR_T / 2))), inner, [M['metal']])
+    mic_z = BASE_H - LIP_DEPTH - 0.3
+    mic_r = inner_r(mic_z) - 0.13
+    to_object('环形麦克风板', ring(mic_r, mic_z, 0.12), inner, [M['board']])
+    report.append(f'扬声器与球底板间隙 {(plate_z - shelf - spk_h) * 10:.0f} mm；电源模块与球底板间隙 {(plate_z - shelf - psu[2]) * 10:.0f} mm；'
+                  f'麦克风板与球面间隙 {(mic_r - 0.12 - sphere_r_at(mic_z)) * 10:.1f} mm')
+    spk_out = 4.0 + spk_r
+    psu_corner = math.hypot(4.2 + psu[0] / 2, psu[1] / 2)
+    wall = inner_r(shelf)
+    report.append(f'扬声器外缘离内壁 {(wall - spk_out) * 10:.0f} mm，电源模块角离内壁 {(wall - psu_corner) * 10:.0f} mm')
+    eye_row = 7 + 8 / 2 - 0.5
+    cam_zc = -(eye_row - GRID / 2 + 0.5) * LED_PITCH
+    cam_y = -math.sqrt((led_r - 0.5) ** 2 - cam_zc ** 2)
+    to_object('隐藏摄像头', box((0.8, 0.6, 0.8), Matrix.Translation((0, cam_y, CENTER_Z + cam_zc))), inner, [M['carrier']], smooth=False)
+
+    # ---------- 剖面 ----------
+    if SECTION:
+        cut = to_object('_剖切', box((40, 40, 40), Matrix.Translation((20, 0, 10))), tmp, [], smooth=False)
+        for ob in (shell, diffuser, carrier, base):
+            boolean(ob, cut)
+
+    # 电源接口：底脚背面，藏在阴影缝里，从正面看不到
+    port = to_object('_电源口', box((1.0, 1.2, 0.45), Matrix.Translation((0, FOOT_R, 0.32))), tmp, [], smooth=False)
+    boolean(base, port)
+    if SHOW_CABLE:
+        M['cable'] = material('电源线', (0.02, 0.02, 0.022), rough=0.6)
+        to_object('电源线', cylinder(0.22, 25.0, align_z((0, 1, 0), Vector((0, FOOT_R - 0.3 + 12.5, 0.24))), segs=24), body, [M['cable']])
+    report.append('电源：插墙上插座（内置电源模块，无需外置适配器），接口在底脚背面的阴影缝里')
+
+    # 布尔运算后重新整理底座的光滑着色，避免挖槽周围出现发虚的色块
+    base.data.polygons.foreach_set('use_smooth', [True] * len(base.data.polygons))
+    try:
+        base.data.set_sharp_from_angle(angle=math.radians(30))
+    except AttributeError:
+        base.data.use_auto_smooth = True
+        base.data.auto_smooth_angle = math.radians(30)
+    wn = base.modifiers.new('加权法线', 'WEIGHTED_NORMAL')
+    wn.keep_sharp = True
+
+    # 清理临时物体
+    for ob in list(tmp.objects):
+        bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.data.collections.remove(tmp)
+
+    # 统一换算成米（Blender 默认单位），灯光和相机按米设置
+    for ob in list(body.objects) + list(inner.objects):
+        ob.data.transform(Matrix.Scale(0.01, 4))
+        ob.location *= 0.01
+
+    # 桌面
+    stage = collection('场景')
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=1.5)
+    floor = to_object('桌面', bm, stage, [M['floor']], smooth=False)
+    if TRANSPARENT_BG:
+        floor.is_shadow_catcher = True          # 只留影子，桌面本身透明
+
+    setup_render(stage)
+
+    # ---------- 检查报告 ----------
+    slot = opening - sphere_r_at(RIM_Z)
+    inner_gap = plate_z - FLOOR_T
+    report.insert(0, f'底座材质：{BASE_FINISH}')
+    report.insert(0, f'整机总高 {CENTER_Z + SPHERE_R:.1f} cm，底座高 {BASE_H} cm，露出 {EXPOSED} cm，比例 {BASE_H / EXPOSED:.3f}')
+    report.append(f'碗口窄缝：{slot * 10:.1f} mm；球底切平后距底板 {inner_gap:.1f} cm（电机 {motor_h} + 滑环 {ring_h} = {motor_h + ring_h:.1f} cm）')
+    if motor_h + ring_h > inner_gap:
+        report.append('⚠ 电机和滑环叠起来比球底下的空间高，需要改成滑环穿过电机中心，或把底座加高')
+    report.append(f'球底切平处直径 {2 * sphere_r_at(plate_z):.1f} cm；主控板直径约 {2 * board_r:.1f} cm')
+    report.append('内部零件都是占位尺寸（扬声器 Ø40、电机 Ø42、滑环 Ø20、电源模块 5×2.5×1.5），选型后需要替换')
+    if EXPORT_DIR:
+        export_stl([shell, base])
+    text = bpy.data.texts.get('检查报告') or bpy.data.texts.new('检查报告')
+    text.from_string('\n'.join(report))
+    print('\n'.join(report))
+
+    if RENDER_PATH:
+        sc.render.filepath = RENDER_PATH
+        bpy.ops.render.render(write_still=True)
+
+
+def setup_render(stage):
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = 128
+    try:
+        sc.cycles.use_denoising = True
+    except AttributeError:
+        pass
+    sc.render.resolution_x, sc.render.resolution_y = 1600, 1200
+    sc.render.film_transparent = TRANSPARENT_BG
+    sc.render.image_settings.file_format = 'PNG'
+    sc.render.image_settings.color_mode = 'RGBA' if TRANSPARENT_BG else 'RGB'
+    sc.view_settings.view_transform = 'AgX' if 'AgX' in [i.identifier for i in sc.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Filmic'
+
+    world = sc.world or bpy.data.worlds.new('World')
+    sc.world = world
+    try:
+        world.use_nodes = True
+    except AttributeError:
+        pass
+    bg = world.node_tree.nodes.get('Background') if world.node_tree else None
+    if bg:
+        bg.inputs[0].default_value = (0.004, 0.005, 0.008, 1)
+        bg.inputs[1].default_value = 1.0
+
+    def light(name, loc, energy, size, color=(1, 1, 1)):
+        ld = bpy.data.lights.new(name, 'AREA')
+        ld.energy, ld.size, ld.color = energy, size, color
+        ob = bpy.data.objects.new(name, ld)
+        ob.location = loc
+        ob.rotation_euler = (Vector((0, 0, 0.08)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        stage.objects.link(ob)
+
+    light('主光', (-0.6, -0.55, 0.95), 70, 0.22)
+    light('轮廓光', (0.35, 0.4, 0.35), 30, 0.3, (0.8, 0.9, 1.0))
+    light('补光', (0.6, -0.45, 0.15), 10, 0.6)
+
+    cd = bpy.data.cameras.new('相机')
+    cd.lens = 85
+    cam = bpy.data.objects.new('相机', cd)
+    if SECTION:
+        cam.location = (0.62, -0.18, 0.13)
+    else:
+        cam.location = (0.0, -0.66, 0.24)
+    cam.rotation_euler = (Vector((0, 0, 0.078)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    stage.objects.link(cam)
+    sc.camera = cam
+
+
+def export_stl(objs):
+    import os
+    os.makedirs(EXPORT_DIR, exist_ok=True)
+    for ob in objs:
+        bpy.ops.object.select_all(action='DESELECT')
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        path = os.path.join(EXPORT_DIR, f'{ob.name}.stl')
+        try:
+            bpy.ops.wm.stl_export(filepath=path, export_selected_objects=True, global_scale=1000)
+        except AttributeError:
+            bpy.ops.export_mesh.stl(filepath=path, use_selection=True, global_scale=1000)
+        report.append(f'已导出 {path}（单位毫米）')
+
+
+if DECK_DIR:
+    import os
+    os.makedirs(DECK_DIR, exist_ok=True)
+    TRANSPARENT_BG = True
+    for FACE in DECK_FACES:
+        build()
+        bpy.context.scene.render.filepath = os.path.join(DECK_DIR, f'设计稿_{FACE}.png')
+        bpy.ops.render.render(write_still=True)
+elif COMPARE_DIR:
+    import os
+    os.makedirs(COMPARE_DIR, exist_ok=True)
+    for BASE_FINISH in ('哑光金属', '暖白陶瓷', '织物包覆', '胡桃木'):
+        build()
+        bpy.context.scene.render.filepath = os.path.join(COMPARE_DIR, f'底座_{BASE_FINISH}.png')
+        bpy.ops.render.render(write_still=True)
+else:
+    build()

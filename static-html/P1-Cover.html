@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1600">
+<title>封面</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+<style>body{background:#0B0E14}</style>
+</head>
+<body>
+<div style="width: 1600px; height: 900px; position: relative; overflow: hidden; display: flex; background: #0B0E14; color: #EEF1F6; font-family: 'Noto Sans SC', system-ui, sans-serif">
+<div style="flex: 0 0 700px; box-sizing: border-box; padding: 88px 0 80px 96px; display: flex; flex-direction: column; justify-content: space-between; position: relative; z-index: 1">
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; letter-spacing: 0.18em; color: #8E9AAF">伊芙 IF（暂定名） · 概念设计稿 · 2026.10</div>
+<div style="display: flex; flex-direction: column; gap: 28px">
+<h1 style="margin: 0; font-size: 92px; line-height: 1.08; font-weight: 700; letter-spacing: -0.01em">一个代理，<br>两个身体</h1>
+<p style="margin: 0; font-size: 22px; line-height: 1.7; color: #B7C1D1; max-width: 540px; font-weight: 300">家里一颗会转身看向你、会回应你的像素球；出门一枚挂在胸前的语音挂坠。同一个账号、同一份记忆、同一个代理。</p>
+</div>
+<div style="display: flex; gap: 44px">
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #7FE8FF">01</div><div style="font-size: 18px; font-weight: 500">会转身的像素球</div><div style="font-size: 14px; color: #8E9AAF">360° 转向说话的人</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #7FE8FF">02</div><div style="font-size: 18px; font-weight: 500">看得见你，但不外传</div><div style="font-size: 14px; color: #8E9AAF">画面只在本地处理</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #7FE8FF">03</div><div style="font-size: 18px; font-weight: 500">两端任务接力</div><div style="font-size: 14px; color: #8E9AAF">挂坠吸上底座即交接</div></div>
+</div>
+</div>
+<svg role="img" aria-label="概念渲染：黑色像素球嵌在底座里，露出约 10 厘米，脸上是两只发光的眼睛和像素微笑；底座正面吸着圆饼挂坠在充电，底部内缩一圈悬浮底脚" viewBox="0 0 900 900" width="900" height="900" style="position: absolute; right: 0; top: 0">
+<defs>
+<radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7FE8FF" stop-opacity=".09"></stop><stop offset="1" stop-color="#7FE8FF" stop-opacity="0"></stop></radialGradient>
+<radialGradient id="shell" cx="36%" cy="26%" r="78%"><stop offset="0" stop-color="#2C323E"></stop><stop offset=".55" stop-color="#101319"></stop><stop offset="1" stop-color="#030406"></stop></radialGradient>
+<radialGradient id="rimShade" cx="50%" cy="50%" r="50%"><stop offset=".8" stop-color="#000" stop-opacity="0"></stop><stop offset="1" stop-color="#000" stop-opacity=".5"></stop></radialGradient>
+<pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.5" cy="4.5" r="2.4" fill="#9FDCFF" opacity=".08"></circle></pattern>
+<pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="none" stroke="#05070B" stroke-width="2"></rect></pattern>
+<linearGradient id="bowl" x1="0" x2="1"><stop offset="0" stop-color="#A9A398"></stop><stop offset=".32" stop-color="#F3EEE6"></stop><stop offset=".6" stop-color="#DCD5CA"></stop><stop offset="1" stop-color="#8F897F"></stop></linearGradient>
+<linearGradient id="rimTop" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#F7F3ED"></stop><stop offset="1" stop-color="#D6CFC4"></stop></linearGradient>
+<radialGradient id="pbody" cx="40%" cy="32%" r="80%"><stop offset="0" stop-color="#FBF8F3"></stop><stop offset=".7" stop-color="#E6E0D6"></stop><stop offset="1" stop-color="#BDB6AB"></stop></radialGradient>
+<radialGradient id="pface" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#2E3440"></stop><stop offset=".5" stop-color="#0C0E13"></stop><stop offset="1" stop-color="#020304"></stop></radialGradient>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"></feGaussianBlur></filter>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"></feGaussianBlur></filter>
+<clipPath id="above"><path d="M-300 -300H300V40H158A158 23 0 0 1 -158 40H-300Z"></path></clipPath>
+</defs>
+<circle cx="440" cy="420" r="430" fill="url(#halo)"></circle>
+<g transform="translate(450 420) scale(1.45)">
+<ellipse cx="0" cy="174" rx="190" ry="16" fill="#000" opacity=".75" filter="url(#soft)"></ellipse>
+<ellipse cx="0" cy="170" rx="240" ry="14" fill="#7FE8FF" opacity=".06" filter="url(#soft)"></ellipse>
+<rect x="-100" y="150" width="200" height="14" rx="3" fill="#15181F"></rect>
+<path d="M-166 40C-175 78 -154 132 -120 150H120C154 132 175 78 166 40Z" fill="url(#bowl)"></path>
+
+<ellipse cx="0" cy="40" rx="166" ry="24.4" fill="url(#rimTop)"></ellipse>
+<ellipse cx="0" cy="40" rx="158" ry="23" fill="#020304"></ellipse>
+<g clip-path="url(#above)">
+<circle r="160" fill="url(#shell)"></circle>
+<circle r="160" fill="url(#dots)"></circle>
+<path d="M-109.00 -49.00h8v8h-8zM-109.00 -29.00h8v8h-8zM-29.00 -19.00h8v8h-8zM21.00 -19.00h8v8h-8zM101.00 -49.00h8v8h-8zM101.00 -29.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.12"></path>
+<path d="M-109.00 -39.00h8v8h-8zM-89.00 -9.00h8v8h-8zM-49.00 -9.00h8v8h-8zM41.00 -9.00h8v8h-8zM81.00 -9.00h8v8h-8zM101.00 -39.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.25"></path>
+<path d="M-99.00 -19.00h8v8h-8zM-89.00 -69.00h8v8h-8zM-39.00 -69.00h8v8h-8zM-29.00 -59.00h8v8h-8zM21.00 -59.00h8v8h-8zM31.00 -69.00h8v8h-8zM81.00 -69.00h8v8h-8zM91.00 -19.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.38"></path>
+<path d="M-99.00 -59.00h8v8h-8zM-79.00 -9.00h8v8h-8zM-69.00 -9.00h8v8h-8zM-59.00 -9.00h8v8h-8zM-39.00 -19.00h8v8h-8zM-29.00 -29.00h8v8h-8zM21.00 -29.00h8v8h-8zM31.00 -19.00h8v8h-8zM51.00 -9.00h8v8h-8zM61.00 -9.00h8v8h-8zM71.00 -9.00h8v8h-8zM91.00 -59.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.50"></path>
+<path d="M-79.00 -69.00h8v8h-8zM-49.00 -69.00h8v8h-8zM41.00 -69.00h8v8h-8zM71.00 -69.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.62"></path>
+<path d="M-99.00 -49.00h8v8h-8zM-99.00 -39.00h8v8h-8zM-99.00 -29.00h8v8h-8zM-89.00 -59.00h8v8h-8zM-89.00 -49.00h8v8h-8zM-89.00 -39.00h8v8h-8zM-89.00 -29.00h8v8h-8zM-89.00 -19.00h8v8h-8zM-79.00 -59.00h8v8h-8zM-79.00 -49.00h8v8h-8zM-79.00 -39.00h8v8h-8zM-79.00 -29.00h8v8h-8zM-79.00 -19.00h8v8h-8zM-69.00 -69.00h8v8h-8zM-69.00 -59.00h8v8h-8zM-69.00 -49.00h8v8h-8zM-69.00 -39.00h8v8h-8zM-69.00 -29.00h8v8h-8zM-69.00 -19.00h8v8h-8zM-59.00 -69.00h8v8h-8zM-59.00 -59.00h8v8h-8zM-59.00 -49.00h8v8h-8zM-59.00 -39.00h8v8h-8zM-59.00 -29.00h8v8h-8zM-59.00 -19.00h8v8h-8zM-49.00 -59.00h8v8h-8zM-49.00 -49.00h8v8h-8zM-49.00 -39.00h8v8h-8zM-49.00 -29.00h8v8h-8zM-49.00 -19.00h8v8h-8zM-39.00 -59.00h8v8h-8zM-39.00 -49.00h8v8h-8zM-39.00 -39.00h8v8h-8zM-39.00 -29.00h8v8h-8zM-29.00 -49.00h8v8h-8zM-29.00 -39.00h8v8h-8zM21.00 -49.00h8v8h-8zM21.00 -39.00h8v8h-8zM31.00 -59.00h8v8h-8zM31.00 -49.00h8v8h-8zM31.00 -39.00h8v8h-8zM31.00 -29.00h8v8h-8zM41.00 -59.00h8v8h-8zM41.00 -49.00h8v8h-8zM41.00 -39.00h8v8h-8zM41.00 -29.00h8v8h-8zM41.00 -19.00h8v8h-8zM51.00 -69.00h8v8h-8zM51.00 -59.00h8v8h-8zM51.00 -49.00h8v8h-8zM51.00 -39.00h8v8h-8zM51.00 -29.00h8v8h-8zM51.00 -19.00h8v8h-8zM61.00 -69.00h8v8h-8zM61.00 -59.00h8v8h-8zM61.00 -49.00h8v8h-8zM61.00 -39.00h8v8h-8zM61.00 -29.00h8v8h-8zM61.00 -19.00h8v8h-8zM71.00 -59.00h8v8h-8zM71.00 -49.00h8v8h-8zM71.00 -39.00h8v8h-8zM71.00 -29.00h8v8h-8zM71.00 -19.00h8v8h-8zM81.00 -59.00h8v8h-8zM81.00 -49.00h8v8h-8zM81.00 -39.00h8v8h-8zM81.00 -29.00h8v8h-8zM81.00 -19.00h8v8h-8zM91.00 -49.00h8v8h-8zM91.00 -39.00h8v8h-8zM91.00 -29.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.75"></path>
+<path d="M-109.00 -49.00h8v8h-8zM-109.00 -29.00h8v8h-8zM-29.00 -19.00h8v8h-8zM21.00 -19.00h8v8h-8zM101.00 -49.00h8v8h-8zM101.00 -29.00h8v8h-8z" fill="#7FE8FF" opacity="0.17"></path>
+<path d="M-109.00 -39.00h8v8h-8zM-89.00 -9.00h8v8h-8zM-49.00 -9.00h8v8h-8zM41.00 -9.00h8v8h-8zM81.00 -9.00h8v8h-8zM101.00 -39.00h8v8h-8z" fill="#7FE8FF" opacity="0.33"></path>
+<path d="M-99.00 -19.00h8v8h-8zM-89.00 -69.00h8v8h-8zM-39.00 -69.00h8v8h-8zM-29.00 -59.00h8v8h-8zM21.00 -59.00h8v8h-8zM31.00 -69.00h8v8h-8zM81.00 -69.00h8v8h-8zM91.00 -19.00h8v8h-8z" fill="#7FE8FF" opacity="0.50"></path>
+<path d="M-99.00 -59.00h8v8h-8zM-79.00 -9.00h8v8h-8zM-69.00 -9.00h8v8h-8zM-59.00 -9.00h8v8h-8zM-39.00 -19.00h8v8h-8zM-29.00 -29.00h8v8h-8zM21.00 -29.00h8v8h-8zM31.00 -19.00h8v8h-8zM51.00 -9.00h8v8h-8zM61.00 -9.00h8v8h-8zM71.00 -9.00h8v8h-8zM91.00 -59.00h8v8h-8z" fill="#7FE8FF" opacity="0.67"></path>
+<path d="M-79.00 -69.00h8v8h-8zM-49.00 -69.00h8v8h-8zM41.00 -69.00h8v8h-8zM71.00 -69.00h8v8h-8z" fill="#7FE8FF" opacity="0.83"></path>
+<path d="M-99.00 -49.00h8v8h-8zM-99.00 -39.00h8v8h-8zM-99.00 -29.00h8v8h-8zM-89.00 -59.00h8v8h-8zM-89.00 -49.00h8v8h-8zM-89.00 -39.00h8v8h-8zM-89.00 -29.00h8v8h-8zM-89.00 -19.00h8v8h-8zM-79.00 -59.00h8v8h-8zM-79.00 -49.00h8v8h-8zM-79.00 -39.00h8v8h-8zM-79.00 -29.00h8v8h-8zM-79.00 -19.00h8v8h-8zM-69.00 -69.00h8v8h-8zM-69.00 -59.00h8v8h-8zM-69.00 -49.00h8v8h-8zM-69.00 -39.00h8v8h-8zM-69.00 -29.00h8v8h-8zM-69.00 -19.00h8v8h-8zM-59.00 -69.00h8v8h-8zM-59.00 -59.00h8v8h-8zM-59.00 -49.00h8v8h-8zM-59.00 -39.00h8v8h-8zM-59.00 -29.00h8v8h-8zM-59.00 -19.00h8v8h-8zM-49.00 -59.00h8v8h-8zM-49.00 -49.00h8v8h-8zM-49.00 -39.00h8v8h-8zM-49.00 -29.00h8v8h-8zM-49.00 -19.00h8v8h-8zM-39.00 -59.00h8v8h-8zM-39.00 -49.00h8v8h-8zM-39.00 -39.00h8v8h-8zM-39.00 -29.00h8v8h-8zM-29.00 -49.00h8v8h-8zM-29.00 -39.00h8v8h-8zM21.00 -49.00h8v8h-8zM21.00 -39.00h8v8h-8zM31.00 -59.00h8v8h-8zM31.00 -49.00h8v8h-8zM31.00 -39.00h8v8h-8zM31.00 -29.00h8v8h-8zM41.00 -59.00h8v8h-8zM41.00 -49.00h8v8h-8zM41.00 -39.00h8v8h-8zM41.00 -29.00h8v8h-8zM41.00 -19.00h8v8h-8zM51.00 -69.00h8v8h-8zM51.00 -59.00h8v8h-8zM51.00 -49.00h8v8h-8zM51.00 -39.00h8v8h-8zM51.00 -29.00h8v8h-8zM51.00 -19.00h8v8h-8zM61.00 -69.00h8v8h-8zM61.00 -59.00h8v8h-8zM61.00 -49.00h8v8h-8zM61.00 -39.00h8v8h-8zM61.00 -29.00h8v8h-8zM61.00 -19.00h8v8h-8zM71.00 -59.00h8v8h-8zM71.00 -49.00h8v8h-8zM71.00 -39.00h8v8h-8zM71.00 -29.00h8v8h-8zM71.00 -19.00h8v8h-8zM81.00 -59.00h8v8h-8zM81.00 -49.00h8v8h-8zM81.00 -39.00h8v8h-8zM81.00 -29.00h8v8h-8zM81.00 -19.00h8v8h-8zM91.00 -49.00h8v8h-8zM91.00 -39.00h8v8h-8zM91.00 -29.00h8v8h-8z" fill="#7FE8FF" opacity="1.00"></path>
+<ellipse cx="-66" cy="-100" rx="62" ry="26" transform="rotate(-30 -66 -100)" fill="#fff" opacity=".10"></ellipse>
+<circle r="160" fill="url(#rimShade)"></circle>
+<circle r="159" fill="none" stroke="#4A5262" stroke-opacity=".7" stroke-width="1.5"></circle>
+</g>
+<path d="M-158 40A158 23 0 0 0 158 40" fill="none" stroke="#000" stroke-width="3"></path>
+<path d="M-166 40A166 24.4 0 0 0 166 40" fill="none" stroke="#7FE8FF" stroke-opacity=".35" stroke-width="10" filter="url(#glow)"></path>
+<path d="M-166 40A166 24.4 0 0 0 166 40" fill="none" stroke="#7FE8FF" stroke-opacity=".85" stroke-width="2.5"></path>
+<circle cx="0" cy="106" r="43" fill="#0E1117"></circle>
+<g transform="translate(0 106) scale(.38)">
+<circle r="104" fill="#0A0C10" opacity=".7"></circle>
+<circle r="100" fill="url(#pbody)"></circle>
+<circle r="80" fill="none" stroke="#34D399" stroke-width="7" stroke-dasharray="330 173" transform="rotate(-90)"></circle>
+<circle r="74" fill="url(#pface)"></circle><ellipse cx="-24" cy="-30" rx="24" ry="10" transform="rotate(-30 -24 -30)" fill="#fff" opacity=".2"></ellipse>
+</g>
+</g>
+</svg>
+<div style="position: absolute; right: 48px; bottom: 32px; font-size: 13px; color: #8E9AAF">概念渲染，非最终外观</div>
+</div>
+</body>
+</html>

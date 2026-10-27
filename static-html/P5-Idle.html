@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1600">
+<title>待机呼吸光与材质</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+<style>body{background:#0B0E14}</style>
+</head>
+<body>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; padding: 64px 96px 52px; display: flex; flex-direction: column; gap: 20px; background: #0B0E14; color: #EEF1F6; font-family: 'Noto Sans SC', system-ui, sans-serif">
+<div style="display: flex; justify-content: space-between; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; letter-spacing: 0.18em; color: #7FE8FF">05 · 家庭版</div>
+<h2 style="margin: 0; font-size: 44px; font-weight: 700">不用的时候，它只轻轻呼吸</h2>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.7; color: #B7C1D1; max-width: 520px; text-align: right; font-weight: 300">没设待机图片时，球里透出一点低强度呼吸光，可调强度或关掉，底部缝里也跟着轻轻亮；设了待机图片就只显示图片，不再呼吸。叫它时才亮起表情。</p>
+</div>
+<svg role="img" aria-label="三种状态：没设图片时，球里透出微弱的呼吸光；待机图片，显示像素月亮和星星，碗沿灯熄灭；工作中，亮起发光的眼睛和微笑，碗沿灯按状态亮起" viewBox="0 0 1408 430" width="1408" height="430">
+<defs>
+<radialGradient id="shell" cx="36%" cy="26%" r="78%"><stop offset="0" stop-color="#2C323E"></stop><stop offset=".55" stop-color="#101319"></stop><stop offset="1" stop-color="#030406"></stop></radialGradient>
+<radialGradient id="rimShade" cx="50%" cy="50%" r="50%"><stop offset=".8" stop-color="#000" stop-opacity="0"></stop><stop offset="1" stop-color="#000" stop-opacity=".5"></stop></radialGradient>
+<pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="none" stroke="#05070B" stroke-width="2"></rect></pattern>
+<pattern id="pix" width="9" height="9" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="7" height="7" rx="1.5" fill="#CFE3FF"></rect></pattern>
+<mask id="moon"><rect x="-200" y="-200" width="400" height="400" fill="#000"></rect><circle cx="-14" cy="-46" r="44" fill="#fff"></circle><circle cx="8" cy="-62" r="38" fill="#000"></circle></mask>
+<linearGradient id="bowl" x1="0" x2="1"><stop offset="0" stop-color="#A9A398"></stop><stop offset=".32" stop-color="#F3EEE6"></stop><stop offset=".6" stop-color="#DCD5CA"></stop><stop offset="1" stop-color="#8F897F"></stop></linearGradient>
+<linearGradient id="rimTop" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#F7F3ED"></stop><stop offset="1" stop-color="#D6CFC4"></stop></linearGradient>
+<radialGradient id="breath" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7FE8FF" stop-opacity=".55"></stop><stop offset=".6" stop-color="#7FE8FF" stop-opacity=".14"></stop><stop offset="1" stop-color="#7FE8FF" stop-opacity="0"></stop></radialGradient>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"></feGaussianBlur></filter>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"></feGaussianBlur></filter>
+<clipPath id="above"><path d="M-300 -300H300V40H158A158 23 0 0 1 -158 40H-300Z"></path></clipPath>
+<g id="base">
+<ellipse cx="0" cy="174" rx="190" ry="16" fill="#000" opacity=".75" filter="url(#soft)"></ellipse>
+<rect x="-100" y="150" width="200" height="14" rx="3" fill="#15181F"></rect>
+<path d="M-166 40C-175 78 -154 132 -120 150H120C154 132 175 78 166 40Z" fill="url(#bowl)"></path>
+<ellipse cx="0" cy="40" rx="166" ry="24.4" fill="url(#rimTop)"></ellipse>
+<ellipse cx="0" cy="40" rx="158" ry="23" fill="#020304"></ellipse>
+</g>
+</defs>
+<g transform="translate(240 225) scale(.78)">
+<ellipse cx="0" cy="164" rx="130" ry="16" fill="#7FE8FF" opacity=".25" filter="url(#soft)"><animate attributeName="opacity" values=".08;.35;.08" dur="5s" repeatCount="indefinite"></animate></ellipse>
+<use href="#base"></use>
+<g clip-path="url(#above)">
+<circle r="160" fill="url(#shell)"></circle>
+<circle cx="0" cy="-40" r="130" fill="url(#breath)" opacity=".6"><animate attributeName="opacity" values=".25;.75;.25" dur="5s" repeatCount="indefinite"></animate></circle>
+<ellipse cx="-66" cy="-100" rx="62" ry="26" transform="rotate(-30 -66 -100)" fill="#fff" opacity=".12"></ellipse>
+<ellipse cx="70" cy="-20" rx="10" ry="40" transform="rotate(20 70 -20)" fill="#fff" opacity=".04"></ellipse>
+<circle r="160" fill="url(#rimShade)"></circle>
+<circle r="159" fill="none" stroke="#4A5262" stroke-opacity=".7" stroke-width="1.5"></circle>
+</g>
+<path d="M-158 40A158 23 0 0 0 158 40" fill="none" stroke="#000" stroke-width="3"></path>
+<path d="M-166 40A166 24.4 0 0 0 166 40" fill="none" stroke="#7FE8FF" stroke-opacity=".2" stroke-width="2.5"><animate attributeName="stroke-opacity" values=".08;.3;.08" dur="5s" repeatCount="indefinite"></animate></path>
+</g>
+<g transform="translate(704 225) scale(.78)">
+<use href="#base"></use>
+<g clip-path="url(#above)">
+<circle r="160" fill="url(#shell)"></circle>
+<g filter="url(#glow)" opacity=".45"><circle cx="-14" cy="-46" r="40" fill="#CFE3FF" mask="url(#moon)"></circle></g>
+<rect x="-200" y="-200" width="400" height="400" fill="url(#pix)" mask="url(#moon)"></rect>
+<g fill="#CFE3FF"><rect x="55" y="-92" width="7" height="7" rx="1.5"></rect><rect x="73" y="-47" width="7" height="7" rx="1.5" opacity=".7"></rect><rect x="-73" y="2" width="7" height="7" rx="1.5" opacity=".6"></rect><rect x="37" y="-11" width="7" height="7" rx="1.5" opacity=".8"></rect></g>
+<ellipse cx="-66" cy="-100" rx="62" ry="26" transform="rotate(-30 -66 -100)" fill="#fff" opacity=".08"></ellipse>
+<circle r="160" fill="url(#rimShade)"></circle>
+<circle r="159" fill="none" stroke="#4A5262" stroke-opacity=".7" stroke-width="1.5"></circle>
+</g>
+<path d="M-158 40A158 23 0 0 0 158 40" fill="none" stroke="#000" stroke-width="3"></path>
+<path d="M-166 40A166 24.4 0 0 0 166 40" fill="none" stroke="#3A4252" stroke-width="2"></path>
+</g>
+<g transform="translate(1168 225) scale(.78)">
+<use href="#base"></use>
+<g clip-path="url(#above)">
+<circle r="160" fill="url(#shell)"></circle>
+<path d="M-109.00 -49.00h8v8h-8zM-109.00 -29.00h8v8h-8zM-29.00 -19.00h8v8h-8zM21.00 -19.00h8v8h-8zM101.00 -49.00h8v8h-8zM101.00 -29.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.12"></path>
+<path d="M-109.00 -39.00h8v8h-8zM-89.00 -9.00h8v8h-8zM-49.00 -9.00h8v8h-8zM41.00 -9.00h8v8h-8zM81.00 -9.00h8v8h-8zM101.00 -39.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.25"></path>
+<path d="M-99.00 -19.00h8v8h-8zM-89.00 -69.00h8v8h-8zM-39.00 -69.00h8v8h-8zM-29.00 -59.00h8v8h-8zM21.00 -59.00h8v8h-8zM31.00 -69.00h8v8h-8zM81.00 -69.00h8v8h-8zM91.00 -19.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.38"></path>
+<path d="M-99.00 -59.00h8v8h-8zM-79.00 -9.00h8v8h-8zM-69.00 -9.00h8v8h-8zM-59.00 -9.00h8v8h-8zM-39.00 -19.00h8v8h-8zM-29.00 -29.00h8v8h-8zM21.00 -29.00h8v8h-8zM31.00 -19.00h8v8h-8zM51.00 -9.00h8v8h-8zM61.00 -9.00h8v8h-8zM71.00 -9.00h8v8h-8zM91.00 -59.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.50"></path>
+<path d="M-79.00 -69.00h8v8h-8zM-49.00 -69.00h8v8h-8zM41.00 -69.00h8v8h-8zM71.00 -69.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.62"></path>
+<path d="M-99.00 -49.00h8v8h-8zM-99.00 -39.00h8v8h-8zM-99.00 -29.00h8v8h-8zM-89.00 -59.00h8v8h-8zM-89.00 -49.00h8v8h-8zM-89.00 -39.00h8v8h-8zM-89.00 -29.00h8v8h-8zM-89.00 -19.00h8v8h-8zM-79.00 -59.00h8v8h-8zM-79.00 -49.00h8v8h-8zM-79.00 -39.00h8v8h-8zM-79.00 -29.00h8v8h-8zM-79.00 -19.00h8v8h-8zM-69.00 -69.00h8v8h-8zM-69.00 -59.00h8v8h-8zM-69.00 -49.00h8v8h-8zM-69.00 -39.00h8v8h-8zM-69.00 -29.00h8v8h-8zM-69.00 -19.00h8v8h-8zM-59.00 -69.00h8v8h-8zM-59.00 -59.00h8v8h-8zM-59.00 -49.00h8v8h-8zM-59.00 -39.00h8v8h-8zM-59.00 -29.00h8v8h-8zM-59.00 -19.00h8v8h-8zM-49.00 -59.00h8v8h-8zM-49.00 -49.00h8v8h-8zM-49.00 -39.00h8v8h-8zM-49.00 -29.00h8v8h-8zM-49.00 -19.00h8v8h-8zM-39.00 -59.00h8v8h-8zM-39.00 -49.00h8v8h-8zM-39.00 -39.00h8v8h-8zM-39.00 -29.00h8v8h-8zM-29.00 -49.00h8v8h-8zM-29.00 -39.00h8v8h-8zM21.00 -49.00h8v8h-8zM21.00 -39.00h8v8h-8zM31.00 -59.00h8v8h-8zM31.00 -49.00h8v8h-8zM31.00 -39.00h8v8h-8zM31.00 -29.00h8v8h-8zM41.00 -59.00h8v8h-8zM41.00 -49.00h8v8h-8zM41.00 -39.00h8v8h-8zM41.00 -29.00h8v8h-8zM41.00 -19.00h8v8h-8zM51.00 -69.00h8v8h-8zM51.00 -59.00h8v8h-8zM51.00 -49.00h8v8h-8zM51.00 -39.00h8v8h-8zM51.00 -29.00h8v8h-8zM51.00 -19.00h8v8h-8zM61.00 -69.00h8v8h-8zM61.00 -59.00h8v8h-8zM61.00 -49.00h8v8h-8zM61.00 -39.00h8v8h-8zM61.00 -29.00h8v8h-8zM61.00 -19.00h8v8h-8zM71.00 -59.00h8v8h-8zM71.00 -49.00h8v8h-8zM71.00 -39.00h8v8h-8zM71.00 -29.00h8v8h-8zM71.00 -19.00h8v8h-8zM81.00 -59.00h8v8h-8zM81.00 -49.00h8v8h-8zM81.00 -39.00h8v8h-8zM81.00 -29.00h8v8h-8zM81.00 -19.00h8v8h-8zM91.00 -49.00h8v8h-8zM91.00 -39.00h8v8h-8zM91.00 -29.00h8v8h-8z" fill="#7FE8FF" filter="url(#glow)" opacity="0.75"></path>
+<path d="M-109.00 -49.00h8v8h-8zM-109.00 -29.00h8v8h-8zM-29.00 -19.00h8v8h-8zM21.00 -19.00h8v8h-8zM101.00 -49.00h8v8h-8zM101.00 -29.00h8v8h-8z" fill="#7FE8FF" opacity="0.17"></path>
+<path d="M-109.00 -39.00h8v8h-8zM-89.00 -9.00h8v8h-8zM-49.00 -9.00h8v8h-8zM41.00 -9.00h8v8h-8zM81.00 -9.00h8v8h-8zM101.00 -39.00h8v8h-8z" fill="#7FE8FF" opacity="0.33"></path>
+<path d="M-99.00 -19.00h8v8h-8zM-89.00 -69.00h8v8h-8zM-39.00 -69.00h8v8h-8zM-29.00 -59.00h8v8h-8zM21.00 -59.00h8v8h-8zM31.00 -69.00h8v8h-8zM81.00 -69.00h8v8h-8zM91.00 -19.00h8v8h-8z" fill="#7FE8FF" opacity="0.50"></path>
+<path d="M-99.00 -59.00h8v8h-8zM-79.00 -9.00h8v8h-8zM-69.00 -9.00h8v8h-8zM-59.00 -9.00h8v8h-8zM-39.00 -19.00h8v8h-8zM-29.00 -29.00h8v8h-8zM21.00 -29.00h8v8h-8zM31.00 -19.00h8v8h-8zM51.00 -9.00h8v8h-8zM61.00 -9.00h8v8h-8zM71.00 -9.00h8v8h-8zM91.00 -59.00h8v8h-8z" fill="#7FE8FF" opacity="0.67"></path>
+<path d="M-79.00 -69.00h8v8h-8zM-49.00 -69.00h8v8h-8zM41.00 -69.00h8v8h-8zM71.00 -69.00h8v8h-8z" fill="#7FE8FF" opacity="0.83"></path>
+<path d="M-99.00 -49.00h8v8h-8zM-99.00 -39.00h8v8h-8zM-99.00 -29.00h8v8h-8zM-89.00 -59.00h8v8h-8zM-89.00 -49.00h8v8h-8zM-89.00 -39.00h8v8h-8zM-89.00 -29.00h8v8h-8zM-89.00 -19.00h8v8h-8zM-79.00 -59.00h8v8h-8zM-79.00 -49.00h8v8h-8zM-79.00 -39.00h8v8h-8zM-79.00 -29.00h8v8h-8zM-79.00 -19.00h8v8h-8zM-69.00 -69.00h8v8h-8zM-69.00 -59.00h8v8h-8zM-69.00 -49.00h8v8h-8zM-69.00 -39.00h8v8h-8zM-69.00 -29.00h8v8h-8zM-69.00 -19.00h8v8h-8zM-59.00 -69.00h8v8h-8zM-59.00 -59.00h8v8h-8zM-59.00 -49.00h8v8h-8zM-59.00 -39.00h8v8h-8zM-59.00 -29.00h8v8h-8zM-59.00 -19.00h8v8h-8zM-49.00 -59.00h8v8h-8zM-49.00 -49.00h8v8h-8zM-49.00 -39.00h8v8h-8zM-49.00 -29.00h8v8h-8zM-49.00 -19.00h8v8h-8zM-39.00 -59.00h8v8h-8zM-39.00 -49.00h8v8h-8zM-39.00 -39.00h8v8h-8zM-39.00 -29.00h8v8h-8zM-29.00 -49.00h8v8h-8zM-29.00 -39.00h8v8h-8zM21.00 -49.00h8v8h-8zM21.00 -39.00h8v8h-8zM31.00 -59.00h8v8h-8zM31.00 -49.00h8v8h-8zM31.00 -39.00h8v8h-8zM31.00 -29.00h8v8h-8zM41.00 -59.00h8v8h-8zM41.00 -49.00h8v8h-8zM41.00 -39.00h8v8h-8zM41.00 -29.00h8v8h-8zM41.00 -19.00h8v8h-8zM51.00 -69.00h8v8h-8zM51.00 -59.00h8v8h-8zM51.00 -49.00h8v8h-8zM51.00 -39.00h8v8h-8zM51.00 -29.00h8v8h-8zM51.00 -19.00h8v8h-8zM61.00 -69.00h8v8h-8zM61.00 -59.00h8v8h-8zM61.00 -49.00h8v8h-8zM61.00 -39.00h8v8h-8zM61.00 -29.00h8v8h-8zM61.00 -19.00h8v8h-8zM71.00 -59.00h8v8h-8zM71.00 -49.00h8v8h-8zM71.00 -39.00h8v8h-8zM71.00 -29.00h8v8h-8zM71.00 -19.00h8v8h-8zM81.00 -59.00h8v8h-8zM81.00 -49.00h8v8h-8zM81.00 -39.00h8v8h-8zM81.00 -29.00h8v8h-8zM81.00 -19.00h8v8h-8zM91.00 -49.00h8v8h-8zM91.00 -39.00h8v8h-8zM91.00 -29.00h8v8h-8z" fill="#7FE8FF" opacity="1.00"></path>
+<ellipse cx="-66" cy="-100" rx="62" ry="26" transform="rotate(-30 -66 -100)" fill="#fff" opacity=".10"></ellipse>
+<circle r="160" fill="url(#rimShade)"></circle>
+<circle r="159" fill="none" stroke="#4A5262" stroke-opacity=".7" stroke-width="1.5"></circle>
+</g>
+<path d="M-158 40A158 23 0 0 0 158 40" fill="none" stroke="#000" stroke-width="3"></path>
+<path d="M-166 40A166 24.4 0 0 0 166 40" fill="none" stroke="#7FE8FF" stroke-opacity=".85" stroke-width="2.5"></path>
+</g>
+<g font-family="Noto Sans SC, system-ui, sans-serif" text-anchor="middle">
+<text x="240" y="408" font-size="18" font-weight="500" fill="#EEF1F6">没设图片 · 呼吸光</text>
+<text x="704" y="408" font-size="18" font-weight="500" fill="#EEF1F6">设了图片 · 不呼吸</text>
+<text x="1168" y="408" font-size="18" font-weight="500" fill="#EEF1F6">工作中 · 亮起表情</text>
+</g>
+</svg>
+<div style="display: flex; gap: 40px; margin-top: auto">
+<div style="flex: 1 1 0; padding: 20px 22px; background: #121825; border-radius: 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 17px; font-weight: 500">灯不亮时，看不见里面</div>
+<div style="font-size: 14px; line-height: 1.75; color: #B7C1D1">球壳改用烟熏深色半透材质，表面亮面加防反光镀膜，内侧贴扩散膜：灯不亮时看不到里面的灯珠和摄像头，亮起时像素透出来，呼吸光也被扩散得更柔和；把呼吸光关掉，整颗球就是一件全黑的摆件。顺带让隐藏摄像头更不显眼。代价是透光变少，灯珠要更亮，发热要控制，需要打样确认。</div>
+</div>
+<div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 17px; font-weight: 500">底座材质</div><div style="font-size: 13px; color: #7FE8FF">已选：暖白陶瓷</div></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; font-size: 13px; color: #B7C1D1; text-align: center">
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 72px; border-radius: 10px; background: linear-gradient(135deg, #5A606B, #2E323A 60%, #444A55)"></div><div>哑光金属</div></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 72px; border-radius: 10px; background: linear-gradient(135deg, #F3EEE6, #D9D2C6); outline: 2px solid #7FE8FF; outline-offset: 3px"></div><div style="color: #EEF1F6; font-weight: 500">暖白陶瓷 ✓</div></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 72px; border-radius: 10px; background-color: #8F949B; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.08) 0 2px, transparent 2px 5px)"></div><div>织物包覆</div></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 72px; border-radius: 10px; background-color: #5B3A26; background-image: repeating-linear-gradient(100deg, rgba(0,0,0,.18) 0 3px, transparent 3px 11px)"></div><div>胡桃木</div></div>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

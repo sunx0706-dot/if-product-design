@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>家庭版球体</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:880px;height:560px;box-sizing:border-box;padding:36px;display:flex;gap:32px;background:#0e1116;color:#e8edf5;font-family:system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<div style="flex:0 0 400px;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:14px;color:#9fb0c4">家庭版 · 整球像素显示</div>
+<svg role="img" aria-label="家庭版球体正面：像素风的眼睛和微笑，两眼之间是摄像头，球嵌在碗形底座里，碗口与球之间只有一条窄缝" viewBox="0 60 400 360" width="400" height="360">
+<defs>
+<radialGradient id="g" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="#27384f"/><stop offset="1" stop-color="#0b1220"/></radialGradient>
+<pattern id="px" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.2" fill="#8fd6ff" opacity=".22"/></pattern>
+<pattern id="gl" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="none" stroke="#0b1220" stroke-width="1.6"/></pattern>
+<linearGradient id="bw" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#1c2638"/><stop offset=".3" stop-color="#32415a"/><stop offset="1" stop-color="#121926"/></linearGradient>
+<clipPath id="cp"><path d="M0 0H400V300H322A122 19 0 0 1 78 300H0Z"/></clipPath>
+</defs>
+<ellipse cx="200" cy="402" rx="120" ry="7" fill="#000" opacity=".5"/>
+<path d="M25 300C30 360 90 392 200 392C310 392 370 360 375 300Z" fill="url(#bw)"/>
+<ellipse cx="200" cy="300" rx="175" ry="27" fill="#33425c"/>
+<ellipse cx="200" cy="300" rx="124" ry="20" fill="#05070b"/>
+<g clip-path="url(#cp)"><g transform="translate(0 -17)">
+<circle cx="200" cy="237" r="144" fill="url(#g)"/>
+<circle cx="200" cy="237" r="144" fill="url(#px)"/>
+<rect x="138" y="172" width="48" height="74" rx="18" fill="#7fe8ff"/>
+<rect x="214" y="172" width="48" height="74" rx="18" fill="#7fe8ff"/>
+<path d="M172 270h8v8h-8zM180 278h40v8h-40zM220 270h8v8h-8z" fill="#7fe8ff"/>
+<circle cx="200" cy="215" r="10" fill="#05070b" stroke="#5a7096" stroke-width="2"/><circle cx="200" cy="215" r="4" fill="#1d3a66"/><circle cx="198" cy="213" r="1.5" fill="#fff" opacity=".8"/>
+<rect x="138" y="172" width="48" height="74" rx="18" fill="url(#gl)"/>
+<rect x="214" y="172" width="48" height="74" rx="18" fill="url(#gl)"/>
+<circle cx="200" cy="237" r="144" fill="none" stroke="#3a4b66" stroke-width="2"/>
+</g></g>
+<path d="M78 300A122 19 0 0 0 322 300" fill="none" stroke="#05070b" stroke-width="2.5"/>
+<path d="M25 300A175 27 0 0 0 375 300" fill="none" stroke="#7fe8ff" stroke-opacity=".5" stroke-width="3"/>
+<path d="M130 350h140" stroke="#6a7b98" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/>
+</svg>
+<div style="font-size:14px;color:#9fb0c4">球体直径约 16 厘米，可水平转 360 度 · 矮碗底座口径约 20 厘米、高约 5 厘米 · 碗口与球之间留一条窄缝</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:20px">
+<div style="font-size:14px;color:#9fb0c4">三种状态</div>
+<div style="display:flex;gap:16px;align-items:center">
+<svg role="img" aria-label="待机：眼睛半闭，整球缓慢呼吸" viewBox="0 0 120 120" width="96" height="96"><circle cx="60" cy="60" r="56" fill="none" stroke="#7fe8ff" stroke-opacity=".3" stroke-width="4"/><circle cx="60" cy="60" r="48" fill="#141c2b"/><circle cx="60" cy="60" r="48" fill="url(#px)"/><rect x="38" y="56" width="16" height="6" rx="3" fill="#7fe8ff" opacity=".7"/><rect x="66" y="56" width="16" height="6" rx="3" fill="#7fe8ff" opacity=".7"/></svg>
+<div><div style="font-size:18px">待机</div><div style="font-size:14px;color:#9fb0c4;margin-top:4px">眼睛半闭，整球缓慢呼吸，亮度很低。</div></div>
+</div>
+<div style="display:flex;gap:16px;align-items:center">
+<svg role="img" aria-label="聆听：眼睛睁大并转向说话的人" viewBox="0 0 120 120" width="96" height="96"><circle cx="60" cy="60" r="48" fill="#141c2b"/><circle cx="60" cy="60" r="48" fill="url(#px)"/><rect x="52" y="38" width="14" height="28" rx="6" fill="#7fe8ff"/><rect x="76" y="38" width="14" height="28" rx="6" fill="#7fe8ff"/></svg>
+<div><div style="font-size:18px">听你说话</div><div style="font-size:14px;color:#9fb0c4;margin-top:4px">眼睛睁大，球转向说话的人。</div></div>
+</div>
+<div style="display:flex;gap:16px;align-items:center">
+<svg role="img" aria-label="静音：整球红色，眼睛闭上" viewBox="0 0 120 120" width="96" height="96"><circle cx="60" cy="60" r="56" fill="none" stroke="#ff6b6b" stroke-width="4"/><circle cx="60" cy="60" r="48" fill="#2a0f14"/><rect x="38" y="58" width="16" height="6" rx="3" fill="#ff6b6b"/><rect x="66" y="58" width="16" height="6" rx="3" fill="#ff6b6b"/></svg>
+<div><div style="font-size:18px;color:#ff8a8a">静音</div><div style="font-size:14px;color:#9fb0c4;margin-top:4px">整球固定显示红色，眼睛闭上。麦克风和扬声器同时断开。</div></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":560}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

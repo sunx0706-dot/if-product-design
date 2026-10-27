@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>信任与系统架构</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; padding: 72px 96px 56px; display: flex; gap: 64px; background: #0B0E14; color: #EEF1F6; font-family: 'Noto Sans SC', system-ui, sans-serif">
+<div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; letter-spacing: 0.18em; color: #7FE8FF">09 · 信任与安全</div>
+<h2 style="margin: 0; font-size: 44px; line-height: 1.2; font-weight: 700">让人敢把事情交给它</h2>
+</div>
+<div style="display: flex; gap: 20px; padding: 22px; background: #121825; border-radius: 14px; align-items: center">
+<svg role="img" aria-label="静音滑块拨到红色一侧，麦克风电路断开" viewBox="0 0 120 80" width="120" height="80" style="flex: 0 0 120px">
+<rect x="8" y="28" width="104" height="24" rx="12" fill="#2A0F14" stroke="#FF4D4D" stroke-width="2"></rect>
+<rect x="62" y="22" width="46" height="36" rx="10" fill="#FF4D4D"></rect>
+<path d="M18 40h14M40 40h10" stroke="#8E9AAF" stroke-width="3" stroke-linecap="round"></path>
+<path d="M34 34l4 12" stroke="#FF4D4D" stroke-width="2.5" stroke-linecap="round"></path>
+</svg>
+<div><div style="font-size: 19px; font-weight: 500">硬件级静音</div><div style="font-size: 14px; line-height: 1.7; color: #B7C1D1; margin-top: 6px">物理开关直接断开麦克风电路，扬声器同时静音；球面和碗沿状态光固定变红，和关机一眼可分。</div></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="padding: 20px 22px; background: #121825; border-radius: 14px"><div style="font-size: 17px; font-weight: 500">分层确认</div><div style="font-size: 14px; line-height: 1.7; color: #B7C1D1; margin-top: 6px">小事直接做；付款、发信一律等你确认。委托额度机制先搭好，首版不做自动付款。</div></div>
+<div style="padding: 20px 22px; background: #121825; border-radius: 14px"><div style="font-size: 17px; font-weight: 500">声纹只在本地</div><div style="font-size: 14px; line-height: 1.7; color: #B7C1D1; margin-top: 6px">只用于过滤和区分，不作付款凭证；主人、家人、访客三档权限，可随时删除。</div></div>
+<div style="padding: 20px 22px; background: #121825; border-radius: 14px"><div style="font-size: 17px; font-weight: 500">行动可回放</div><div style="font-size: 14px; line-height: 1.7; color: #B7C1D1; margin-top: 6px">随时问“你刚才做了什么”；能撤销的操作明确标出，让人敢让它先试。</div></div>
+<div style="padding: 20px 22px; background: #121825; border-radius: 14px"><div style="font-size: 17px; font-weight: 500">看得见你，但不外传</div><div style="font-size: 14px; line-height: 1.7; color: #B7C1D1; margin-top: 6px">摄像头画面只在设备本地识别，不上传、不保存；唤醒词也在本地判断。</div></div>
+<div style="padding: 20px 22px; background: #121825; border-radius: 14px"><div style="font-size: 17px; font-weight: 500">每个人一个隔离环境</div><div style="font-size: 14px; line-height: 1.7; color: #B7C1D1; margin-top: 6px">你的账号授权和数据放在独立的云端隔离环境里，任何已连接的服务都能随时断开。</div></div>
+<div style="padding: 20px 22px; background: #121825; border-radius: 14px"><div style="font-size: 17px; font-weight: 500">数据你说了算</div><div style="font-size: 14px; line-height: 1.7; color: #B7C1D1; margin-top: 6px">记忆、历史和声纹可查看、可删除；原始音频保留时间尽量短，可选择不用于模型训练。</div></div>
+</div>
+</div>
+<div style="flex: 0 0 600px; display: flex; flex-direction: column; gap: 18px">
+<div style="font-size: 15px; color: #8E9AAF; margin-top: 74px">设备只做必须在本地做的事</div>
+<div style="padding: 20px 22px; border: 1px solid #2F3A50; border-radius: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 18px; font-weight: 500">云端</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #8E9AAF">重计算</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px"><span style="padding: 5px 10px; background: #172033; border-radius: 6px">语音识别</span><span style="padding: 5px 10px; background: #172033; border-radius: 6px">大模型推理</span><span style="padding: 5px 10px; background: #172033; border-radius: 6px">代理执行</span><span style="padding: 5px 10px; background: #172033; border-radius: 6px">记忆存储</span><span style="padding: 5px 10px; background: #172033; border-radius: 6px">语音合成</span></div>
+</div>
+<div style="padding: 20px 22px; border: 1px solid #2F3A50; border-radius: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 18px; font-weight: 500">手机 App</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #8E9AAF">外出版的中转</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px"><span style="padding: 5px 10px; background: #172033; border-radius: 6px">联网与定位</span><span style="padding: 5px 10px; background: #172033; border-radius: 6px">地图导航</span><span style="padding: 5px 10px; background: #172033; border-radius: 6px">通知</span><span style="padding: 5px 10px; background: #172033; border-radius: 6px">备用确认</span><span style="padding: 5px 10px; background: #172033; border-radius: 6px">声纹与权限管理</span></div>
+</div>
+<div style="padding: 20px 22px; border: 1px solid #7FE8FF; border-radius: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 18px; font-weight: 500">设备本地</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #7FE8FF">隐私边界</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px"><span style="padding: 5px 10px; background: #12303A; border-radius: 6px">画面识别（不上传）</span><span style="padding: 5px 10px; background: #12303A; border-radius: 6px">唤醒词</span><span style="padding: 5px 10px; background: #12303A; border-radius: 6px">声纹</span><span style="padding: 5px 10px; background: #12303A; border-radius: 6px">降噪 · 波束成形</span><span style="padding: 5px 10px; background: #12303A; border-radius: 6px">回声消除</span><span style="padding: 5px 10px; background: #12303A; border-radius: 6px">表情渲染</span><span style="padding: 5px 10px; background: #12303A; border-radius: 6px">静音逻辑</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6">
+<div style="display: flex; gap: 12px"><div style="flex: 0 0 104px; color: #EEF1F6; font-weight: 500">唤醒前不上传</div><div style="color: #B7C1D1">唤醒词在本地判断，唤醒后才把这一段语音送到云端</div></div>
+<div style="display: flex; gap: 12px"><div style="flex: 0 0 104px; color: #EEF1F6; font-weight: 500">断网也不失控</div><div style="color: #B7C1D1">关机、静音、灯光、闹钟和定时器在本地照常工作</div></div>
+<div style="display: flex; gap: 12px"><div style="flex: 0 0 104px; color: #EEF1F6; font-weight: 500">慢任务先应答</div><div style="color: #B7C1D1">先说“好的，我去查”，后台做完再通知；静音时结果先存着</div></div>
+</div>
+<div style="margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; font-size: 14px; line-height: 1.7">
+<div><div style="color: #7FE8FF; font-weight: 500">自己掌控</div><div style="color: #B7C1D1">账号与配对、权限三档、确认与额度、计费、任务接力、记忆与行动记录、隐私规则</div></div>
+<div><div style="color: #8E9AAF; font-weight: 500">用现成的</div><div style="color: #B7C1D1">大模型接口、语音识别与合成、开源代理框架、地图导航服务</div></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
