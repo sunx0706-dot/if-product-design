@@ -8,6 +8,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_faces import SHELL, header, page  # noqa: E402
 from glow_faces import C, render_layers  # noqa: E402
+from avatar_skins import SKINS, avatar_defs, plush_avatar  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DY = 15.5 - 11.8                     # 眼睛中心挪到正中
@@ -55,25 +56,28 @@ DEFS = '''<radialGradient id="ibg" cx="50%" cy="38%" r="75%"><stop offset="0" st
 
 
 def build():
-    sizes = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">{icon(s)}<div style="font-size: 12px; color: #8E9AAF">{s} px</div></div>' for s in (180, 120, 60, 40))
-    moods = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">{icon(96, n)}<div style="font-size: 12px; color: #8E9AAF">{t}</div></div>'
+    sizes = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">{icon(s)}<div style="font-size: 12px; color: #8E9AAF">{s} px</div></div>' for s in (140, 96, 60, 40))
+    moods = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">{icon(76, n)}<div style="font-size: 12px; color: #8E9AAF">{t}</div></div>'
                     for n, t in (('calm', '平时'), ('happy', '有好消息'), ('confirm', '有事等你确认'), ('sleepy', '夜里')))
-    home = '''<div style="position: relative; width: 300px; height: 300px; border-radius: 28px; overflow: hidden; background: linear-gradient(160deg,#3B4A63,#1C2333 60%,#11151E)">
-<div style="position: absolute; inset: 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 10px">''' + ''.join(
+    skins = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">{plush_avatar(k, "happy" if k in ("bear", "bunny") else "calm", 132, "x" + k)}<div style="font-size: 12px; color: #B7C1D1">{v[0]}</div></div>' for k, v in SKINS.items())
+    home = '''<div style="position: relative; width: 300px; height: 210px; border-radius: 28px; overflow: hidden; background: linear-gradient(160deg,#3B4A63,#1C2333 60%,#11151E)">
+<div style="position: absolute; inset: 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px">''' + ''.join(
         (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">{icon(52)}<span style="font-size: 10px; color: #fff">伊芙</span></div>' if i == 5 else
          f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 52px; height: 52px; border-radius: 12px; background: rgba(255,255,255,{.10 + (i % 3) * .05})"></div><span style="font-size: 10px; color: rgba(255,255,255,.6)">App</span></div>')
-        for i in range(12)) + '</div></div>'
+        for i in range(8)) + '</div></div>'
     body = (SHELL.format(gap=20)
-            + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{DEFS}</defs></svg>\n'
+            + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{DEFS}{avatar_defs()}</defs></svg>\n'
             + header('工作页 · App 图标', '一双眼睛就是全部', '图标、启动页、头像都用同一张脸：纯黑背景，一双发光的大眼睛占满画面，缩到 40 px 也认得出。图标的表情可以跟着状态变。', 600)
             + f'''<div style="display: flex; gap: 48px; flex: 1; min-height: 0; align-items: center">
 {splash()}
-<div style="flex: 1; display: flex; flex-direction: column; gap: 28px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 18px">
 <div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 12px">图标尺寸</div><div style="display: flex; gap: 28px; align-items: flex-end">{sizes}</div></div>
 <div style="display: flex; gap: 40px; align-items: flex-start">
 <div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 12px">图标跟着状态变（支持的系统上）</div><div style="display: flex; gap: 22px">{moods}</div></div>
 <div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 12px">放在手机桌面上</div>{home}</div>
-</div></div></div>
+</div>
+<div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 10px">App 里的形象皮套 · 脸不变，套一层毛绒玩偶头套（只在 App 里，实体不带）</div><div style="display: flex; gap: 22px">{skins}</div></div>
+</div></div>
 </div>
 ''')
     (ROOT / 'static-html' / 'X6-AppIcon.html').write_text(page('App 图标与启动页', body), encoding='utf-8')

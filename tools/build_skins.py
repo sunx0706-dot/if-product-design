@@ -106,7 +106,7 @@ DEFS = '''<radialGradient id="sshell" cx="36%" cy="26%" r="78%"><stop offset="0"
 RULES = [
     ('脸不换', '屏幕、表情、性格都不变；换的只是「穿的」，每个人的伊芙都能不一样。'),
     ('不挡功能', '底座套给挂坠槽、指纹留开口；上沿停在碗沿下，下沿停在底脚上，不挡状态灯、麦克风、出声孔和待机光。'),
-    ('头顶要轻', '头顶配件磁吸在球顶、跟着球转，不遮眼睛和摄像头；每个控制在 10 克以内，不拖累电机。'),
+    ('头上不戴东西', '实体的球上先不放任何配件，保证转动和显示；想给伊芙戴帽子、换头套，在 App 里的形象上换。'),
     ('一套一对', '底座套和挂坠圈同色成套；季节款、联名款持续上新，是硬件之外的持续收入。'),
 ]
 
@@ -121,12 +121,11 @@ def build():
     rules = ''.join(f'<div><b style="color: #EEF1F6; font-weight: 500">{t}</b><br>{d}</div>' for t, d in RULES)
     body = (SHELL.format(gap=14)
             + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{DEFS}</defs></svg>\n'
-            + header('工作页 · 配件', '脸不换，衣服随你换', '底座套、头顶小配件、挂坠圈。伊芙的脸和性格不变，样子可以跟着你、跟着季节变。', 560)
+            + header('工作页 · 配件', '脸不换，衣服随你换', '实体只换底座套和挂坠圈，头上不戴东西；毛绒头套这类造型放在 App 里的形象上。', 560)
             + f'<div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 4px">底座套 · 1–1.5 mm 软套，从上往下套</div><div style="display: flex; justify-content: space-between">{sleeves}</div></div>\n'
-            + f'''<div style="display: flex; gap: 36px; align-items: flex-start">
-<div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 4px">头顶小配件 · 磁吸，跟着球转</div><div style="display: flex; gap: 14px">{toppers}</div></div>
-<div style="flex: 1; display: flex; flex-direction: column; gap: 14px"><div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 8px">挂坠圈 · 和底座套成对</div><div style="display: flex; gap: 12px">{rings}</div></div>
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; font-size: 13px; line-height: 1.6; color: #B7C1D1">{rules}</div></div>
+            + f'''<div style="display: flex; gap: 48px; align-items: flex-start; margin-top: 10px">
+<div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 8px">挂坠圈 · 和底座套成对</div><div style="display: flex; gap: 12px">{rings}</div></div>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; font-size: 13px; line-height: 1.6; color: #B7C1D1">{rules}</div>
 </div>\n</div>\n''')
     (ROOT / 'static-html' / 'X7-Skins.html').write_text(page('配件：换衣服', body), encoding='utf-8')
     print('built X7-Skins')

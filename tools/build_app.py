@@ -200,7 +200,8 @@ def device():
                      for i, n in enumerate(('安静', '自然', '活泼')))
     body = (card(f'''<div style="display: flex; gap: 12px; align-items: center">{ball('happy', 64)}<div style="flex: 1"><div style="font-size: 14px; font-weight: 600">伊芙</div>{label('固件 1.0.3 · 已是最新')}{label('客厅 · Wi-Fi 信号好')}</div></div>''')
             + card(label('性格', SUB, 12) + f'<div style="display: flex; gap: 6px">{styles}</div>' + label('只改表情和话量，安全提示不受影响'))
-            + card(row('待机', '没设图片时呼吸光') + row('呼吸光亮度', '30%') + row('睡前模式', '23:00 自动'), pad='4px 12px')
+            + card(row('App 里的形象', '小熊皮套 ›', sub='毛绒头套，只在 App 里；实体不带'), pad='2px 12px')
+            + card(row('待机', '没设图片时呼吸光') + row('睡前模式', '23:00 自动'), pad='4px 12px')
             + card(f'''<div style="display: flex; gap: 12px; align-items: center">{pendant('charging', 48)}<div style="flex: 1"><div style="font-size: 13px; font-weight: 500">挂坠</div>{label('在底座上充电 · 64%')}</div><span style="color: {MUTED}">›</span></div>'''
                    + row('震动提醒', '只在要确认时') + row('忘带提醒', toggle(True)), pad='8px 12px'))
     return phone('设备', body, active=3)
