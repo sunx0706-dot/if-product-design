@@ -26,14 +26,14 @@ def face(name, pitch, cell, color=None, glow=True):
 def icon(size, name='calm', radius=0.225):
     """桌面图标：黑底圆角方块里放整台伊芙（球 + 暖白底座，不套头套）。"""
     r = 100 * radius
-    k = 132 / 430                          # 放大到球撑满图标，底座只露上半截，被下沿切掉
-    u = unit(f'i{size}{name}', '#F3EEE6', '#B9B2A6', size=132, face=name)
-    u = u.replace('<svg ', f'<svg x="{-215 * k:.1f}" y="{-4 - 235 * k:.1f}" ', 1)
+    k = 118 / 430                          # 球占满宽度，上方留出呼吸空间，底座露上半截、被下沿切掉
+    u = unit(f'i{size}{name}', '#F3EEE6', '#B9B2A6', size=118, face=name)
+    u = u.replace('<svg ', f'<svg x="{-215 * k:.1f}" y="{9 - 235 * k:.1f}" ', 1)
     return f'''<svg viewBox="-50 -50 100 100" width="{size}" height="{size}" role="img" aria-label="伊芙 App 图标">
 <defs><clipPath id="ic{size}{name}"><rect x="-50" y="-50" width="100" height="100" rx="{r}"></rect></clipPath></defs>
 <g clip-path="url(#ic{size}{name})">
 <rect x="-50" y="-50" width="100" height="100" fill="url(#ibg)"></rect>
-<circle cy="-4" r="52" fill="url(#ihalo)"></circle>
+<circle cy="9" r="50" fill="url(#ihalo)"></circle>
 {u}
 </g>
 <rect x="-49.6" y="-49.6" width="99.2" height="99.2" rx="{r}" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width=".8"></rect>
