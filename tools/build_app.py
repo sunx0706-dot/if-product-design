@@ -1,6 +1,6 @@
 """生成手机 App 设计两页（第二版）：
-P11-AppDaily「和她在一起」：首页对话、任务详情与确认、回家复盘、记忆
-P11b-AppManage「让她成为你的」：设备与待机图片、形象商店、隐私与权限、额度与用量
+P11-AppDaily「设置一次」：配对、连 Wi-Fi、智能家居、基础设置
+P11b-AppManage「然后，忘了这个 App」：首页、充值、锁屏确认、设置
 
 用法：python3 tools/build_app.py
 """
@@ -52,6 +52,15 @@ def ic(name, color=SUB, size=18, sw=1.7):
         'spark': '<path d="M12 3.5l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8z"/>',
         'bag': '<path d="M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
         'pin': '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+        'wifi': '<path d="M3.5 9.5a12 12 0 0 1 17 0M6.5 12.7a7.6 7.6 0 0 1 11 0M9.4 15.8a3.4 3.4 0 0 1 5.2 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/>',
+        'check': '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+        'home': '<path d="M4 11l8-6.5 8 6.5V20h-5.5v-5h-5v5H4z"/>',
+        'gear': '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6"/>',
+        'bulb': '<path d="M9 17.5h6M10 20.5h4M12 3.5a5.5 5.5 0 0 0-3.2 10c.7.5 1.2 1.3 1.2 2.2v1.8h4v-1.8c0-.9.5-1.7 1.2-2.2A5.5 5.5 0 0 0 12 3.5z"/>',
+        'ac': '<rect x="3.5" y="6" width="17" height="8" rx="2"/><path d="M7 11h10M8 17l-1 2.5M12 17v2.5M16 17l1 2.5"/>',
+        'curtain': '<path d="M4 4.5h16M6 4.5c0 6 1 10 4 15M18 4.5c0 6-1 10-4 15"/>',
+        'robot': '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="9" r="2"/><path d="M7 15h10"/>',
+        'faceid': '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9 15.5c1.8 1.4 4.2 1.4 6 0"/>',
         'quote': '<path d="M5 18.5V12a5 5 0 0 1 5-5M14 18.5V12a5 5 0 0 1 5-5"/>',
     }[name]
     return (f'<svg viewBox="0 0 24 24" width="{size}" height="{size}" fill="none" stroke="{color}" stroke-width="{sw}" '
@@ -79,7 +88,7 @@ STATUS = ('<svg viewBox="0 0 66 12" width="66" height="12" aria-hidden="true">'
           '<rect x="41.3" y="2.8" width="16" height="7.4" rx="2" fill="#fff"></rect><path d="M64 4.6v3.8" stroke="rgba(255,255,255,.4)" stroke-width="1.4" stroke-linecap="round"></path></svg>')
 
 
-def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right='', back_label=''):
+def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right='', back_label='', bg='#000'):
     tab_html = ''
     if tabs:
         items = [('eve', '伊芙'), ('task', '任务'), ('memory', '记忆'), ('me', '我的')]
@@ -101,7 +110,7 @@ def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right
 <span style="position: absolute; left: -2px; top: 212px; width: 3px; height: 46px; border-radius: 2px 0 0 2px; background: #3A3B3F"></span>
 <span style="position: absolute; right: -2px; top: 170px; width: 3px; height: 70px; border-radius: 0 2px 2px 0; background: #3A3B3F"></span>
 <div style="width: 100%; height: 100%; border-radius: 47px; background: #000; padding: 7px; box-sizing: border-box">
-<div style="position: relative; width: 100%; height: 100%; border-radius: 40px; overflow: hidden; background: #000; {FONT}; color: {TEXT}">
+<div style="position: relative; width: 100%; height: 100%; border-radius: 40px; overflow: hidden; background: {bg}; {FONT}; color: {TEXT}">
 <div style="height: 40px; display: flex; justify-content: space-between; align-items: center; padding: 2px 24px 0 30px; font-size: 13px; font-weight: 600"><span>9:41</span>{STATUS}</div>
 <div style="position: absolute; left: 50%; top: 9px; width: 80px; height: 23px; margin-left: -40px; border-radius: 12px; background: #000; box-shadow: 0 0 0 .5px #111"></div>
 {nav}{big}
@@ -162,172 +171,129 @@ def bubble(text, me=False):
             f'padding: 7px 12px; border-radius: 18px 18px 18px 5px">{text}</div>')
 
 
-# ---------- P11：和她在一起 ----------
+# ---------- P11：设置一次（拿到手的十分钟） ----------
+
+def onboard(step, title, desc, body, cta, foot=''):
+    dots = ''.join(f'<span style="width: {16 if i == step else 6}px; height: 6px; border-radius: 3px; background: {"#fff" if i == step else "#3A3A3C"}"></span>' for i in range(4))
+    f = f'<div style="text-align: center; font-size: 11px; color: {SUB}; margin-top: 10px">{foot}</div>' if foot else ''
+    return phone('', f'''<div style="display: flex; justify-content: center; gap: 5px; margin-top: 2px">{dots}</div>
+<div style="text-align: center; margin-top: 6px"><div style="font-size: 22px; font-weight: 700; letter-spacing: -.01em">{title}</div>
+<div style="font-size: 12.5px; line-height: 1.55; color: {SUB}; margin-top: 6px; padding: 0 10px">{desc}</div></div>
+{body}
+<div style="position: absolute; left: 20px; right: 20px; bottom: 26px">{button(cta, BLUE).replace('color: #000', 'color: #fff')}{f}</div>''',
+                 tabs=False, big_title=False)
+
+
+def pair():
+    vis = f'''<div style="position: relative; height: 230px; display: flex; align-items: center; justify-content: center">
+<div style="position: absolute; width: 210px; height: 210px; border-radius: 50%; border: 1px solid rgba(100,210,255,.10)"></div>
+<div style="position: absolute; width: 160px; height: 160px; border-radius: 50%; border: 1px solid rgba(100,210,255,.18)"></div>
+<img src="../assets/hero/front.png" alt="伊芙" style="width: 130px; position: relative"></div>'''
+    found = glass(f'''<div style="display: flex; align-items: center; gap: 12px">{pendant_icon("calm", 34, CYAN)}
+<div style="flex: 1"><div style="font-size: 13.5px; font-weight: 600">伊芙</div>{small('IF-3A7C · 挂坠已在底座上', SUB, 10.5)}</div>{ic('check', GREEN, 20, 2.2)}</div>''')
+    return onboard(0, '把手机靠近伊芙', '用蓝牙找到她，挂坠会一起配好。', vis + found, '连接')
+
+
+def wifi():
+    nets = [('Lin 的家 5G', True, True), ('Lin 的家', True, False), ('ChinaNet-8A2F', True, False)]
+    rows = ''.join(row(n, (ic('lock', SUB, 13) if lock else '') + ic('wifi', '#fff', 16), icon=f'<div style="width: 18px; display: flex">{ic("check", BLUE, 18, 2.4) if sel else ""}</div>', last=(i == len(nets) - 1))
+                   for i, (n, lock, sel) in enumerate(nets))
+    pw = glass(f'<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 13px">密码</span><span style="font-size: 15px; letter-spacing: .2em; color: {SUB}">••••••••••</span></div>', pad='11px 14px')
+    big = f'<div style="display: flex; justify-content: center; margin: 2px 0 0">{ic("wifi", BLUE, 44, 1.6)}</div>'
+    return onboard(1, '连上家里的 Wi-Fi', '伊芙自己联网，不依赖手机。',
+                   big + glass(rows, pad='2px 14px') + pw, '加入', '密码只交给伊芙，App 不保存')
+
+
+def smarthome():
+    groups = [('客厅', [('bulb', '吸顶灯', '米家'), ('ac', '空调', '米家'), ('curtain', '窗帘', 'Matter')]),
+              ('卧室', [('bulb', '床头灯', 'HomeKit'), ('robot', '扫地机', '米家')])]
+    html = ''
+    for room, devs in groups:
+        rows = ''.join(row(n, f'<span style="font-size: 10.5px; color: {MUTED}">{src}</span>' + ic('check', BLUE, 18, 2.4), icon=sq(k, ORANGE if k == 'bulb' else BLUE if k in ('ac', 'curtain') else GREEN), last=(j == len(devs) - 1))
+                       for j, (k, n, src) in enumerate(devs))
+        html += section(room) + glass(rows, pad='2px 14px')
+    return onboard(2, '家里的设备交给她', '自动找到同一网络里的 5 个设备。以后说「关灯」「开空调」就行。',
+                   html, '全部交给伊芙', '也可以登录米家、HomeKit 导入更多')
+
+
+def basics():
+    persona = ''.join(f'<div style="flex: 1; text-align: center; font-size: 12px; padding: 6px 0; border-radius: 9px; {"background: #636366; font-weight: 600" if i == 1 else "color: " + SUB}">{n}</div>'
+                      for i, n in enumerate(('安静', '自然', '活泼')))
+    voice = glass(row('记住你的声音', f'<span style="color: {GREEN}">已完成</span>', sub='只存在伊芙里', icon=sq('mic', GREEN))
+                  + row('家人', '之后再加 ›', icon=sq('people', BLUE), last=True), pad='2px 14px')
+    rules = glass(row('小事直接办', '≤ 100 元 ›', sub='付款、发信永远先问你', icon=sq('fp', AMBER))
+                  + row('早上叫你', '7:00 ›', icon=sq('spark', ORANGE), last=True), pad='2px 14px')
+    style = glass(f'<div style="font-size: 13px; margin-bottom: 8px">说话多少</div><div style="display: flex; gap: 3px; padding: 2px; border-radius: 10px; background: #2C2C2E">{persona}</div>')
+    return onboard(3, '最后几件小事', '都有默认值，跳过也没关系。以后跟伊芙说就能改。', voice + rules + style, '开始使用')
+
+
+# ---------- P11b：之后，很少打开 ----------
 
 def home():
-    hero = f'''<div style="display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: -4px">
-<div style="position: relative">{plush_avatar('bear', 'happy', 92, 'home')}
-<span style="position: absolute; right: 6px; bottom: 12px; width: 12px; height: 12px; border-radius: 6px; background: {GREEN}; box-shadow: 0 0 0 3px #000"></span></div>
-<div style="font-size: 15px; font-weight: 600">早上好，小林</div>
-{small('伊芙在客厅 · 挂坠在你身上 64%', SUB)}</div>'''
-    brief = glass(f'''<div style="display: flex; justify-content: space-between; align-items: center">{small('今天', SUB, 11, 500)}{small('3 件事')}</div>
-<div style="display: flex; gap: 6px; margin-top: 6px">
-<div style="flex: 1; padding: 6px 8px; border-radius: 11px; background: rgba(100,210,255,.14)"><div style="{NUM}; font-size: 14px">10:00</div>{small('周会', MUTED, 10)}</div>
-<div style="flex: 1; padding: 6px 8px; border-radius: 11px; background: #2C2C2E"><div style="{NUM}; font-size: 14px">22°</div>{small('带伞', MUTED, 10)}</div>
-<div style="flex: 1; padding: 6px 8px; border-radius: 11px; background: #2C2C2E"><div style="{NUM}; font-size: 14px">周五</div>{small('发报价', MUTED, 10)}</div></div>''', pad='10px 12px')
-    chat = (bubble('帮我订明晚湖边那家酒店', me=True)
-            + bubble('468 那间有湖景，还能免费取消。')
-            + glass(f'''<div style="display: flex; align-items: center; justify-content: space-between">{small('等你确认 · 付款', AMBER, 11, 600)}{small('¥468', TEXT, 14, 600)}</div>
-<div style="font-size: 12px; margin-top: 4px">湖边那家 · 大床湖景 · 明晚 1 晚</div>
-<div style="display: flex; gap: 8px; margin-top: 8px">{button('再想想', ghost=True)}{button('指纹确认', AMBER, icon=ic('fp', '#000', 15))}</div>''',
-                    pad='11px 12px', extra=f'box-shadow: inset 0 0 0 1px {AMBER}66'))
-    ask = (f'<div style="display: flex; gap: 8px; align-items: center; background: #2C2C2E; border-radius: 22px; padding: 6px 6px 6px 14px; font-size: 12px; color: {MUTED}">'
-           f'<span style="flex: 1">和伊芙说点什么…</span><span style="width: 30px; height: 30px; border-radius: 15px; background: {CYAN}; display: flex; align-items: center; justify-content: center">{ic("mic", "#000", 16)}</span></div>')
-    return phone('', hero + brief + chat + ask, big_title=False)
+    hero = f'''<div style="position: relative; height: 168px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end">
+<div style="position: absolute; top: 8px; width: 190px; height: 150px; border-radius: 50%; background: radial-gradient(ellipse, rgba(120,140,170,.18), rgba(0,0,0,0) 70%)"></div>
+<img src="../assets/hero/front.png" alt="伊芙" style="width: 116px; position: relative"></div>
+<div style="text-align: center"><div style="font-size: 20px; font-weight: 700">伊芙</div>
+<div style="display: flex; justify-content: center; gap: 12px; margin-top: 4px; font-size: 11.5px; color: {SUB}"><span><span style="color: {GREEN}">●</span> 在线 · 客厅</span><span>挂坠 64%</span></div></div>'''
+    bal = glass(f'''<div style="display: flex; align-items: center; justify-content: space-between">
+<div>{small('余额', SUB, 11)}<div style="{NUM}; font-size: 26px; margin-top: 2px">¥41.60</div>{small('按现在的用法，约够 3 周', MUTED, 10.5)}</div>
+<div style="padding: 8px 16px; border-radius: 18px; background: {BLUE}; font-size: 13px; font-weight: 600">充值</div></div>''', pad='14px 16px')
+    links = glass(row('智能家居', '5 个设备 ›', icon=sq('home', ORANGE)) + row('设置', '›', icon=sq('gear', GRAY))
+                  + row('她做过的事', '›', icon=sq('task', INDIGO), last=True), pad='2px 14px')
+    tip = f'<div style="text-align: center; font-size: 11px; line-height: 1.6; color: {MUTED}; margin-top: 0">平时不用打开这里，跟伊芙说就行</div>'
+    return phone('', hero + bal + links + tip, tabs=False, big_title=False)
 
 
-def task_detail():
-    steps = [('done', '听懂了你的要求', '明晚 · 湖边那家 · 1 晚', '09:12'),
-             ('done', '查了 3 个平台的价格', '最低 468（含早），比门市便宜 52', '09:13'),
-             ('done', '先报价给你', '两个房型，你选了大床湖景', '09:14'),
-             ('wait', '等你确认付款', '超出你设的单笔 300 元，需要指纹', '现在'),
-             ('todo', '下单并保存到日历', '订好后可免费取消到明天 12:00', '')]
-    col = {'done': GREEN, 'wait': AMBER, 'todo': '#3A4252'}
-    tl = ''
-    for i, (st, t, d, when) in enumerate(steps):
-        line = '' if i == len(steps) - 1 else f'<div style="position: absolute; left: 6px; top: 16px; bottom: -6px; width: 1.5px; background: {GREEN if st == "done" else "#2A3140"}"></div>'
-        dot = (f'<div style="position: absolute; left: 0; top: 3px; width: 13px; height: 13px; border-radius: 7px; '
-               + (f'background: {col[st]}' if st != 'todo' else 'border: 1.5px solid #3A4252; box-sizing: border-box') + '"></div>')
-        tl += (f'<div style="position: relative; padding: 0 0 12px 24px">{line}{dot}<div style="display: flex; justify-content: space-between">'
-               f'<div style="font-size: 12.5px; color: {TEXT if st != "todo" else MUTED}">{t}</div>{small(when)}</div>{small(d, MUTED, 10.5)}</div>')
-    head = f'''<div style="display: flex; gap: 12px; align-items: center">
-<div style="width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #2B4A5A, #172531); display: flex; align-items: center; justify-content: center; font-size: 22px">🏨</div>
-<div><div style="font-size: 15px; font-weight: 600">湖边那家 · 大床湖景</div>{small('明晚入住 · 1 晚 · 含早')}</div></div>'''
-    money = glass(f'''<div style="display: flex; justify-content: space-between; align-items: baseline">{small('合计', SUB, 12)}<span style="{NUM}; font-size: 24px; font-weight: 500">¥468</span></div>
-<div style="display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap">{pill('可免费取消到明天 12:00', GREEN)}{pill('超出单笔 300', AMBER)}</div>''')
-    fp = f'''<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 2px">
-<div style="width: 50px; height: 50px; border-radius: 25px; border: 1.5px solid {AMBER}; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 24px {AMBER}33">{ic('fp', AMBER, 30)}</div>
-{small('按底座上的指纹，或用手机', SUB, 10.5)}</div>'''
-    return phone('任务详情', head + glass(tl, pad='14px 14px 4px') + money + fp, back=True, tabs=False, big_title=False, back_label='伊芙')
+def topup():
+    packs = [('¥30', '约 2 周'), ('¥68', '约 1 个月'), ('¥128', '约 2 个月')]
+    cells = ''.join(f'''<div style="flex: 1; padding: 14px 0; border-radius: 13px; text-align: center; background: {CARD}; {"box-shadow: inset 0 0 0 2px " + BLUE if i == 1 else ""}">
+<div style="{NUM}; font-size: 19px">{p}</div>{small(d, SUB, 10.5)}</div>''' for i, (p, d) in enumerate(packs))
+    auto = glass(row('余额不足时自动充值', toggle(False), sub='低于 ¥10 时充 ¥30', icon=sq('spark', GREEN))
+                 + row('每月上限', '¥80 ›', sub='到了就暂停，先问你', icon=sq('lock', GRAY), last=True), pad='2px 14px')
+    use = glass(f'''{small('上个月花在哪', SUB, 11)}<div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 10px 0 8px">
+<span style="flex: 46; background: {BLUE}"></span><span style="flex: 32; background: {CYAN}"></span><span style="flex: 22; background: #636366"></span></div>
+<div style="display: flex; gap: 12px; font-size: 10.5px; color: {SUB}"><span><span style="color: {BLUE}">●</span> 办事 46%</span><span><span style="color: {CYAN}">●</span> 聊天 32%</span><span>● 语音 22%</span></div>''')
+    pay = (f'<div style="position: absolute; left: 20px; right: 20px; bottom: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; '
+           f'padding: 12px 0; border-radius: 12px; background: #fff; color: #000; font-size: 14px; font-weight: 600">用 Apple Pay 支付 ¥68</div>')
+    return phone('充值', f'<div style="display: flex; gap: 8px">{cells}</div>' + auto + use + pay,
+                 back=True, tabs=False, back_label='伊芙')
 
 
-def recap():
-    head = f'''<div style="display: flex; gap: 12px; align-items: center">
-<div style="position: relative">{pendant_icon('charging', 50)}</div>
-<div><div style="font-size: 16px; font-weight: 600">欢迎回家</div>{small('挂坠已放回底座 · 同步了今天的事', SUB)}</div></div>'''
-    stats = f'''<div style="display: flex; gap: 8px">
-<div style="flex: 1; {GLASS}; border-radius: 16px; padding: 12px"><div style="{NUM}; font-size: 26px; color: {GREEN}">3</div>{small('已办完')}</div>
-<div style="flex: 1; {GLASS}; border-radius: 16px; padding: 12px; box-shadow: inset 0 0 0 1px {AMBER}66"><div style="{NUM}; font-size: 26px; color: {AMBER}">1</div>{small('等你确认')}</div>
-<div style="flex: 1; {GLASS}; border-radius: 16px; padding: 12px"><div style="{NUM}; font-size: 26px">2</div>{small('新随口记')}</div></div>'''
-    done = glass(small('外出这段时间', SUB, 11, 500)
-                 + row('回复王总：周四下午可以', ic('undo', MUTED, 14), sub='08:47 · 你说「确认」后发出', icon=sq('task', GREEN))
-                 + row('把 10 点的会提前到 9:45', ic('undo', MUTED, 14), sub='对方已同意', icon=sq('task', GREEN))
-                 + row('「周五发报价」', '已加待办', sub='随口记 · 12:40', icon=sq('mic', SUB), last=True), pad='12px 14px 4px')
-    hint = glass(f'<div style="display: flex; gap: 10px; align-items: center">{plush_avatar("bear", "calm", 40, "rc")}<div style="font-size: 12px; line-height: 1.5; color: {SUB}">伊芙在客厅等你，会把没确认的事再说一遍。</div></div>', pad='10px 12px')
-    return phone('回家复盘', head + stats + done + hint, tabs=False, big_title=False, back=True, back_label='伊芙')
+def lock_screen():
+    wall = 'radial-gradient(ellipse 90% 60% at 50% 20%, #2B3442, #0B0D12 70%)'
+    clock = f'''<div style="text-align: center; margin-top: 4px"><div style="font-size: 13px; font-weight: 600; color: rgba(255,255,255,.75)">10月27日 星期二</div>
+<div style="{NUM}; font-size: 72px; font-weight: 700; line-height: 1; margin-top: 2px; color: rgba(255,255,255,.92)">9:41</div></div>'''
+    note = f'''<div style="margin-top: 120px; border-radius: 18px; background: rgba(40,44,52,.72); backdrop-filter: blur(20px); padding: 11px 12px">
+<div style="display: flex; align-items: center; gap: 8px">
+<img src="../assets/app-icon/icon_60.png" alt="伊芙图标" style="width: 22px; height: 22px; border-radius: 5px">
+<div style="flex: 1; font-size: 12.5px; font-weight: 600">伊芙</div>{small('现在', SUB, 10.5)}</div>
+<div style="font-size: 12.5px; line-height: 1.45; margin-top: 6px">订湖边那家明晚的大床湖景，¥468，确认吗？</div></div>
+<div style="display: flex; gap: 8px; margin-top: 8px">
+<div style="flex: 1; text-align: center; padding: 10px 0; border-radius: 14px; background: rgba(40,44,52,.72); font-size: 12.5px">不用了</div>
+<div style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 0; border-radius: 14px; background: {AMBER}; color: #000; font-size: 12.5px; font-weight: 600">{ic('faceid', '#000', 15, 2)}确认</div></div>'''
+    return phone('', clock + note, tabs=False, big_title=False, bg=wall)
 
 
-def memory():
-    cats = ''.join(f'<span style="font-size: 11px; padding: 5px 11px; border-radius: 14px; {"background: #636366; color: #fff; font-weight: 600" if i == 0 else "background: #2C2C2E; color: " + SUB}">{t}</span>'
-                   for i, t in enumerate(('全部', '人', '习惯', '地点', '约定')))
-    MEMC = {'people': BLUE, 'spark': ORANGE, 'link': GREEN, 'lock': INDIGO}
-    items = [('people', '妈妈', '周日晚上视频；花粉过敏', '3 天前'),
-             ('people', '王总', '周四下午通常有空', '上周'),
-             ('spark', '你的习惯', '7:00 起床；咖啡不加糖', '常用'),
-             ('link', '常去的地方', '公司、健身房、湖边酒店', '昨天'),
-             ('lock', '你说过的', '「100 元内的小事直接办」', '规则')]
-    rows = ''.join(row(t, ic('chev', MUTED, 14), sub=f'{d} · {w}', icon=sq(i, MEMC[i]), last=(k == len(items) - 1)) for k, (i, t, d, w) in enumerate(items))
-    body = (small('伊芙记得的关于你的事。每一条都能改、能删，删了就真的忘了。', SUB, 11.5)
-            + f'<div style="display: flex; gap: 6px; flex-wrap: wrap">{cats}</div>'
-            + glass(rows, pad='4px 14px')
-            + f'<div style="display: flex; gap: 6px; align-items: center; justify-content: center">{ic("lock", GREEN, 13)}{small("只存在你的隔离环境里，不用于训练", MUTED, 10.5)}</div>')
-    return phone('记忆', body, active=2)
-
-
-# ---------- P11b：让她成为你的 ----------
-
-def device():
-    live = f'''<div style="position: relative; height: 150px; border-radius: 22px; overflow: hidden; background: radial-gradient(ellipse 70% 80% at 50% 40%, #2A3039, #0E1116 75%)">
-<img src="../assets/hero/front.png" alt="伊芙实时画面" style="position: absolute; left: 50%; top: 10px; width: 124px; margin-left: -62px">
-<div style="position: absolute; left: 12px; top: 12px">{pill('● 实时', GREEN)}</div>
-<div style="position: absolute; right: 12px; top: 12px">{small('客厅', SUB)}</div></div>'''
-    idle_imgs = ''
-    pics = {'时钟': ['..###..', '.#...#.', '#..#..#', '#..##.#', '#.....#', '.#...#.', '..###..'],
-            '月亮': ['..###..', '.##....', '##.....', '##.....', '##.....', '.##....', '..###..'],
-            '爱心': ['.......', '.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'],
-            '天气': ['...#...', '.#.#.#.', '..###..', '###.###', '..###..', '.#.#.#.', '...#...']}
-    for i, (n, g) in enumerate(pics.items()):
-        cells = ''.join(f'<rect x="{c * 5}" y="{r * 5}" width="4" height="4" rx="1" fill="{CYAN if ch == "#" else "#1D232D"}"></rect>' for r, line in enumerate(g) for c, ch in enumerate(line))
-        idle_imgs += (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="padding: 8px; border-radius: 14px; background: #0B0E13; '
-                      f'{"box-shadow: 0 0 0 1.5px " + CYAN if i == 0 else "background: #1C1C1E"}"><svg viewBox="0 0 35 35" width="36" height="36">{cells}</svg></div>{small(n, SUB if i else TEXT, 10)}</div>')
-    idle = glass(f'''<div style="display: flex; justify-content: space-between; align-items: center">{small('待机图片', TEXT, 12.5)}{small('自己画 ›', CYAN)}</div>
-<div style="display: flex; justify-content: space-between; margin-top: 10px">{idle_imgs}</div>
-{small('不设图片时，只亮一点呼吸光', MUTED, 10.5)}''')
-    persona = ''.join(f'<div style="flex: 1; text-align: center; font-size: 11.5px; padding: 7px 0; border-radius: 11px; {"background: #636366; color: #fff; font-weight: 600" if i == 1 else "color: " + SUB}">{n}</div>'
-                      for i, n in enumerate(('安静', '自然', '活泼')))
-    sets = glass(f'<div style="font-size: 12.5px; margin-bottom: 8px">性格</div><div style="display: flex; gap: 4px; padding: 3px; border-radius: 14px; background: rgba(0,0,0,.3)">{persona}</div>'
-, pad='12px 14px')
-    return phone('设备', live + idle + sets, active=3)
-
-
-def store():
-    feat = glass(f'''<div style="display: flex; align-items: center; gap: 10px">
-<div style="flex: 1"><div style="font-size: 10px; letter-spacing: .2em; color: {AMBER}">冬日限定</div><div style="font-size: 15px; font-weight: 600; margin-top: 4px; white-space: nowrap">焦糖小熊</div>
-{small('头套 · 底座套 · 挂坠圈', SUB, 10.5)}<div style="margin-top: 8px">{pill('¥129', AMBER, True)}</div></div>
-{plush_avatar('bear', 'happy', 84, 'st')}</div>''', pad='14px', extra='background: linear-gradient(135deg, rgba(180,115,63,.35), rgba(255,255,255,.03))')
-    grid = ''.join(f'''<div style="{GLASS}; border-radius: 16px; padding: 8px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px">
-{plush_avatar(k, ('calm', 'happy', 'joy')[i % 3], 70, 's' + k)}<div style="font-size: 11px">{SKINS[k][0]}</div>{small('已拥有' if i < 2 else '¥12', GREEN if i < 2 else MUTED, 10)}</div>'''
-                   for i, k in enumerate(('bunny', 'panda', 'fox', 'frog', 'cat', 'chick')))
-    tabs = ''.join(f'<span style="font-size: 12px; {"color: #F5F5F7; font-weight: 600; border-bottom: 2px solid " + CYAN if i == 0 else "color: " + MUTED}; padding-bottom: 4px">{t}</span>'
-                   for i, t in enumerate(('头套', '底座套', '挂坠圈')))
-    body = feat + f'<div style="display: flex; gap: 18px; padding: 0 4px">{tabs}</div>' + f'<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px">{grid}</div>'
-    return phone('形象', body, back=True, tabs=False, right=ic('bag', CYAN, 20), back_label='我的')
-
-
-def privacy():
-    mute = glass(f'''<div style="display: flex; gap: 12px; align-items: center">
-<div style="width: 40px; height: 40px; border-radius: 12px; background: rgba(255,77,77,.12); display: flex; align-items: center; justify-content: center">{ic('mic', RED, 20)}</div>
-<div style="flex: 1"><div style="font-size: 13px; font-weight: 500">硬件静音</div>{small('拨底座背面的开关：麦克风断电。App 关不掉，也打不开。', SUB, 10.5)}</div></div>''')
-    data = glass(row('摄像头画面', '只在设备里', sub='不上传、不保存', icon=sq('cam', GREEN), right_color=GREEN)
-                 + row('原始录音', '24 小时后删除', icon=sq('mic', SUB))
-                 + row('用于训练模型', toggle(False), icon=sq('lock', SUB), last=True), pad='4px 14px')
-    rules = glass(small('谁能让伊芙做事', SUB, 11, 500)
-                  + row('你 · 主人', '全部', sub='声纹只存在设备里', icon=sq('me', CYAN))
-                  + row('家人 · 2 人', '查询、自己的日程', icon=sq('people', SUB))
-                  + row('小事直接办', '≤ 100 元', sub='付款、发信永远要你确认', icon=sq('fp', AMBER), last=True), pad='12px 14px 4px')
-    return phone('隐私与权限', mute + data + rules, back=True, tabs=False, back_label='我的')
-
-
-def usage():
-    bars = [18, 26, 14, 32, 41, 22, 12]
-    days = '一二三四五六日'
-    chart = ''.join(f'<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px"><div style="width: 16px; height: {h * 1.7:.0f}px; border-radius: 6px; '
-                    f'background: {"linear-gradient(180deg, " + CYAN + ", #2A6F86)" if i == 4 else "#2C2C2E"}"></div><span style="font-size: 9.5px; color: {MUTED}">{days[i]}</span></div>'
-                    for i, h in enumerate(bars))
-    ring_pct = 48
-    ring = (f'<svg viewBox="0 0 80 80" width="84" height="84"><circle cx="40" cy="40" r="33" fill="none" stroke="#2C2C2E" stroke-width="7"></circle>'
-            f'<circle cx="40" cy="40" r="33" fill="none" stroke="{CYAN}" stroke-width="7" stroke-linecap="round" stroke-dasharray="{2 * 3.1416 * 33 * ring_pct / 100:.0f} 300" transform="rotate(-90 40 40)"></circle>'
-            f'<text x="40" y="45" text-anchor="middle" font-size="16" fill="#F5F5F7" font-weight="600" font-family="-apple-system, Noto Sans SC, sans-serif">{ring_pct}%</text></svg>')
-    top = glass(f'''<div style="display: flex; align-items: center; gap: 14px">{ring}<div>{small('本月 AI 用量', SUB)}<div style="{NUM}; font-size: 24px; margin-top: 2px">¥38.40</div>
-{small('月度上限 ¥80')}</div></div>
-<div style="display: flex; align-items: flex-end; gap: 4px; height: 84px; margin-top: 12px">{chart}</div>''')
-    detail = glass(row('聊天和问答', '¥12.10', icon=sq('eve', SUB)) + row('查信息、比价', '¥17.60', sub='订酒店那次 ¥2.30', icon=sq('task', SUB))
-                   + row('听和说（语音）', '¥8.70', icon=sq('mic', SUB), last=True), pad='4px 14px')
-    plan = glass(f'<div style="display: flex; justify-content: space-between; align-items: center"><div><div style="font-size: 12.5px">计费方式</div>{small("按实际用量，透明可查（方案待定）", MUTED, 10.5)}</div>{ic("chev", MUTED, 14)}</div>', pad='11px 14px')
-    return phone('额度与用量', top + detail + plan, back=True, tabs=False, back_label='我的')
+def settings():
+    g1 = glass(row('Wi-Fi', 'Lin 的家 5G ›', icon=sq('wifi', BLUE)) + row('智能家居', '5 个 ›', icon=sq('home', ORANGE), last=True), pad='2px 14px')
+    g2 = glass(row('声纹与家人', '2 人 ›', icon=sq('people', BLUE)) + row('小事直接办', '≤ 100 元 ›', icon=sq('fp', AMBER))
+               + row('隐私', '›', icon=sq('lock', INDIGO), last=True), pad='2px 14px')
+    g3 = glass(row('她做过的事', '›', icon=sq('task', INDIGO)) + row('换形象', '小熊 ›', icon=sq('spark', LILAC), last=True), pad='2px 14px')
+    note = f'<div style="font-size: 10.5px; line-height: 1.55; color: {MUTED}; padding: 0 14px">这些都可以直接跟伊芙说：「把小事额度改成 200」。</div>'
+    return phone('设置', section('设备') + g1 + section('规则') + g2 + g3, back=True, tabs=False, back_label='伊芙')
 
 
 NOTES_DAILY = [
-    ('首页 · 和她说话', '打开先看到她（带你选的头套，表情和实体同步），今天要紧的三件事，然后就是对话；要你确认的事是对话里的一张卡片，按指纹就办。'),
-    ('任务详情', '她每一步做了什么都摆出来：查了哪些平台、为什么要你确认、能不能撤销。确认只认指纹。'),
-    ('回家复盘', '挂坠放回底座时自动弹出：办完几件、等你确认几件、新的随口记。发出去的消息能撤回。'),
-    ('记忆', '她记住了你什么一目了然：人、习惯、地点、你说过的话。每条都能改、能删，删了就真的忘了。'),
+    ('1 · 配对', '手机靠近，蓝牙找到伊芙；挂坠在底座上，一起配好。'),
+    ('2 · 连 Wi-Fi', '伊芙自己联网，不靠手机。挂坠只用蓝牙，省电。'),
+    ('3 · 智能家居', '自动发现同一网络里的设备，也能从米家、HomeKit 导入；以后用嘴控制。'),
+    ('4 · 基础设置', '声纹、早上叫醒、小事额度、说话多少。都有默认值，可以跳过。'),
 ]
 NOTES_MANAGE = [
-    ('设备', '实时看到客厅里的伊芙；选待机图片或自己画；性格只调表情和话量。'),
-    ('形象', '头套、底座套、挂坠圈成套售卖，季节限定持续上新；买了实体底座套，送配套的 App 头套。'),
-    ('隐私与权限', '硬件静音 App 关不掉；摄像头只在本地；谁能让伊芙做事、做到什么程度，一页说清楚。'),
-    ('额度与用量', '本月花了多少、花在哪、离上限还有多远。计费方式待定，但一定透明可查。'),
+    ('首页', '只有三样：她在不在线、余额还剩多少、几个入口。「她做过的事」只是一行入口。'),
+    ('充值', '打开 App 最常见的理由。可以设自动充值和每月上限，设好就不用再管。'),
+    ('锁屏确认', '在外面要付款时，手机弹一条通知，用面容确认。不用打开 App。'),
+    ('设置', '设备、规则、记录和形象，一屏放下。每一项也都能直接跟伊芙说着改。'),
 ]
 
 
@@ -344,7 +310,7 @@ def build_page(num, title, desc, screens, notes, html_title, name):
 
 
 if __name__ == '__main__':
-    build_page('11 · 手机 App', '和她在一起。', '打开 App 先看到她，然后是对话。任务、复盘、记忆，都围着你和她展开。',
-               [home(), task_detail(), recap(), memory()], NOTES_DAILY, 'App · 和她在一起', 'P11-AppDaily')
-    build_page('11b · 手机 App', '让她成为你的。', '她在家的样子、穿什么、能做什么、花了多少，都由你定。',
-               [device(), store(), privacy(), usage()], NOTES_MANAGE, 'App · 让她成为你的', 'P11b-AppManage')
+    build_page('11 · 手机 App', '设置一次。', '拿到手的十分钟：连上、认识家里的设备、定几条规矩。之后就交给她。',
+               [pair(), wifi(), smarthome(), basics()], NOTES_DAILY, 'App · 设置一次', 'P11-AppDaily')
+    build_page('11b · 手机 App', '然后，忘了这个 App。', '日常都跟伊芙说。只有充值、改设置、或者在外面确认付款时，才会用到手机。',
+               [home(), topup(), lock_screen(), settings()], NOTES_MANAGE, 'App · 很少打开', 'P11b-AppManage')
