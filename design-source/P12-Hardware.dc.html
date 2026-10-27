@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>硬件方案</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; padding: 64px 96px 52px; display: flex; flex-direction: column; gap: 28px; background: radial-gradient(ellipse 75% 60% at 50% 40%, #16181D, #050608 75%); color: #EEF1F6; font-family: 'Noto Sans SC', system-ui, sans-serif; position: relative">
+<div style="display: flex; justify-content: space-between; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; letter-spacing: 0.18em; color: #7FE8FF">12 · 硬件方案</div>
+<h2 style="margin: 0; font-size: 44px; font-weight: 300; letter-spacing: .01em; background: linear-gradient(180deg, #FFFFFF 35%, #AEB8C8); -webkit-background-clip: text; background-clip: text; color: transparent">用 ESP32 能做吗？</h2>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.7; color: #B7C1D1; max-width: 600px; text-align: right; font-weight: 300">能，但分情况：家庭版用 ESP32 做主控和无线，挂坠换成耳机级蓝牙芯片；样机阶段两个都可以先拿 ESP32 跑通。</p>
+</div>
+<div style="display: flex; gap: 24px; flex: 1; min-height: 0"><div style="background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); border-radius: 22px; padding: 26px 28px; flex: 0 0 400px"><div style="font-size: 13px; letter-spacing: .2em; color: #7FE8FF">结论</div>
+<div style="font-size: 26px; font-weight: 300; line-height: 1.45; margin-top: 12px">家庭版可以用 ESP32 做，<br>挂坠不建议。</div>
+<div style="font-size: 13.5px; font-weight: 300; line-height: 1.85; color: #A1A9B6; margin-top: 16px">
+很火的开源项目「小智 AI」就是 ESP32-S3 + 麦克风 + 喇叭 + 云端大模型，正好是我们「说话 → 云端办事 → 回话」的闭环，样机可以直接拿它起步。<br><br>
+家庭版要的：联网、远场收音、回声消除、唤醒词、驱动灯珠、控制电机、接 Matter 智能家居，ESP32 家族都能覆盖，而且便宜、资料多。<br><br>
+挂坠要连蓝牙耳机、整天续航，ESP32 功耗偏高，S3 还不支持经典蓝牙音频，换成耳机用的蓝牙音频芯片更合适。</div></div><div style="flex: 1; display: flex; flex-direction: column; gap: 16px"><div style="background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); border-radius: 22px; padding: 22px 24px; "><div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 18px">家庭版 · 量产方案</div><div style="font-size: 12px; color: #6E7787">两颗芯片分工</div></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px">
+<div style="padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px #7FE8FF55"><div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #7FE8FF">ESP32-P4</div><div style="font-size: 12.5px; color: #A1A9B6; margin-top: 4px; line-height: 1.5">主控：双核 RISC-V，摄像头接口、视频编码、AI 加速；跑灯珠动画、电机、本地画面识别</div></div>
+<div style="padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px #7FE8FF55"><div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #7FE8FF">ESP32-C5</div><div style="font-size: 12.5px; color: #A1A9B6; margin-top: 4px; line-height: 1.5">无线：双频 Wi-Fi 6（2.4 + 5 GHz）、蓝牙、Thread / Zigbee；直接当 Matter 网关</div></div>
+<div style="padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px #34D39955"><div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #34D399">ESP-SR</div><div style="font-size: 12.5px; color: #A1A9B6; margin-top: 4px; line-height: 1.5">语音前端：回声消除、降噪、唤醒词，配 4 麦克风阵列</div></div>
+<div style="padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px #34D39955"><div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #34D399">云端</div><div style="font-size: 12.5px; color: #A1A9B6; margin-top: 4px; line-height: 1.5">语音识别、大模型、代理执行、记忆（和现在的方案一样）</div></div></div>
+<div style="font-size: 12.5px; line-height: 1.7; color: #6E7787; margin-top: 14px">为什么不用 C6：C6 只有 2.4 GHz，很多家庭只开 5 GHz；C5 双频还带 Thread，一颗搞定。<br>要验证：本地声纹和画面识别在 P4 上的速度；不够就换 Linux 芯片（如 RK3576），成本多约 20 美元。</div></div><div style="background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); border-radius: 22px; padding: 22px 24px; "><div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 18px">挂坠 · 量产方案</div><div style="font-size: 12px; color: #6E7787">耳机级蓝牙音频芯片</div></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px">
+<div style="padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px #FFC23355"><div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #FFC233">蓝牙音频 SoC</div><div style="font-size: 12.5px; color: #A1A9B6; margin-top: 4px; line-height: 1.5">恒玄、高通、络达这类耳机芯片：低功耗、支持经典蓝牙和 LE Audio，能直接连耳机</div></div>
+<div style="padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px #FFC23355"><div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #FFC233">手机 / 伊芙</div><div style="font-size: 12.5px; color: #A1A9B6; margin-top: 4px; line-height: 1.5">在外借手机上网；回家进伊芙的蓝牙范围就同步</div></div></div></div><div style="background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); border-radius: 22px; padding: 20px 24px; "><div style="font-size: 18px">样机 · 先跑通再说</div>
+<div style="font-size: 13.5px; font-weight: 300; line-height: 1.8; color: #A1A9B6; margin-top: 10px">家庭版和挂坠都先用 <span style="color: #7FE8FF">ESP32-S3 开发板 + 小智 AI 开源固件</span>，一两周就能验证「说话 → 办事 → 回话」。挂坠样机先用 3D 打印外壳 + 开发板，不追求续航。</div></div></div></div>
+<div style="font-size: 11.5px; color: #6E7787">芯片能力以乐鑫官方资料为准；本地声纹、画面识别的性能要在样机上实测。</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
