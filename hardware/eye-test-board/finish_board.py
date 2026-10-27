@@ -21,7 +21,7 @@ PCB = HERE / 'eye_test_board.kicad_pcb'
 OUT = HERE / 'production'
 
 # 自己画的封装和嘉立创贴片机对「0 度」的理解不同时，在这里补角度（以嘉立创预览为准）
-JLC_ROT = {'SOT-223-3_TabPin2': 180, 'SOT-23-5': 180, 'USB_C_Receptacle_HRO_TYPE-C-31-M-12': 0}
+JLC_ROT = {'SOT-223-3_TabPin2': 180, 'SOT-23-5': 270, 'USB_C_Receptacle_HRO_TYPE-C-31-M-12': 0}
 
 
 def import_ses(ses):
