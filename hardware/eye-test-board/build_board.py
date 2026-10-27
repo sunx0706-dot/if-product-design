@@ -139,7 +139,7 @@ class Builder:
         self.b.Add(t)
 
 
-def led_grid(B):
+def led_grid(B, mini=False):
     """400 颗灯珠按蛇形串起来：从右下角开始，最下一行从右往左，上一行从左往右……
     灯珠之间的数据线、每颗灯珠到地层 / 5V 层的过孔、每颗灯珠旁边的 100nF 电容，全部由脚本精确放置。"""
     order = []                                   # 串联顺序：(列, 行)
@@ -155,6 +155,10 @@ def led_grid(B):
         din, dout = f'L{idx}', f'L{idx + 1}'
         pads = {'3': din, '1': dout if idx < len(order) - 1 else '', '4': '+5V', '2': 'GND'}
         ref = f'D{idx + 1}'
+        if mini:                                 # 主控区布线用的小板：只放第一颗灯珠，且只接数据输入脚
+            if idx == 0:
+                B.place('LED_SMD', 'LED_WS2812B-2020_PLCC4_2.0x2.0mm', ref, 'WS2812B-2020', x, y, rot, {'3': din})
+            continue
         fp = B.place('LED_SMD', 'LED_WS2812B-2020_PLCC4_2.0x2.0mm', ref, 'WS2812B-2020', x, y, rot, pads,
                      lcsc='C965555', mpn='WS2812B-2020')
         leds[(i, j)] = (fp, x, y, r2l)
@@ -173,6 +177,8 @@ def led_grid(B):
             B.track([(x + 1.22, y - 1.6), (x + 2.02, y - 1.6)], top_net, 0.3)
             B.track([(x + 2.98, y - 1.6), (x + 3.9, y - 1.6)], other, 0.3)
             B.via(x + 3.9, y - 1.6, other)
+    if mini:
+        return order
     # 数据线
     for idx in range(len(order) - 1):
         (i0, j0), (i1, j1) = order[idx], order[idx + 1]
@@ -225,11 +231,30 @@ def mcu(B):
         B.place('MountingHole', 'MountingHole_3.2mm_M3', ref, 'M3', x, y)
 
 
-def main():
+def keepout(B, pts):
+    z = pcbnew.ZONE(B.b)
+    z.SetIsRuleArea(True)
+    z.SetDoNotAllowTracks(True)
+    z.SetDoNotAllowVias(True)
+    z.SetDoNotAllowPads(False)
+    z.SetDoNotAllowCopperPour(False)
+    z.SetDoNotAllowFootprints(False)
+    z.SetLayerSet(pcbnew.LSET.AllCuMask())
+    ol = z.Outline()
+    ol.NewOutline()
+    for x, y in pts:
+        ol.Append(MM(x), MM(y))
+    B.b.Add(z)
+
+
+def main(mini=False):
     B = Builder()
     B.edge()
-    led_grid(B)
+    led_grid(B, mini)
     mcu(B)
+    if mini:
+        # 灯珠区整块禁止走线，只在第一颗灯珠的数据输入脚（60.92, 35.05）下方留一个口子
+        keepout(B, [(-64, -45), (67, -45), (67, 37.4), (61.6, 37.4), (61.6, 34.4), (60.3, 34.4), (60.3, 37.4), (-64, 37.4)])
     # 整层的地和 5V；B.Cu 也铺地
     full = B.outline_pts(inset=0.0, steps=120)
     B.zone(pcbnew.In1_Cu, 'GND', full)
@@ -240,17 +265,20 @@ def main():
     B.text('BOOT', -16.5, 41.8, 1.0)
     B.text('RESET', 40, 59.0, 1.0)
     B.text('IF / EVE  -  eye test board v1  -  400x WS2812B-2020  -  ESP32-S3', 0, 50, 1.6, pcbnew.B_SilkS)
-    out = HERE / 'eye_test_board.kicad_pcb'
+    out = HERE / ('mcu_only.kicad_pcb' if mini else 'eye_test_board.kicad_pcb')
     B.b.Save(str(out))
     # 铺铜要在「从文件读回来的板子」上做（直接在新建的板子上填会崩溃）
     board = pcbnew.LoadBoard(str(out))
     board.BuildConnectivity()
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     board.Save(str(out))
-    pcbnew.ExportSpecctraDSN(board, str(HERE / 'eye_test_board.dsn'))
+    pcbnew.ExportSpecctraDSN(board, str(out.with_suffix('.dsn')))
+    if mini:
+        return
     (HERE / 'parts.tsv').write_text('\n'.join('\t'.join(p) for p in B.parts), encoding='utf-8')
     print('saved', out.name, len(B.parts), 'parts')
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    main(mini='--mini' in sys.argv)
