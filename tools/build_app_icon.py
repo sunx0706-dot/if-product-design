@@ -9,6 +9,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_faces import SHELL, header, page  # noqa: E402
 from glow_faces import C, render_layers  # noqa: E402
 from avatar_skins import SKINS, avatar_defs, plush_avatar  # noqa: E402
+from build_skins import DEFS as UNIT_DEFS, unit  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DY = 15.5 - 11.8                     # 眼睛中心挪到正中
@@ -39,10 +40,8 @@ def icon(size, name='calm', radius=0.225):
 def splash():
     return f'''<div style="width: 300px; height: 620px; border-radius: 42px; background: #05070A; padding: 9px; box-sizing: border-box; box-shadow: 0 0 0 1.5px #2A3345, 0 30px 60px rgba(0,0,0,.5)">
 <div style="position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: #000">
-<svg viewBox="-100 -150 200 300" width="282" height="602" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0" role="img" aria-label="启动页">
-<circle cy="-20" r="95" fill="url(#ihalo)"></circle>
-<g transform="translate(0 -20)">{face('calm', 4.6, 3.9)}</g>
-</svg>
+<div style="position: absolute; left: 50%; top: 46%; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; background: radial-gradient(circle, rgba(127,232,255,.16), rgba(127,232,255,0) 65%)"></div>
+<div style="position: absolute; left: 0; right: 0; top: 112px; display: flex; justify-content: center">{unit('splash', '#F3EEE6', '#B9B2A6', size=270)}</div>
 <div style="position: absolute; left: 0; right: 0; bottom: 92px; text-align: center; font-family: 'Noto Sans SC', system-ui, sans-serif">
 <div style="font-size: 30px; font-weight: 600; letter-spacing: .06em; background: linear-gradient(180deg,#fff 30%,#B8C4D6); -webkit-background-clip: text; background-clip: text; color: transparent">伊芙 IF</div>
 <div style="font-size: 13px; color: #8E9AAF; margin-top: 6px; letter-spacing: .12em">一个代理，两个身体</div></div>
@@ -66,8 +65,8 @@ def build():
          f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 52px; height: 52px; border-radius: 12px; background: rgba(255,255,255,{.10 + (i % 3) * .05})"></div><span style="font-size: 10px; color: rgba(255,255,255,.6)">App</span></div>')
         for i in range(8)) + '</div></div>'
     body = (SHELL.format(gap=20)
-            + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{DEFS}{avatar_defs()}</defs></svg>\n'
-            + header('工作页 · App 图标', '一双眼睛就是全部', '图标、启动页、头像都用同一张脸：纯黑背景，一双发光的大眼睛占满画面，缩到 40 px 也认得出。图标的表情可以跟着状态变。', 600)
+            + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{DEFS}{UNIT_DEFS}{avatar_defs()}</defs></svg>\n'
+            + header('工作页 · App 图标', '一双眼睛就是全部', '启动页放整台伊芙（球 + 暖白底座）；图标和头像只取那张脸，一双发光的大眼睛，缩到 40 px 也认得出。App 里的形象还能套毛绒头套。', 600)
             + f'''<div style="display: flex; gap: 48px; flex: 1; min-height: 0; align-items: center">
 {splash()}
 <div style="flex: 1; display: flex; flex-direction: column; gap: 18px">
