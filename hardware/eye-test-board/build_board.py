@@ -160,7 +160,7 @@ def led_grid(B, mini=False):
                 B.place('LED_SMD', 'LED_WS2812B-2020_PLCC4_2.0x2.0mm', ref, 'WS2812B-2020', x, y, rot, {'3': din})
             continue
         fp = B.place('LED_SMD', 'LED_WS2812B-2020_PLCC4_2.0x2.0mm', ref, 'WS2812B-2020', x, y, rot, pads,
-                     lcsc='C965555', mpn='WS2812B-2020')
+                     lcsc='C52917434', mpn='WS2812B-2020-V6')
         leds[(i, j)] = (fp, x, y, r2l)
         # 右上的电源脚 → 上方过孔；左下的电源脚 → 下方过孔
         top_net, bot_net = ('+5V', 'GND') if r2l else ('GND', '+5V')
@@ -236,7 +236,7 @@ def mcu(B):
     B.place('Package_TO_SOT_SMD', 'SOT-23-5', 'U3', '74AHCT1G125', 30.0, 46.0, 0,
             {'1': 'GND', '2': 'LED_DATA', '3': 'GND', '4': 'LED_Y', '5': '+5V'}, '', 'SN74AHCT1G125DBVR')
     B.place('Capacitor_SMD', 'C_0402_1005Metric', 'C10', '100nF', 30.0, 43.4, 0, {'1': '+5V', '2': 'GND'}, 'C1525', '0402 100nF')
-    B.place('Resistor_SMD', 'R_0402_1005Metric', 'R2', '33R', 34.5, 46.95, 0, {'1': 'LED_Y', '2': 'L0'}, '', '0402 33Ω 1%')
+    B.place('Resistor_SMD', 'R_0402_1005Metric', 'R2', '33R', 34.5, 46.95, 0, {'1': 'LED_Y', '2': 'L0'}, 'C25105', '0402WGF330JTCE')
     for ref, x, y in (('H1', -70.0, 0.0), ('H2', 70.0, 0.0), ('H3', 0.0, -68.5)):
         B.place('MountingHole', 'MountingHole_3.2mm_M3', ref, 'M3', x, y)
 
