@@ -79,3 +79,4 @@
 ## 软件
 
 - `brain/`：伊芙的大脑（云端后端第一版）：对话、工具、付款确认、记忆、身份、计费，附测试。用法见 `brain/README.md`
+- `firmware/face/`：眼睛表情引擎（C 语言，电脑上可测试，以后直接放进 ESP32 固件）；表情数据由 `tools/build_face_data.py` 导出
