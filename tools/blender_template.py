@@ -65,7 +65,7 @@ RIM_LIGHT_BRIGHTNESS = 3.0   # 碗沿状态光亮度（0 = 不亮，比如待机
 FACE = 'calm'           # 球上显示的表情：calm 平静 / happy 开心 / joy 大笑 / shy 害羞 / curious 好奇 / puzzled 疑惑 / surprised 惊讶 /
                         # sad 难过 / sleepy 困了 / focus 专注 / content 满足 / talk_b 说话 / laugh 大笑张嘴 / wow 惊讶小圆嘴 / confirm / error / mute
 SECTION = False         # True：沿中线切开，从侧面看内部结构
-EXPORT_DIR = ''         # 填一个文件夹路径（如 'C:/Users/me/Desktop/stl'）就导出球壳和底座的 STL，单位毫米
+EXPORT_DIR = ''         # 填一个文件夹路径（如 'C:/Users/me/Desktop/stl'）就导出 3D 打印文件（STL，毫米）：底座、样机版底座、挂坠、球壳
 RENDER_PATH = ''        # 填一个图片路径（如 'C:/Users/me/Desktop/render.png'）运行后直接渲染并保存
 BASE_FINISH = '暖白陶瓷'  # 底座材质。定稿：暖白陶瓷（量产用暖白哑光塑料仿陶瓷）；其余 '哑光金属' / '织物包覆' / '胡桃木' 仅供对比
 COMPARE_DIR = ''        # 填一个文件夹路径，就把四种底座各渲染一张存进去（每张一两分钟）
@@ -640,13 +640,14 @@ def build():
         body_t = PENDANT_T - 0.3
         back = floor_pt + normal * 0.05
         dome_r = PENDANT_D / 2 * 0.74
-        to_object('挂坠机身', revolve([(0, 0), (PENDANT_D / 2 - 0.1, 0), (PENDANT_D / 2, 0.1), (PENDANT_D / 2, body_t - 0.12),
-                                      (PENDANT_D / 2 - 0.12, body_t), (dome_r + 0.12, body_t), (0, body_t)], 128, align_z(normal, back)),
-                  body, [M['pendant']])
+        body_prof = [(0, 0), (PENDANT_D / 2 - 0.1, 0), (PENDANT_D / 2, 0.1), (PENDANT_D / 2, body_t - 0.12),
+                     (PENDANT_D / 2 - 0.12, body_t), (dome_r + 0.12, body_t), (0, body_t)]
+        to_object('挂坠机身', revolve(body_prof, 128, align_z(normal, back)), body, [M['pendant']])
         cap_h = 0.3                                                   # 圆顶高 3 mm：一段球冠
         cap_R = (dome_r ** 2 + cap_h ** 2) / (2 * cap_h)
         cap = [(dome_r * i / 24, body_t + cap_h - (cap_R - math.sqrt(cap_R ** 2 - (dome_r * i / 24) ** 2))) for i in range(25)]
         to_object('挂坠圆顶（按键）', revolve(cap + [(0, body_t)], 128, align_z(normal, back)), body, [M['pendant_dome']])
+        CTX['pendant_profiles'] = (body_prof, [(r, z - body_t) for r, z in cap] + [(0, 0)])   # 导出 3D 打印文件用（平放在原点）
         to_object('挂坠灯圈', revolve([(dome_r + 0.06 + 0.04 * math.cos(2 * math.pi * i / 12), body_t + 0.01 + 0.04 * math.sin(2 * math.pi * i / 12))
                                        for i in range(12)], 128, align_z(normal, back)), body, [M['pendant_light']])
         CTX['pendant_back'] = back * 0.01
@@ -761,7 +762,7 @@ def build():
     report.append(f'球底切平处直径 {2 * sphere_r_at(plate_z):.1f} cm；主控板直径约 {2 * board_r:.1f} cm')
     report.append('内部零件都是占位尺寸（扬声器 Ø40、电机 Ø42、滑环 Ø20、电源模块 5×2.5×1.5），选型后需要替换')
     if EXPORT_DIR:
-        export_stl([shell, base])
+        export_parts(shell, base)
     text = bpy.data.texts.get('检查报告') or bpy.data.texts.new('检查报告')
     text.from_string('\n'.join(report))
     print('\n'.join(report))
@@ -1092,6 +1093,35 @@ def make_video():
     text = bpy.data.texts.get('检查报告') or bpy.data.texts.new('检查报告')
     text.from_string('\n'.join(report))
     bpy.ops.render.render(animation=True)
+
+
+def export_parts(shell, base):
+    """导出 3D 打印文件（STL，单位毫米）：
+    底座（正式版）、底座_样机版（底板中间开 Ø50 孔：买来的 16 cm 亚克力整球放进去，正好卡在设计高度）、
+    挂坠机身、挂坠圆顶，以及球壳（想用透明树脂打印时用）。挂坠零件平放在原点，方便切片软件直接打印。"""
+    parts = [base, shell]
+    # 样机版底座：整球的底部会碰到底脚内腔的底板，开一个孔让球沉下去，孔边正好托住球
+    mock = base.copy()
+    mock.data = base.data.copy()
+    mock.name = '底座_样机版'
+    bpy.context.scene.collection.objects.link(mock)
+    floor_z = FLOOR_T
+    hole_r = math.sqrt(max(SPHERE_R ** 2 - (CENTER_Z - floor_z) ** 2, 0.0))
+    cutter = to_object('_样机孔', cylinder(hole_r, 4.0, Matrix.Translation((0, 0, 0))), bpy.context.scene.collection, [], smooth=False)
+    cutter.data.transform(Matrix.Scale(0.01, 4))
+    boolean(mock, cutter)
+    bpy.data.objects.remove(cutter, do_unlink=True)
+    parts.append(mock)
+    report.append(f'样机版底座：底板中间开 Ø{2 * hole_r * 10:.0f} mm 孔，16 cm 亚克力球放进去后球心在 {CENTER_Z:.1f} cm，和设计一致')
+    if 'pendant_profiles' in CTX:
+        for name, prof in zip(('挂坠机身_打印', '挂坠圆顶_打印'), CTX['pendant_profiles']):
+            ob = to_object(name, revolve(prof, 128), bpy.context.scene.collection, [], smooth=True)
+            ob.data.transform(Matrix.Scale(0.01, 4))
+            parts.append(ob)
+    export_stl(parts)
+    for ob in parts:
+        if ob.name.endswith('_打印') or ob is mock:
+            bpy.data.objects.remove(ob, do_unlink=True)
 
 
 def export_stl(objs):
