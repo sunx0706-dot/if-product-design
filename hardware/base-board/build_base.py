@@ -94,6 +94,11 @@ def usb(B):
     B.track([(x - 0.75, y - 4.05), (x - 0.75, y - 5.05), (x + 0.25, y - 5.05), (x + 0.25, y - 4.05)], 'USB_DM', 0.2)
     B.track([(x - 0.25, y - 5.05), (x - 0.25, y - 6.0)], 'USB_DM', 0.2)
     B.via(x - 0.25, y - 6.0, 'USB_DM')
+    # 两组 VBUS 脚也被信号脚隔开：各自打孔到背面，在背面连起来
+    for dx in (-2.45, 2.45):
+        B.track([(x + dx, y - 4.05), (x + dx, y - 7.1)], 'VBUS', 0.4)
+        B.via(x + dx, y - 7.1, 'VBUS')
+    B.track([(x - 2.45, y - 7.1), (x + 2.45, y - 7.1)], 'VBUS', 0.4, pcbnew.B_Cu)
     res(B, 'R5', '5.1k', x - 5.5, y - 6.5, 90, 'CC1', 'GND', 'C25905')
     res(B, 'R6', '5.1k', x + 5.5, y - 6.5, 90, 'CC2', 'GND', 'C25905')
 
@@ -116,7 +121,7 @@ def mcu(B):
     cap(B, 'C11', '100nF', -12.0, -13.5, 0, '+3V3')
     res(B, 'R7', '10k', -18.0, -12.5, 0, '+3V3', 'EN', 'C25744')
     B.place(*C0402, 'C12', '1uF', -18.0, -14.5, 0, {'1': 'EN', '2': 'GND'}, 'C52923', '0402 1µF 16V')
-    B.place('Button_Switch_SMD', 'SW_Push_1P1T_XKB_TS-1187A', 'SW2', 'RESET', -29.5, 23.5, 0, {'1': 'EN', '2': 'GND'}, 'C318884', 'TS-1187A-B-A-B')
+    B.place('Button_Switch_SMD', 'SW_Push_1P1T_XKB_TS-1187A', 'SW2', 'RESET', -24.0, 28.0, 0, {'1': 'EN', '2': 'GND'}, 'C318884', 'TS-1187A-B-A-B')
     B.place('Button_Switch_SMD', 'SW_Push_1P1T_XKB_TS-1187A', 'SW3', 'BOOT', -28.0, -20.0, 0, {'1': 'IO0', '2': 'GND'}, 'C318884', 'TS-1187A-B-A-B')
     res(B, 'R8', '10k', -22.0, -14.0, 0, '+3V3', 'IO0', 'C25744')
 
@@ -148,6 +153,9 @@ def motor(B):
             {'1': 'MOT_U', '15': 'MOT_V', '11': 'MOT_W', '2': 'MOT_EN', '16': 'MOT_EN', '12': 'MOT_EN',
              '3': 'PH_U', '7': 'PH_V', '10': 'PH_W', '4': 'GND', '8': 'GND', '9': 'GND', '5': '+5V', '6': 'GND', '17': 'GND',
              '13': 'MOT_FAULT', '14': 'MOT_STBY'}, '', 'STSPIN233')
+    # ENU 脚夹在 INU 和 OUTU 中间，自动布线进不去：先往外引一小段、打个孔
+    B.track([(14.5125, -16.25), (13.2, -16.25)], 'MOT_EN', 0.2)
+    B.via(13.2, -16.25, 'MOT_EN')
     cap(B, 'C16', '10uF', 20.5, -16.0, 90, '+5V')
     cap(B, 'C17', '100nF', 16.0, -12.5, 0, '+5V')
     res(B, 'R12', '10k', 12.0, -12.5, 0, '+3V3', 'MOT_FAULT', 'C25744')
@@ -191,7 +199,7 @@ def links(B):
              '7': 'MIC_D0', '8': 'MIC_D1', '9': 'RIM_LED', '10': 'GND'}, '', 'SH1.0 10P 卧贴')
 
 
-HOLES = [(37.5 * math.cos(math.radians(a)), 37.5 * math.sin(math.radians(a))) for a in (-125, 35, 155)]
+HOLES = [(37.5 * math.cos(math.radians(a)), 37.5 * math.sin(math.radians(a))) for a in (-125, 35, 145)]
 
 
 def qfn_ground(B):
@@ -202,7 +210,11 @@ def qfn_ground(B):
         for p in fp.Pads():
             if p.GetNetname() == 'GND' and p.GetNumber() != '17':
                 px, py = pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)
-                B.track([(px, py), (cx, cy)], 'GND', 0.25)
+                # 只沿引脚方向往里拉（不走斜线，免得蹭到旁边的引脚），伸进散热焊盘 0.3 mm 就算连上
+                if abs(px - cx) > abs(py - cy):
+                    B.track([(px, py), (cx + math.copysign(0.3, px - cx), py)], 'GND', 0.25)
+                else:
+                    B.track([(px, py), (px, cy + math.copysign(0.3, py - cy))], 'GND', 0.25)
         for dx, dy in ((0, 0),) if ref == 'U5' else ((-0.45, -0.45), (0.45, -0.45), (-0.45, 0.45), (0.45, 0.45)):
             B.via(cx + dx, cy + dy, 'GND', drill=0.3, size=0.5 if ref == 'U6' else 0.6)
 
@@ -258,7 +270,8 @@ def fanout(B):
         fx, fy = pcbnew.ToMM(p.GetParent().GetPosition().x), pcbnew.ToMM(p.GetParent().GetPosition().y)
         out = math.atan2(py - fy, px - fx) if (abs(px - fx) + abs(py - fy)) > 1e-3 else 0.0
         half = max(pcbnew.ToMM(p.GetSize().x), pcbnew.ToMM(p.GetSize().y)) / 2
-        big = net == '+5V' and ref in ('L1', 'J11', 'C5', 'C6', 'C7', 'U5', 'U6', 'Q1')
+        big = net == '+5V' and ref in ('L1', 'J11', 'C5', 'C6', 'C7', 'Q1')
+        fine = ref in ('U5', 'U6')
         n_vias = 2 if big else 1
         done = 0
         for d in (half + 0.55, half + 0.9, half + 1.4, half + 2.0, half + 2.8):
@@ -266,7 +279,7 @@ def fanout(B):
                 a = out + (k + 1) // 2 * (1 if k % 2 else -1) * math.pi / 8
                 x, y = px + d * math.cos(a), py + d * math.sin(a)
                 if ok(x, y, net, p) and path_ok(px, py, x, y, net, p):
-                    B.track([(px, py), (x, y)], net, 0.5 if big else 0.3)
+                    B.track([(px, py), (x, y)], net, 0.5 if big else 0.25 if fine else 0.3)
                     B.via(x, y, net)
                     vias.append((x, y))
                     done += 1
@@ -278,8 +291,31 @@ def fanout(B):
             print('fanout 失败：', ref, p.GetNumber(), net)
 
 
+def edge_ring(B):
+    """板边一圈 0.8 mm 宽不许走线（自动布线会贴着板边走）。铺铜不受影响。"""
+    z = pcbnew.ZONE(B.b)
+    z.SetIsRuleArea(True)
+    z.SetDoNotAllowTracks(True)
+    z.SetDoNotAllowVias(True)
+    z.SetDoNotAllowPads(False)
+    z.SetDoNotAllowCopperPour(False)
+    z.SetDoNotAllowFootprints(False)
+    ls = pcbnew.LSET()
+    for layer in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+        ls.AddLayer(layer)
+    z.SetLayerSet(ls)
+    ol = z.Outline()
+    ol.NewOutline()
+    for x, y in circle_pts(R + 1.0, 120):
+        ol.Append(MM(x), MM(y))
+    ol.NewHole()
+    for x, y in circle_pts(R - 0.8, 120):
+        ol.Append(MM(x), MM(y), 0, 0)
+    B.b.Add(z)
+
+
 POWER_NETS = {'VIN_RAW': 1.0, '+12V': 1.0, 'SW': 1.0, 'PH_U': 0.5, 'PH_V': 0.5, 'PH_W': 0.5, 'SPK_P': 0.6, 'SPK_N': 0.6,
-              'QI_5V': 0.8, 'VBUS': 0.5, '+3V3': 0.4, 'MIC_VDD': 0.3}
+              'QI_5V': 0.8, 'VBUS': 0.3, '+3V3': 0.4, 'MIC_VDD': 0.3}
 
 
 def main():
@@ -298,6 +334,7 @@ def main():
     qfn_ground(B)
     fanout(B)
     keepout(B, ANTENNA, copper=True)
+    edge_ring(B)
     full = circle_pts(R, 120)
     B.zone(pcbnew.In1_Cu, 'GND', full)
     B.zone(pcbnew.In2_Cu, '+5V', full)
@@ -306,7 +343,7 @@ def main():
     B.text('12V', -18.0, 34.0, 1.2)
     B.text('USB', 12.0, 32.0, 1.0)
     B.text('MUTE', 27.0, 27.5, 1.0)
-    B.text('RESET', -24.0, 21.5, 1.0)
+    B.text('RESET', -24.0, 32.0, 1.0)
     B.text('BOOT', -24.0, -21.5, 1.0)
     B.text('IF / EVE  -  base board v0.1', 0, 0, 1.6, pcbnew.B_SilkS)
     out = HERE / 'base_board.kicad_pcb'

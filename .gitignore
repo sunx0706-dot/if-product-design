@@ -9,3 +9,4 @@ hardware/**/production/gerber/
 hardware/**/mcu_only.*
 !hardware/**/mcu_only.ses
 firmware/**/build/
+hardware/**/logs/
