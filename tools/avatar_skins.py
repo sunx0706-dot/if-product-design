@@ -18,6 +18,14 @@ SKINS = {
     'bunny': ('兔兔', '#E9E3D9', '#FFFFFF', '#B8B0A3', '#F4C2CD', 'bunny'),
     'frog': ('青蛙', '#6EA559', '#A3D184', '#45773A', '#CDEBB4', 'frog'),
     'sheep': ('小羊', '#E6DECE', '#FFFDF7', '#B5AA94', '#D8C6A8', 'sheep'),
+    'dog': ('小狗', '#C89B6D', '#E8C9A3', '#8E6440', '#7A5233', 'floppy'),
+    'panda': ('熊猫', '#F2EFEA', '#FFFFFF', '#BDB7AE', '#2A2A2E', 'panda'),
+    'fox': ('小狐狸', '#D9783A', '#F2A66A', '#9C4A1C', '#FFF3E6', 'fox'),
+    'tiger': ('小老虎', '#E79A3C', '#F7C37A', '#A9611D', '#FFF1DC', 'tiger'),
+    'koala': ('考拉', '#9AA0A8', '#C9CDD3', '#6A7079', '#EEEAE4', 'koala'),
+    'pig': ('小猪', '#F3B9C2', '#FFD9DF', '#C98490', '#E99AA8', 'pig'),
+    'chick': ('小鸡', '#F7D35B', '#FFEB9C', '#C79A1C', '#F29A38', 'chick'),
+    'penguin': ('企鹅', '#2C3038', '#4A505C', '#14161A', '#F2EFEA', 'penguin'),
 }
 HOOD = (0.0, 2.0, 47.0)        # 头套：圆心 x, y, 半径
 FACE = (0.0, 8.0, 33.0, 28.0)  # 脸的开口：圆心 x, y, 半径 x, y
@@ -28,6 +36,8 @@ def avatar_defs():
 <filter id="aveg" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2"></feGaussianBlur></filter>
 <filter id="avsoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"></feGaussianBlur></filter>
 <filter id="avsoft2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"></feGaussianBlur></filter>
+<filter id="avhalo" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.8"></feGaussianBlur></filter>
+<filter id="avnap" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="2.6" numOctaves="2" seed="5"></feTurbulence><feGaussianBlur stdDeviation=".35"></feGaussianBlur><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 -.22"></feColorMatrix><feComposite in2="SourceGraphic" operator="in"></feComposite></filter>
 '''
 
 
@@ -78,6 +88,17 @@ def _tufts(samples, colors, rng, length=4.2, width=3.2):
         col = _shade(main, light, dark, x, y)
         out.append(f'<path d="M{bx + px:.1f} {by + py:.1f}Q{tx + px * .4:.1f} {ty + py * .4:.1f} {tx:.1f} {ty:.1f}'
                    f'Q{tx - px * .4:.1f} {ty - py * .4:.1f} {bx - px:.1f} {by - py:.1f}Z" fill="{col}"></path>')
+    return ''.join(out)
+
+
+def _bumps(samples, colors, rng, r=4.2, push=1.2):
+    """沿轮廓一圈圆润的小绒团（不是尖刺），轻微大小不一，像短绒布的软边。"""
+    main, light, dark = colors
+    out = []
+    for x, y, a in samples:
+        rr = r * rng.uniform(0.8, 1.15)
+        cx, cy = x + math.cos(a) * push, y + math.sin(a) * push
+        out.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rr:.1f}" fill="{_shade(main, light, dark, x, y)}"></circle>')
     return ''.join(out)
 
 
@@ -138,7 +159,58 @@ def _ears(kind, colors, inner):
             shapes.append(f'<circle cx="{x}" cy="{y}" r="11.5" fill="{_shade(main, light, dark, x, y - 8)}"></circle>'
                           f'<path d="M{x - 5} {y + 1}a5 5 0 1 1 6 4" fill="none" stroke="{dark}" stroke-opacity=".25" stroke-width="1.2"></path>')
             samples += [p for p in _circle(x, y, 11.5, 30) if _outside_hood(p)]
+    elif kind == 'floppy':
+        for s in (-1, 1):
+            cx, cy, rot = s * 51, 12, -s * 10
+            shapes.append(f'<ellipse cx="{cx}" cy="{cy}" rx="12" ry="25" transform="rotate({rot} {cx} {cy})" fill="{inner}"></ellipse>')
+            samples += [p for p in _ellipse(cx, cy, 12, 25, rot, 60) if _outside_hood(p)]
+    elif kind in ('panda', 'koala'):
+        r, ir, d = (14, 0, 35) if kind == 'panda' else (19, 11, 42)
+        for s in (-1, 1):
+            cx, cy = s * d, -30 if kind == 'koala' else -35
+            fill = inner if kind == 'panda' else _shade(main, light, dark, cx, cy)
+            shapes.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fill}"></circle>'
+                          + (f'<circle cx="{cx}" cy="{cy + 1}" r="{ir}" fill="{inner}"></circle>' if ir else ''))
+            samples += [p for p in _circle(cx, cy, r, 44) if _outside_hood(p)]
+    elif kind == 'fox':
+        for s in (-1, 1):
+            col = _shade(main, light, dark, s * 34, -42)
+            shapes.append(f'<path d="M{s * 12} -38L{s * 40} -72L{s * 47} -18Z" fill="{col}" stroke="{col}" stroke-width="5" stroke-linejoin="round"></path>'
+                          f'<path d="M{s * 21} -38L{s * 38} -60L{s * 42} -28Z" fill="{inner}" stroke="{inner}" stroke-width="2" stroke-linejoin="round"></path>')
+    elif kind == 'tiger':
+        for s in (-1, 1):
+            cx, cy = s * 36, -36
+            shapes.append(f'<circle cx="{cx}" cy="{cy}" r="11" fill="{_shade(main, light, dark, cx, cy)}"></circle><circle cx="{cx}" cy="{cy + 1}" r="5.5" fill="{inner}"></circle>')
+            samples += [p for p in _circle(cx, cy, 11, 36) if _outside_hood(p)]
+    elif kind == 'pig':
+        for s in (-1, 1):
+            col = _shade(main, light, dark, s * 30, -40)
+            shapes.append(f'<path d="M{s * 18} -40Q{s * 30} -62 {s * 44} -50Q{s * 42} -36 {s * 36} -28Z" fill="{col}"></path>'
+                          f'<path d="M{s * 24} -40Q{s * 32} -54 {s * 39} -48Q{s * 38} -40 {s * 34} -34Z" fill="{inner}"></path>')
+    elif kind == 'chick':
+        for a, ln in ((-0.45, 13), (0, 17), (0.45, 13)):
+            x0, y0 = 0, -42
+            tx, ty = x0 + math.sin(a) * ln, y0 - math.cos(a) * ln
+            shapes.append(f'<path d="M{x0 - 3} {y0}Q{tx - 2} {ty + 4} {tx:.1f} {ty:.1f}Q{tx + 2} {ty + 4} {x0 + 3} {y0}Z" fill="{_shade(main, light, dark, tx, ty)}"></path>')
     return ''.join(shapes), samples
+
+
+def _marks(kind, colors, inner, uid):
+    """头套表面的花纹（熊猫眼圈、老虎条纹、狐狸白脸颊、企鹅白脸、小鸡小嘴）。"""
+    main, light, dark = colors
+    if kind == 'panda':
+        return ''.join(f'<ellipse cx="{s * 33}" cy="-6" rx="9" ry="13" transform="rotate({s * 25} {s * 33} -6)" fill="{inner}" opacity=".9"></ellipse>' for s in (-1, 1))
+    if kind == 'tiger':
+        st = ''.join(f'<path d="M{x} -44q{2 if x > 0 else -2} 7 0 13" stroke="{dark}" stroke-width="3.5" stroke-linecap="round" fill="none" opacity=".75"></path>' for x in (-8, 0, 8))
+        st += ''.join(f'<path d="M{s * 46} {y}q{-s * 7} 1 {-s * 11} 4" stroke="{dark}" stroke-width="3" stroke-linecap="round" fill="none" opacity=".7"></path>' for s in (-1, 1) for y in (6, 16))
+        return f'<g clip-path="url(#hc{uid})">{st}</g>'
+    if kind == 'fox':
+        return f'<g clip-path="url(#hc{uid})">' + ''.join(f'<ellipse cx="{s * 26}" cy="38" rx="16" ry="11" fill="{inner}" opacity=".9" filter="url(#avsoft2)"></ellipse>' for s in (-1, 1)) + '</g>'
+    if kind == 'penguin':
+        return f'<ellipse cx="0" cy="12" rx="43" ry="39" fill="{inner}" filter="url(#avsoft2)"></ellipse>'
+    if kind == 'chick':
+        return f'<path d="M-6 38L6 38L0 46Z" fill="{inner}" stroke="{inner}" stroke-width="2" stroke-linejoin="round"></path>'
+    return ''
 
 
 def _eyes(face, pitch, cy):
@@ -156,37 +228,53 @@ def plush_avatar(skin='bear', face='calm', size=96, uid='a'):
                 f'<circle r="46" fill="url(#avscreen)"></circle><circle r="46" fill="none" stroke="#2A3345" stroke-width="2"></circle>'
                 f'<clipPath id="cl{uid}"><circle r="44"></circle></clipPath><g clip-path="url(#cl{uid})">{_eyes(face, 3.3, 0)}</g>'
                 f'<ellipse cx="-17" cy="-26" rx="14" ry="5" transform="rotate(-32 -17 -26)" fill="#fff" opacity=".15"></ellipse></svg>')
-    rng = random.Random(skin)
-    colors = (main, light, dark)
-    hx, hy, hr = HOOD
+    defs, layers = _hood_layers(skin, uid)
     fx, fy, frx, fry = FACE
-    ear_svg, ear_samples = _ears(ears, colors, inner)
-
-    def in_hood(x, y):
-        in_face = ((x - fx) / (frx + 4)) ** 2 + ((y - fy) / (fry + 4)) ** 2 < 1
-        return math.hypot(x - hx, y - hy) < hr - 1.5 and not in_face
-
-    grad = (f'<radialGradient id="hg{uid}" gradientUnits="userSpaceOnUse" cx="-16" cy="-22" r="78">'
-            f'<stop offset="0" stop-color="{light}"></stop><stop offset=".55" stop-color="{main}"></stop><stop offset="1" stop-color="{dark}"></stop></radialGradient>')
-    hood_tufts = _tufts(_circle(hx, hy, hr, 150), colors, rng)
-    ear_tufts = _tufts(ear_samples, colors, rng, length=3.4, width=2.8)
-    rim_rx, rim_ry = frx + 2.5, fry + 2.5
     return f'''<svg viewBox="-76 -90 152 152" width="{size}" height="{size}" role="img" aria-label="伊芙形象：{SKINS[skin][0]}皮套" style="flex: 0 0 {size}px">
-<defs>{grad}<clipPath id="cl{uid}"><ellipse cx="{fx}" cy="{fy}" rx="{frx}" ry="{fry}"></ellipse></clipPath>
-<clipPath id="hc{uid}"><circle cx="{hx}" cy="{hy}" r="{hr + 1}"></circle></clipPath></defs>
+<defs>{defs}<clipPath id="cl{uid}"><ellipse cx="{fx}" cy="{fy}" rx="{frx}" ry="{fry}"></ellipse></clipPath></defs>
 <ellipse cx="0" cy="56" rx="40" ry="6" fill="#000" opacity=".45" filter="url(#avsoft)"></ellipse>
-{ear_svg}{ear_tufts}
-<circle cx="{hx}" cy="{hy}" r="{hr}" fill="url(#hg{uid})"></circle>
-{hood_tufts}
-<g clip-path="url(#hc{uid})">
-<ellipse cx="14" cy="30" rx="40" ry="26" fill="{dark}" opacity=".35" filter="url(#avsoft)"></ellipse>
-<ellipse cx="-20" cy="-26" rx="22" ry="12" transform="rotate(-25 -20 -26)" fill="{light}" opacity=".55" filter="url(#avsoft)"></ellipse>
-</g>
-{_strands(in_hood, colors, rng, 260, hx, hy)}
-<ellipse cx="{fx}" cy="{fy + 1.5}" rx="{rim_rx + 1.5}" ry="{rim_ry + 1.5}" fill="{dark}" opacity=".55" filter="url(#avsoft2)"></ellipse>
-<ellipse cx="{fx}" cy="{fy}" rx="{rim_rx}" ry="{rim_ry}" fill="none" stroke="{_mix(main, light, .25)}" stroke-width="4.5"></ellipse>
+{layers}
 <ellipse cx="{fx}" cy="{fy}" rx="{frx}" ry="{fry}" fill="url(#avscreen)"></ellipse>
 <g clip-path="url(#cl{uid})">{_eyes(face, 2.6, fy)}
 <ellipse cx="{fx}" cy="{fy}" rx="{frx}" ry="{fry}" fill="none" stroke="#000" stroke-width="6" opacity=".55" filter="url(#avsoft2)"></ellipse></g>
 <ellipse cx="-14" cy="-6" rx="10" ry="3.5" transform="rotate(-30 -14 -6)" fill="#fff" opacity=".14"></ellipse>
 </svg>'''
+
+
+def _hood_layers(skin, uid):
+    """头套本身（耳朵、毛绒轮廓、明暗、绒面、脸口卷边），不含屏幕和眼睛。坐标：头套圆心 (0, 2)、半径 47。"""
+    _, main, light, dark, inner, ears = SKINS[skin]
+    rng = random.Random(skin)
+    colors = (main, light, dark)
+    hx, hy, hr = HOOD
+    fx, fy, frx, fry = FACE
+    ear_svg, ear_samples = _ears(ears, colors, inner)
+    grad = (f'<radialGradient id="hg{uid}" gradientUnits="userSpaceOnUse" cx="-16" cy="-22" r="78">'
+            f'<stop offset="0" stop-color="{light}"></stop><stop offset=".55" stop-color="{main}"></stop><stop offset="1" stop-color="{dark}"></stop></radialGradient>'
+            f'<clipPath id="hc{uid}"><circle cx="{hx}" cy="{hy}" r="{hr + 1}"></circle></clipPath>')
+    silhouette = (ear_svg + f'<circle cx="{hx}" cy="{hy}" r="{hr}" fill="url(#hg{uid})"></circle>'
+                  + _bumps(_circle(hx, hy, hr - 1, 64), colors, rng) + _bumps(ear_samples[::2], colors, rng, r=3.4, push=0.8))
+    if ears == 'floppy':          # 小狗的耳朵垂在头套外面，要画在头套之上
+        silhouette = silhouette.replace(ear_svg, '') + ear_svg + _bumps(ear_samples[::2], (inner, _mix(inner, light, .3), _mix(inner, dark, .3)), rng, r=3.2, push=0.6)
+    rim_rx, rim_ry = frx + 2.5, fry + 2.5
+    layers = f'''<g filter="url(#avhalo)" opacity=".85">{silhouette}</g>
+{silhouette}
+<g clip-path="url(#hc{uid})">
+<ellipse cx="14" cy="30" rx="40" ry="26" fill="{dark}" opacity=".32" filter="url(#avsoft)"></ellipse>
+<ellipse cx="-20" cy="-26" rx="22" ry="12" transform="rotate(-25 -20 -26)" fill="{light}" opacity=".5" filter="url(#avsoft)"></ellipse>
+</g>
+<g filter="url(#avnap)" opacity=".5"><circle cx="{hx}" cy="{hy}" r="{hr + 3}" fill="#000"></circle></g>
+{_marks(ears, colors, inner, uid)}
+<ellipse cx="{fx}" cy="{fy + 1.5}" rx="{rim_rx + 1.5}" ry="{rim_ry + 1.5}" fill="{dark}" opacity=".55" filter="url(#avsoft2)"></ellipse>
+<ellipse cx="{fx}" cy="{fy}" rx="{rim_rx}" ry="{rim_ry}" fill="none" stroke="{_mix(main, light, .25)}" stroke-width="4.5"></ellipse>'''
+    return grad, layers
+
+
+def plush_hood(skin, uid, scale, dx=0.0, dy=0.0):
+    """把头套套在别的图上（比如封面上的整台伊芙）：脸口挖空，露出下面的球。返回 (defs, 图形)。"""
+    defs, layers = _hood_layers(skin, uid)
+    fx, fy, frx, fry = FACE
+    mask = (f'<mask id="hm{uid}" maskUnits="userSpaceOnUse" x="-120" y="-140" width="240" height="240">'
+            f'<rect x="-120" y="-140" width="240" height="240" fill="#fff"></rect>'
+            f'<ellipse cx="{fx}" cy="{fy}" rx="{frx}" ry="{fry}" fill="#000"></ellipse></mask>')
+    return defs + mask, f'<g transform="translate({dx} {dy}) scale({scale})"><g mask="url(#hm{uid})">{layers}</g></g>'

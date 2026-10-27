@@ -61,14 +61,26 @@ def topper(kind):
     return ''
 
 
-def unit(uid, main, dark, tex=None, top=None, face='calm', size=210):
+def hood_svg(skin, uid, clip_y):
+    """App 里的形象：给封面上的伊芙套毛绒头套（实体不带）。头套底边藏到底座后面。"""
+    if not skin:
+        return ''
+    from avatar_skins import plush_hood
+    defs, g = plush_hood(skin, f'u{uid}', 3.45, 0, -48)
+    return (f'<defs>{defs}<clipPath id="hb{uid}"><path d="M-400 -400H400V{clip_y + 6:.1f}H-400Z"></path></clipPath></defs>'
+            f'<g clip-path="url(#hb{uid})">{g}</g>')
+
+
+def unit(uid, main, dark, tex=None, top=None, face='calm', size=210, hood=None):
     ry = TOP_R * 20 * 0.147
     clip_y = (CZ - 6.2) * 20
     fr, fz = FOOT
     tex_fill = f'<path d="{body_path(TOP_R, 6.2, C1, C2, BOTTOM)}" fill="url(#tx{uid})"></path>' if tex else ''
     stitch = (f'<path d="M{P(-TOP_R + 0.35, 5.6)}A{(TOP_R - .35) * 20:.0f} {ry:.0f} 0 0 0 {(TOP_R - .35) * 20:.0f} {(CZ - 5.6) * 20:.0f}" fill="none" stroke="#F2E2C9" stroke-width="1.6" stroke-dasharray="5 4"></path>'
               if tex == 'stitch' else '')
-    return f'''<svg viewBox="-215 -235 430 440" width="{size}" height="{size * 440 / 430:.0f}" role="img" aria-label="底座套">
+    top = -385 if hood else -235
+    h = 205 - top
+    return f'''<svg viewBox="-215 {top} 430 {h}" width="{size}" height="{size * h / 430:.0f}" role="img" aria-label="伊芙">
 <defs>
 <linearGradient id="sl{uid}" x1="0" x2="1"><stop offset="0" stop-color="{dark}"></stop><stop offset=".32" stop-color="{main}"></stop><stop offset=".62" stop-color="{main}"></stop><stop offset="1" stop-color="{dark}"></stop></linearGradient>
 <clipPath id="ab{uid}"><path d="M-300 -300H300V{clip_y:.1f}H{OPENING * 20:.1f}A{OPENING * 20:.1f} {OPENING * 20 * 0.147:.1f} 0 0 1 {-OPENING * 20:.1f} {clip_y:.1f}H-300Z"></path></clipPath>
@@ -81,6 +93,7 @@ def unit(uid, main, dark, tex=None, top=None, face='calm', size=210):
 <ellipse cx="0" cy="{clip_y:.1f}" rx="{OPENING * 20:.1f}" ry="{OPENING * 20 * 0.147:.1f}" fill="#020304"></ellipse>
 <g clip-path="url(#ab{uid})"><circle r="160" fill="url(#sshell)"></circle>{eyes(face)}
 <ellipse cx="-70" cy="-108" rx="50" ry="18" transform="rotate(-32 -70 -108)" fill="#fff" opacity=".12"></ellipse></g>
+{hood_svg(hood, uid, clip_y)}
 {topper(top)}
 <circle cx="0" cy="106" r="47" fill="{dark}" opacity=".5"></circle>
 <circle cx="0" cy="106" r="43" fill="#0E1117"></circle>
