@@ -50,6 +50,9 @@ SHOW_PENDANT = True     # 是否把挂坠放进槽里
 PENDANT_FACE = 'charging'  # 挂坠圆顶的小点阵。放在底座上时一直待机：'charging' 没充满时的充电图案 / '' 充满后黑屏；
                            # 戴在身上时的表情：'calm' / 'happy' / 'sleepy' / 'surprised'
 PENDANT_RING = 0.0      # 挂坠灯圈亮度：放在底座上待机时不亮（0）；戴着工作时约 5
+FP_ANGLE = 40           # 指纹区：从正面往右转多少度
+FP_Z = 4.3              # 指纹区中心离桌面的高度
+FP_D = 1.1              # 指纹区直径（11 mm）
 CHAMFER = 0.3           # 槽口上沿 45° 斜倒角的宽度（3 mm）：手指从上方一勾就能把挂坠拿出来
 
 SHELL_ROUGH = 0.04      # 球壳外表面的粗糙度。定稿：亮面（0.04）；0.4 是哑光磨砂，仅供对比
@@ -590,6 +593,21 @@ def build():
                   f'挂坠中间{"凸出" if center_out >= 0 else "低于"}外壁 {abs(center_out) * 10:.1f} mm，边缘凸出约 {edge_out * 10:.0f} mm；槽背面离球 {back_gap * 10:.1f} mm')
     if back_gap < 0.2:
         report.append('⚠ 槽背面离球不到 2 mm，可减小 POCKET_DEPTH、挂坠尺寸，或调 POCKET_Z / POCKET_TILT')
+
+    # 指纹区：底座右前方，付款时按一下（只有付款用指纹，其余确认说一声就行）
+    fa = math.radians(-90 + FP_ANGLE)
+    radial = Vector((math.cos(fa), math.sin(fa), 0))
+    slope = (outer_r(FP_Z + 0.2) - outer_r(FP_Z - 0.2)) / 0.4
+    fp_n = (radial - Vector((0, 0, slope))).normalized()
+    fp_c = radial * outer_r(FP_Z) + Vector((0, 0, FP_Z)) - fp_n * 0.03
+    fp_cut = to_object('_指纹凹位', cylinder(FP_D / 2 + 0.06, 1.0, align_z(fp_n, fp_c + fp_n * 0.5), segs=64), tmp, [])
+    boolean(base, fp_cut)
+    M['fp'] = material('指纹区', (0.03, 0.032, 0.036), rough=0.25)
+    M['fp_ring'] = material('指纹金属环', hex_rgb('#C9CED6'), rough=0.3, metal=1.0)
+    to_object('指纹区', cylinder(FP_D / 2, 0.04, align_z(fp_n, fp_c + fp_n * 0.01), segs=64), body, [M['fp']])
+    to_object('指纹金属环', revolve([(FP_D / 2 + 0.01 + 0.025 * math.cos(2 * math.pi * i / 10), 0.03 + 0.025 * math.sin(2 * math.pi * i / 10))
+                                     for i in range(10)], 64, align_z(fp_n, fp_c)), body, [M['fp_ring']])
+    report.append(f'指纹区：底座右前方 {FP_ANGLE}°、离桌面 {FP_Z} cm，直径 {FP_D * 10:.0f} mm；背后离球面约 {(outer_r(FP_Z) - sphere_r_at(FP_Z)) * 10 - 3:.0f} mm')
 
     # 出声孔：藏在底部阴影缝里（主体底面一圈）
     holes = bmesh.new()
