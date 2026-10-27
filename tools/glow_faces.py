@@ -155,6 +155,122 @@ FACES = {
 }
 
 
+# ---------- 第二批：带符号的表情（爱心、星星、眼泪、汗、问号、zzz…） ----------
+
+def polygon(pts):
+    def inside(x, y):
+        hit = False
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+            if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                hit = not hit
+        return hit
+    return inside
+
+
+def heart(cx, cy, r):
+    def inside(x, y):
+        u, v = (x - cx) / r, -(y - cy) / r + 0.25
+        return (u * u + v * v - 1) ** 3 - u * u * v ** 3 <= 0
+    return inside
+
+
+def star(cx, cy, R, ratio=0.45, rot=-90):
+    pts = []
+    for i in range(10):
+        a = math.radians(rot + i * 36)
+        rr = R if i % 2 == 0 else R * ratio
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    return polygon(pts)
+
+
+def spiral(cx, cy, turns=1.25, r_max=4.0, w=0.85, mirror=False):
+    segs, pts = 28, []
+    for i in range(segs + 1):
+        t = i / segs
+        a = t * turns * 2 * math.pi * (-1 if mirror else 1)
+        r = 0.4 + t * (r_max - 0.4)
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return union(*[capsule(x0, y0, x1, y1, w) for (x0, y0), (x1, y1) in zip(pts, pts[1:])])
+
+
+def drop(cx, cy, s=1.0):
+    """水滴：下圆上尖（眼泪、汗）。"""
+    return union(oval(cx, cy, 0.95 * s, 1.0 * s), polygon([(cx - 0.8 * s, cy - 0.4 * s), (cx + 0.8 * s, cy - 0.4 * s), (cx, cy - 2.0 * s)]))
+
+
+def stroke(points, w=1.0):
+    return union(*[capsule(x0, y0, x1, y1, w) for (x0, y0), (x1, y1) in zip(points, points[1:])])
+
+
+def catchlight(kind, cx, cy, s=1.0, mirror=False):
+    """大眼睛里留一个高光小洞，显得水汪汪。"""
+    hx = cx - 1.4 * s * (-1 if mirror else 1)
+    return minus(eye(kind, cx, cy, s, mirror), oval(hx, cy - 1.2 * s, 0.9 * s, 0.8 * s))
+
+
+# 符号放在右眼右上方、球面能完整看到的位置（列约 23–27、行约 2–8）
+SX, SY = RX + 3.2, EY - 7.4
+QUESTION = union(stroke([(SX - 1.2, SY + 0.6), (SX - 0.7, SY - 0.4), (SX + 0.5, SY - 0.6), (SX + 1.2, SY + 0.2),
+                         (SX + 0.9, SY + 1.2), (SX, SY + 1.8), (SX, SY + 2.8)], 0.9), oval(SX, SY + 4.2, 0.55, 0.55))
+EXCLAIM = union(capsule(SX, SY - 0.6, SX, SY + 2.8, 1.0), oval(SX, SY + 4.3, 0.6, 0.6))
+DOTS = union(*[oval(MX - 2.4 + 2.4 * i, MY + 0.4, 0.6, 0.6) for i in range(3)])
+THINK_DOTS = union(oval(SX - 1.6, SY + 4.0, 0.5, 0.5), oval(SX - 0.2, SY + 2.4, 0.7, 0.7), oval(SX + 1.6, SY + 0.4, 0.95, 0.95))
+ZZZ = union(stroke([(SX - 2.4, SY + 3.4), (SX - 0.8, SY + 3.4), (SX - 2.4, SY + 4.9), (SX - 0.8, SY + 4.9)], 0.6),
+            stroke([(SX - 0.2, SY - 0.4), (SX + 2.2, SY - 0.4), (SX - 0.2, SY + 1.9), (SX + 2.2, SY + 1.9)], 0.75))
+# 有眼泪、有嘴的表情把眼睛抬高（和说话时一样），下面留出位置
+UP = -2.2
+TEARS = union(drop(LX + 1.6, EY + UP + 5.4, 0.8), drop(RX - 1.6, EY + UP + 5.4, 0.8))
+STREAMS = union(capsule(LX + 1.8, EY + UP + 2.6, LX + 1.8, EY + UP + 6.6, 1.1), capsule(RX - 1.8, EY + UP + 2.6, RX - 1.8, EY + UP + 6.6, 1.1))
+SWEAT = drop(SX, SY + 2.8, 0.9)
+POUT = oval(MX, MY + 0.2, 0.9, 0.7)
+YAWN = oval(MX, MY - 0.2, 1.7, 1.9)
+SMIRK = stroke([(MX - 1.2, MY + 0.3), (MX + 0.6, MY + 0.3), (MX + 1.6, MY - 0.5)], 0.8)
+KISS_HEART = heart(RX + 3.4, EY + 3.6, 1.4)
+SUNGLASSES = union(polygon([(LX - 4.6, EY - 2.6), (LX + 4.0, EY - 2.6), (LX + 3.2, EY + 2.4), (LX - 3.6, EY + 2.4)]),
+                   polygon([(RX - 4.0, EY - 2.6), (RX + 4.6, EY - 2.6), (RX + 3.6, EY + 2.4), (RX - 3.2, EY + 2.4)]),
+                   capsule(LX + 3.8, EY - 2.0, RX - 3.8, EY - 2.0, 0.9))
+SHINE = union(capsule(SX, SY, SX, SY + 2.6, 0.6), capsule(SX - 1.3, SY + 1.3, SX + 1.3, SY + 1.3, 0.6))
+TEAR_COLOR, SWEAT_COLOR, HEART_COLOR, STAR_COLOR = '#8FD3FF', '#A8E6FF', '#FF9EB8', '#FFF0B8'
+
+C.update({'love': HEART_COLOR, 'starry': STAR_COLOR, 'dizzy': '#C9A7FF', 'cry': '#8FA2FF', 'speechless': '#A7B0C0',
+          'cool': '#7FE8FF', 'cute': '#9BE7FF', 'scared': '#B8C4FF', 'proud': '#B9F5C8', 'pout': '#FFC4A8'})
+
+FACES.update({
+    'love': (union(heart(LX, EY, 3.6), heart(RX, EY, 3.6)), C['love'], []),                                   # 爱心眼
+    'starry': (union(star(LX, EY, 4.4), star(RX, EY, 4.4)), C['starry'], []),                                 # 星星眼
+    'dizzy': (union(spiral(LX, EY), spiral(RX, EY, mirror=True)), C['dizzy'], []),                            # 晕乎乎
+    'wink': (union(eye('closed', LX, EY), eye('calm', RX, EY, mirror=True)), C['happy'], []),                 # 眨一只眼
+    'kiss': (union(eye('closed', LX, EY), eye('closed', RX, EY, mirror=True)), C['happy'], [(KISS_HEART, HEART_COLOR, 1.0)]),  # 亲亲
+    'cry': (pair('sad', dy=UP), C['cry'], [(STREAMS, TEAR_COLOR, 0.9)]),                                     # 大哭
+    'moved': (union(catchlight('big', LX, EY + UP), catchlight('big', RX, EY + UP, mirror=True)), C['cute'], [(TEARS, TEAR_COLOR, 0.9)]),  # 感动
+    'lol': (union(pair('joy', dy=-2.6), LAUGH), C['joy'], [(union(drop(LX - 3.6, EY - 0.4, 0.8), drop(RX + 3.6, EY - 0.4, 0.8)), TEAR_COLOR, 0.9)]),                        # 笑哭
+    'awkward': (pair('squint', dx=1.6), C['calm'], [(SWEAT, SWEAT_COLOR, 0.95)]),                             # 尴尬
+    'speechless': (union(pair('focus', dx=-1.6, dy=UP), DOTS), C['speechless'], []),                         # 无语
+    'thinking': (pair('calm', dx=-1.8, dy=-1.6), C['puzzled'], [(THINK_DOTS, C['puzzled'], 0.9)]),            # 思考
+    'question': (pair('squint', 'calm', dy_r=-0.5), C['puzzled'], [(QUESTION, C['puzzled'], 1.0)]),           # 疑问
+    'exclaim': (pair('wide'), C['surprised'], [(EXCLAIM, C['surprised'], 1.0)]),                              # 发现了
+    'sleeping': (pair('closed', dy=0.8), C['sleepy'], [(ZZZ, C['sleepy'], 0.85)]),                            # 睡着
+    'yawn': (union(pair('sleepy', dy=-2.6), YAWN), C['sleepy'], []),                                         # 打哈欠
+    'cute': (union(catchlight('big', LX, EY), catchlight('big', RX, EY, mirror=True)), C['cute'], [(BLUSH, BLUSH_COLOR, 0.45)]),  # 卖萌
+    'scared': (pair('small', dx=0, s_l=0.8, s_r=0.8), C['scared'], [(SWEAT, SWEAT_COLOR, 0.9)]),             # 害怕
+    'cool': (SUNGLASSES, C['cool'], []),                                                                      # 酷（墨镜）
+    'proud': (pair('closed', dy=-0.6), C['proud'], [(SHINE, '#FFFFFF', 0.8)]),                               # 得意
+    'smug': (union(eye('squint', LX, EY + UP), eye('happy', RX, EY + UP, mirror=True), SMIRK), C['happy'], []),         # 坏笑
+    'pout': (union(pair('sad', dy=UP, s_l=0.85, s_r=0.85), POUT), C['pout'], [(BLUSH, BLUSH_COLOR, 0.5)]),   # 委屈撒娇
+    'listening': (pair('big', dy=-0.6), C['calm'], []),                                                       # 认真在听
+    'working': (union(pair('focus', dy=UP), DOTS), C['focus'], []),                                                  # 在办事
+})
+
+# 中文名（展示用）
+NAMES = {'calm': '平静', 'happy': '开心', 'joy': '大笑', 'curious': '好奇', 'puzzled': '疑惑', 'surprised': '惊讶', 'sad': '难过',
+         'angry': '生气', 'sleepy': '困', 'blink': '眨眼', 'focus': '专注', 'shy': '害羞', 'look_left': '看左边', 'look_up': '看上面',
+         'anxious': '着急', 'bored': '无聊', 'content': '满足', 'look_up_left': '往左上看', 'shy_away': '害羞躲开',
+         'confirm': '等你确认', 'error': '出错', 'mute': '静音', 'talk_a': '说话·小', 'talk_b': '说话·中', 'talk_c': '说话·大',
+         'laugh': '哈哈大笑', 'wow': '哇', 'love': '爱心眼', 'starry': '星星眼', 'dizzy': '晕乎乎', 'wink': '眨一只眼', 'kiss': '亲亲',
+         'cry': '大哭', 'moved': '感动', 'lol': '笑哭', 'awkward': '尴尬', 'speechless': '无语', 'thinking': '思考', 'question': '问号',
+         'exclaim': '发现了', 'sleeping': '睡着了', 'yawn': '打哈欠', 'cute': '卖萌', 'scared': '害怕', 'cool': '酷', 'proud': '得意',
+         'smug': '坏笑', 'pout': '委屈', 'listening': '认真听', 'working': '办事中'}
+
 def coverage(shape):
     """每颗像素被形状覆盖的比例 → {(c, r): 0–1}。"""
     out = {}

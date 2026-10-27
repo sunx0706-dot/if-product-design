@@ -7,6 +7,7 @@ static int blinkable(face_id_t id) {
     switch (id) {
     case FACE_CALM: case FACE_CURIOUS: case FACE_FOCUS: case FACE_LOOK_LEFT: case FACE_LOOK_UP:
     case FACE_LOOK_UP_LEFT: case FACE_SURPRISED: case FACE_WOW: case FACE_ANXIOUS:
+    case FACE_CUTE: case FACE_LISTENING: case FACE_EXCLAIM: case FACE_THINKING:
         return 1;
     default:
         return 0;

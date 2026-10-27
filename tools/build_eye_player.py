@@ -19,7 +19,8 @@ PITCH, CELL = 10, 8.4
 SEQUENCE = [('calm', 2600), ('blink', 140), ('calm', 1800), ('look_left', 1400), ('calm', 900), ('happy', 2200),
             ('calm', 1500), ('blink', 140), ('calm', 1200), ('curious', 1800), ('puzzled', 1800), ('joy', 2000),
             ('calm', 1600), ('look_up', 1200), ('content', 2000), ('blink', 140), ('calm', 1400), ('shy', 1800),
-            ('sleepy', 2400), ('calm', 1500)]
+            ('sleepy', 2400), ('calm', 1500), ('wink', 1200), ('calm', 1400), ('thinking', 2000), ('exclaim', 1200),
+            ('starry', 1800), ('calm', 1500), ('blink', 140), ('love', 1800), ('calm', 1600), ('cute', 1800), ('yawn', 1600), ('sleeping', 2600)]
 
 
 def face_group(name):

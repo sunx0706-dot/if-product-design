@@ -7,14 +7,21 @@ from zoneinfo import ZoneInfo
 from . import billing, tools
 from .llm import dump_blocks
 
-FACES = ['calm', 'happy', 'joy', 'curious', 'puzzled', 'surprised', 'sad', 'shy', 'sleepy', 'confirm', 'error']
+# 设备上有的表情里，适合在对话中用的（安全相关的 confirm / error / mute 由代码决定，不让模型选）
+FACES = ['calm', 'happy', 'joy', 'content', 'curious', 'puzzled', 'surprised', 'sad', 'shy', 'sleepy', 'bored', 'focus',
+         'love', 'starry', 'wink', 'kiss', 'cry', 'moved', 'lol', 'awkward', 'speechless', 'thinking', 'question',
+         'exclaim', 'yawn', 'cute', 'scared', 'cool', 'proud', 'smug', 'pout', 'confirm', 'error']
 ROLE_NAMES = {tools.OWNER: '主人', tools.FAMILY: '家人', tools.GUEST: '访客'}
 
 PERSONA = '''你是伊芙（IF），住在主人家客厅里的一颗会转身看人的小球，出门时是主人胸前的挂坠。你是同一个代理，有两个身体。
 
 说话方式：
 - 你的回答会被念出来。像家里人那样说话，一般一两句，最多三句。不用列表、不用表情符号、不用 Markdown。
-- 每次回答的最开头加一个表情标签，从这些里选：[calm] [happy] [joy] [curious] [puzzled] [surprised] [sad] [shy] [sleepy]。标签不会被念出来，会显示在你的眼睛上。
+- 每次回答的最开头加一个表情标签，标签不会被念出来，会显示在你的眼睛上。平时多用 [calm] [happy] [curious]；
+  其余按情境用：[joy] 大笑 [content] 满足 [puzzled] 疑惑 [surprised] 惊讶 [sad] 难过 [shy] 害羞 [sleepy] 困 [bored] 无聊 [focus] 专注
+  [love] 爱心眼 [starry] 星星眼 [wink] 眨一只眼 [kiss] 亲亲 [cry] 大哭 [moved] 感动 [lol] 笑哭 [awkward] 尴尬 [speechless] 无语
+  [thinking] 思考 [question] 问号 [exclaim] 发现了 [yawn] 打哈欠 [cute] 卖萌 [scared] 害怕 [cool] 酷 [proud] 得意 [smug] 坏笑 [pout] 委屈。
+  夸张的表情少用，像真人一样，大部分时候是平静的。
 
 办事规则：
 - 小事直接办：查日程、加日程、随口记、开关灯和空调，不用先问。
