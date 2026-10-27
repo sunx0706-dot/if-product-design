@@ -81,3 +81,5 @@
 - `brain/`：伊芙的大脑（云端后端第一版）：对话、工具、付款确认、记忆、身份、计费，附测试。用法见 `brain/README.md`
 - 表情库：`tools/glow_faces.py` 定义全部 50 个表情（含第二批带符号的），工作页 X11-FaceLibrary 一页看全
 - `firmware/face/`：眼睛表情引擎（C 语言，电脑上可测试，以后直接放进 ESP32 固件）；表情数据由 `tools/build_face_data.py` 导出
+- `hardware/eye-test-board/`：灯珠测试板 v1（KiCad 电路板 + 嘉立创生产文件），说明见其中 README
+- `firmware/eye-test-board/`：测试板固件（含可直接刷写的 .bin）
