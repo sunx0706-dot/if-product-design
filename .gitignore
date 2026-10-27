@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 preview/z*.png
 .DS_Store
+hardware/**/*_drc.txt
+hardware/**/*.kicad_prl
+hardware/**/fp-info-cache
