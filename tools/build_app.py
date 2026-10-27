@@ -18,9 +18,18 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CYAN, GREEN, AMBER, PINK, RED, LILAC = '#64D2FF', '#30D158', '#FFC233', '#FF3D8B', '#FF4D4D', '#BF5AF2'
 BLUE, ORANGE, INDIGO, GRAY = '#0A84FF', '#FF9F0A', '#5E5CE6', '#636366'
 TEXT, SUB, MUTED = '#FFFFFF', 'rgba(235,235,245,.6)', 'rgba(235,235,245,.32)'
-LINE = 'rgba(84,84,88,.55)'
-CARD, CARD2 = '#1C1C1E', '#2C2C2E'
-GLASS = f'background: {CARD}'
+LINE = 'rgba(255,255,255,.12)'
+CARD, CARD2 = 'rgba(255,255,255,.09)', 'rgba(255,255,255,.15)'
+# 液态玻璃：半透明 + 背景模糊 + 顶边高光，透出后面跟着伊芙状态变色的环境光
+GLASS = ('background: rgba(255,255,255,.09); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); '
+         'border: 1px solid rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 8px 24px rgba(0,0,0,.18)')
+# 环境光：平时暖色；有事等你偏琥珀；夜里偏深蓝
+AMBIENT = {'warm': ('#6C5A48', '#2A2420'), 'amber': ('#8A5A18', '#2E2010'), 'night': ('#2E3A66', '#141A2E')}
+
+
+def ambient(state='warm'):
+    a, b = AMBIENT[state]
+    return f'radial-gradient(ellipse 80% 50% at 50% 28%, {a}, {b} 55%, #0E0E10 100%)'
 FONT = "font-family: -apple-system, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif; -webkit-font-smoothing: antialiased"
 NUM = "font-family: -apple-system, 'SF Pro Rounded', 'SF Pro Display', 'Noto Sans SC', system-ui, sans-serif; font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -.01em"
 
@@ -91,7 +100,7 @@ STATUS = ('<svg viewBox="0 0 66 12" width="66" height="12" aria-hidden="true">'
           '<rect x="41.3" y="2.8" width="16" height="7.4" rx="2" fill="#fff"></rect><path d="M64 4.6v3.8" stroke="rgba(255,255,255,.4)" stroke-width="1.4" stroke-linecap="round"></path></svg>')
 
 
-def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right='', back_label='', bg='#000', light=False):
+def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right='', back_label='', bg=None, light=False, glow=True):
     tab_html = ''
     if tabs:
         items = [('eve', '伊芙'), ('task', '任务'), ('memory', '记忆'), ('me', '我的')]
@@ -100,6 +109,9 @@ def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right
                     + ''.join(f'<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; font-size: 9.5px; font-weight: 500; color: {CYAN if i == active else "#8E8E93"}">'
                               f'{ic(n, CYAN if i == active else "#8E8E93", 22, 1.8)}{t}</div>' for i, (n, t) in enumerate(items)) + '</div>')
     ink = '#000' if light else '#fff'
+    bg = bg or ambient()
+    halo = ('<img src="../assets/hero/front.png" alt="" style="position: absolute; z-index: -1; left: -70px; top: 30px; width: 420px; filter: blur(50px) saturate(1.4); opacity: .45">'
+            if glow and not light else '')
     indicator = f'<div style="position: absolute; left: 50%; bottom: 7px; width: 96px; height: 4px; margin-left: -48px; border-radius: 2px; background: {ink}"></div>'
     status = STATUS.replace('#fff', ink).replace('rgba(255,255,255,.4)', 'rgba(0,0,0,.35)' if light else 'rgba(255,255,255,.4)')
     nav = ''
@@ -115,16 +127,16 @@ def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right
 <span style="position: absolute; left: -2px; top: 212px; width: 3px; height: 46px; border-radius: 2px 0 0 2px; background: #3A3B3F"></span>
 <span style="position: absolute; right: -2px; top: 170px; width: 3px; height: 70px; border-radius: 0 2px 2px 0; background: #3A3B3F"></span>
 <div style="width: 100%; height: 100%; border-radius: 47px; background: #000; padding: 7px; box-sizing: border-box">
-<div style="position: relative; width: 100%; height: 100%; border-radius: 40px; overflow: hidden; background: {bg}; {FONT}; color: {"#1D1D1F" if light else TEXT}">
+<div style="position: relative; width: 100%; height: 100%; border-radius: 40px; overflow: hidden; isolation: isolate; background: {bg}; {FONT}; color: {"#1D1D1F" if light else TEXT}">
 <div style="position: relative; z-index: 2; height: 40px; display: flex; justify-content: space-between; align-items: center; padding: 2px 24px 0 30px; font-size: 13px; font-weight: 600"><span>9:41</span>{status}</div>
-<div style="position: absolute; left: 50%; top: 9px; width: 80px; height: 23px; margin-left: -40px; border-radius: 12px; background: #000; box-shadow: 0 0 0 .5px #111"></div>
-{nav}{big}
+<div style="position: absolute; z-index: 3; left: 50%; top: 9px; width: 80px; height: 23px; margin-left: -40px; border-radius: 12px; background: #000; box-shadow: 0 0 0 .5px #111"></div>
+{halo}{nav}{big}
 <div style="padding: 10px 12px 72px; display: flex; flex-direction: column; gap: 10px">{body}</div>
 {tab_html}{indicator}
 </div></div></div>'''
 
 
-def glass(inner, pad='12px 14px', extra='', radius=13):
+def glass(inner, pad='12px 14px', extra='', radius=20):
     return f'<div style="{GLASS}; border-radius: {radius}px; padding: {pad}; {extra}">{inner}</div>'
 
 
@@ -157,8 +169,9 @@ def pill(t, color=CYAN, solid=False):
 
 
 def button(t, color=CYAN, ghost=False, icon=''):
-    style = f'background: {CARD2}; color: {CYAN};' if ghost else f'background: {color}; color: #000;'
-    return f'<div style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 600; padding: 11px 0; border-radius: 12px; {style}">{icon}{t}</div>'
+    style = (f'{GLASS}; color: #fff;' if ghost else
+             f'background: {color}; color: #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 18px {color}55;')
+    return f'<div style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 600; padding: 12px 0; border-radius: 24px; box-sizing: border-box; {style}">{icon}{t}</div>'
 
 
 def pendant_icon(face=None, size=34, ring=None):
@@ -179,7 +192,7 @@ def bubble(text, me=False):
 # ---------- P11：设置一次（拿到手的几分钟，只做手机才能做的事） ----------
 
 def onboard(step, title, desc, body, cta, foot='', cta_btn=True):
-    dots = ''.join(f'<span style="width: {16 if i == step else 6}px; height: 6px; border-radius: 3px; background: {"#fff" if i == step else "#3A3A3C"}"></span>' for i in range(4))
+    dots = ''.join(f'<span style="width: {16 if i == step else 6}px; height: 6px; border-radius: 3px; background: {"#fff" if i == step else "rgba(255,255,255,.28)"}"></span>' for i in range(4))
     f = f'<div style="text-align: center; font-size: 11px; color: {SUB}; margin-top: 10px">{foot}</div>' if foot else ''
     return phone('', f'''<div style="display: flex; justify-content: center; gap: 5px; margin-top: 2px">{dots}</div>
 <div style="text-align: center; margin-top: 6px"><div style="font-size: 22px; font-weight: 700; letter-spacing: -.01em">{title}</div>
@@ -203,7 +216,8 @@ APPLE = ('<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><pa
 
 
 def auth_btn(label, bg, fg, logo='', border=''):
-    return (f'<div style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 0; border-radius: 12px; background: {bg}; color: {fg}; '
+    bg = GLASS if bg == CARD2 else f'background: {bg}'
+    return (f'<div style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 0; border-radius: 22px; {bg}; color: {fg}; '
             f'font-size: 13px; font-weight: 600; {border}">{logo}{label}</div>')
 
 
@@ -223,7 +237,7 @@ def login():
 def payment():
     methods = [('Apple Pay', '#fff', True), ('Google Pay', '#fff', False), ('银行卡', 'Visa · Master · 银联', False),
                ('PayPal', '#fff', False), ('支付宝', '#fff', False), ('微信支付', '#fff', False)]
-    tiles = ''.join(f'''<div style="padding: 10px 6px; border-radius: 12px; background: {CARD}; text-align: center; {"box-shadow: inset 0 0 0 2px " + BLUE if sel else ""}">
+    tiles = ''.join(f'''<div style="padding: 10px 6px; border-radius: 16px; {GLASS}; text-align: center; {"border-color: " + BLUE + "; box-shadow: inset 0 0 0 1px " + BLUE if sel else ""}">
 <div style="font-size: 12px; font-weight: 600">{n}</div>{small(sub if sub != "#fff" else "", MUTED, 9)}</div>''' for n, sub, sel in methods)
     grid = f'<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px">{tiles}</div>'
     local = f'<div style="text-align: center; font-size: 10.5px; color: {SUB}">还支持 iDEAL、PayPay、UPI、Pix 等</div>'
@@ -244,17 +258,36 @@ def connect():
 
 # ---------- P11b：之后，很少打开 ----------
 
+def capsule_bar(active=0):
+    items = ('伊芙', '充值', '设置')
+    tabs = ''.join(f'<span style="padding: 8px 18px; border-radius: 20px; font-size: 12.5px; {"background: rgba(255,255,255,.22); font-weight: 600" if i == active else "color: rgba(255,255,255,.75)"}">{t}</span>'
+                   for i, t in enumerate(items))
+    return f'<div style="position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; border-radius: 26px; white-space: nowrap; {GLASS}">{tabs}</div>'
+
+
+def stat_cards(pendant_val='64%', pendant_sub='在你身上', pendant_color=None):
+    cards = [('余额', '¥41.60', '自动充值已开', None), ('挂坠', pendant_val, pendant_sub, pendant_color)]
+    return '<div style="display: flex; gap: 8px">' + ''.join(
+        f'<div style="flex: 1; border-radius: 22px; padding: 12px 14px; {GLASS}"><div style="font-size: 10.5px; color: rgba(255,255,255,.7)">{k}</div>'
+        f'<div style="{NUM}; font-size: 20px; {"color: " + c if c else ""}">{v}</div><div style="font-size: 10px; color: rgba(255,255,255,.6)">{d}</div></div>'
+        for k, v, d, c in cards) + '</div>'
+
+
 def home():
-    hero = f'''<div style="position: relative; height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end">
-<div style="position: absolute; top: 8px; width: 190px; height: 150px; border-radius: 50%; background: radial-gradient(ellipse, rgba(120,140,170,.18), rgba(0,0,0,0) 70%)"></div>
-<img src="../assets/hero/front.png" alt="伊芙" style="width: 112px; position: relative"></div>
-<div style="text-align: center"><div style="display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 19px; font-weight: 700">{ic('check', GREEN, 18, 2.6)}一切正常</div>
-<div style="font-size: 11.5px; color: {SUB}; margin-top: 4px">没有需要你做的事</div></div>'''
-    stat = ''.join(f'<div style="flex: 1; padding: 11px 12px; border-radius: 13px; background: {CARD}">{small(k, SUB, 10.5)}<div style="{NUM}; font-size: 18px; margin-top: 2px">{v}</div>{small(d, MUTED, 10)}</div>'
-                   for k, v, d in (('余额', '¥41.60', '自动充值已开'), ('挂坠', '64%', '在你身上')))
-    links = glass(row('设置', '›', icon=sq('gear', GRAY)) + row('她做过的事', '›', icon=sq('task', INDIGO), last=True), pad='2px 14px')
-    tip = f'<div style="text-align: center; font-size: 11px; color: {MUTED}">平时不用打开这里，跟伊芙说就行</div>'
-    return phone('', hero + f'<div style="display: flex; gap: 8px">{stat}</div>' + links + tip, tabs=False, big_title=False)
+    hero = f'''<div style="display: flex; justify-content: center; margin-top: -4px"><img src="../assets/hero/front.png" alt="伊芙" style="width: 150px; filter: drop-shadow(0 20px 30px rgba(0,0,0,.5))"></div>
+<div style="text-align: center"><div style="font-size: 22px; font-weight: 700">一切正常</div><div style="font-size: 11.5px; color: rgba(255,255,255,.7); margin-top: 2px">伊芙在客厅 · 没有需要你做的事</div></div>'''
+    links = glass(row('智能家居', '5 个 ›', right_color='rgba(255,255,255,.6)') + row('她做过的事', '›', right_color='rgba(255,255,255,.6)', last=True), pad='2px 14px', radius=22)
+    return phone('', hero + stat_cards() + links + capsule_bar(0), tabs=False, big_title=False)
+
+
+def home_alert():
+    banner = glass(f'''<div style="display: flex; gap: 10px; align-items: center">
+<span style="width: 34px; height: 34px; border-radius: 17px; background: {AMBER}; display: flex; align-items: center; justify-content: center; flex: 0 0 34px">{ic('pin', '#000', 18, 2)}</span>
+<div style="flex: 1"><div style="font-size: 13px; font-weight: 600">挂坠没跟上你</div><div style="font-size: 10.5px; color: rgba(255,255,255,.7)">最后在公司楼下咖啡店 · 18:42</div></div>
+<span style="padding: 6px 12px; border-radius: 16px; background: {AMBER}; color: #000; font-size: 11.5px; font-weight: 600">找一下</span></div>''', pad='10px 12px', radius=24, extra=f'border-color: {AMBER}66')
+    hero = f'''<div style="display: flex; justify-content: center"><img src="../assets/hero/front.png" alt="伊芙" style="width: 124px; filter: drop-shadow(0 20px 30px rgba(0,0,0,.5))"></div>
+<div style="text-align: center"><div style="font-size: 20px; font-weight: 700">有一件事</div><div style="font-size: 11.5px; color: rgba(255,255,255,.7); margin-top: 2px">伊芙在家，挂坠离开你的手机了</div></div>'''
+    return phone('', banner + hero + stat_cards('—', '已断开', AMBER) + capsule_bar(0), tabs=False, big_title=False, bg=ambient('amber'))
 
 
 def lock_screen():
@@ -272,7 +305,7 @@ def lock_screen():
 <div style="display: flex; gap: 8px; margin-top: 10px">
 <div style="flex: 1; text-align: center; padding: 9px 0; border-radius: 12px; background: rgba(255,255,255,.12); font-size: 12.5px">不用了</div>
 <div style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 0; border-radius: 12px; background: {AMBER}; color: #000; font-size: 12.5px; font-weight: 600">{ic('faceid', '#000', 15, 2)}确认</div></div></div>'''
-    return phone('', clock + live, tabs=False, big_title=False, bg=wall)
+    return phone('', clock + live, tabs=False, big_title=False, bg=wall, glow=False)
 
 
 def settings():
@@ -306,16 +339,18 @@ NOTES_DAILY = [
     ('4 · 让她能办事', '接管智能家居，授权日历、邮箱、出行、外卖。系统权限等用到时再问；声纹等个人设置由伊芙当面聊。'),
 ]
 NOTES_MANAGE = [
-    ('首页', '平时只有一句「一切正常」。余额低、挂坠没电、设备离线时，才把那件事顶到最上面。'),
-    ('锁屏', '小组件看余额和挂坠电量；任务进度用实时活动显示，付款就在锁屏上用面容确认。不用打开 App。'),
-    ('设置', '设备、账号、规则，三组九项。每一项也都能直接跟伊芙说着改。'),
-    ('查找挂坠', '真正必须打开 App 的少数时刻之一：看它最后在哪、让它响一声。离开手机时会主动提醒。'),
+    ('首页 · 平时', '只有一句「一切正常」。背景是暖色环境光，玻璃透出它；底部一条悬浮的玻璃按钮。'),
+    ('首页 · 有事', '有事时环境光变琥珀，最上面浮出一条提示，点一下直接处理。'),
+    ('锁屏', '小组件看余额和电量；任务进度用实时活动，付款在锁屏上面容确认。'),
+    ('设置', '设备、账号、规则三组。每一项也能直接跟伊芙说着改。'),
+    ('查找挂坠', '看最后在哪、让它响一声；离开手机时主动提醒。'),
 ]
 
 
 def build_page(num, title, desc, screens, notes, html_title, name):
-    cols = ''.join(f'''<div style="display: flex; flex-direction: column; align-items: center; gap: 16px">{s}
-<div style="width: 290px"><div style="font-size: 15px; font-weight: 500; color: #F5F5F7">{t}</div><div style="font-size: 12.5px; font-weight: 300; line-height: 1.65; color: {SUB}; margin-top: 4px">{d}</div></div></div>'''
+    z = 1 if len(screens) <= 4 else .88
+    cols = ''.join(f'''<div style="display: flex; flex-direction: column; align-items: center; gap: 16px"><div style="zoom: {z}">{s}</div>
+<div style="width: {290 * z:.0f}px"><div style="font-size: 15px; font-weight: 500; color: #F5F5F7">{t}</div><div style="font-size: 12.5px; font-weight: 300; line-height: 1.65; color: {SUB}; margin-top: 4px">{d}</div></div></div>'''
                    for s, (t, d) in zip(screens, notes))
     body = (SHELL.format(gap=10).replace('background: #0B0E14', 'background: radial-gradient(ellipse 70% 55% at 50% 45%, #15161A, #000 72%)')
             + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{glow_defs()}\n{EXTRA_DEFS}</defs></svg>\n'
@@ -329,4 +364,4 @@ if __name__ == '__main__':
     build_page('11 · 手机 App', '设置一次。', 'App 只做手机才能做的事：联网、登录、付款、授权。剩下的，伊芙当面跟你聊。',
                [start(), login(), payment(), connect()], NOTES_DAILY, 'App · 设置一次', 'P11-AppDaily')
     build_page('11b · 手机 App', '然后，忘了这个 App。', '日常都跟伊芙说。要你点头的事出现在锁屏上，App 只剩改设置和找挂坠。',
-               [home(), lock_screen(), settings(), find_pendant()], NOTES_MANAGE, 'App · 很少打开', 'P11b-AppManage')
+               [home(), home_alert(), lock_screen(), settings(), find_pendant()], NOTES_MANAGE, 'App · 很少打开', 'P11b-AppManage')
