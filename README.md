@@ -69,3 +69,8 @@
 - 状态色（家庭版碗沿与挂坠共用）：聆听 `#7FE8FF`、思考 `#A78BFA`、执行 `#34D399`、完成 `#86EFAC`
 - 字体：Noto Sans SC（正文与标题）、JetBrains Mono（数字）
 - SVG 绘图坐标：球心为原点，20 px = 1 cm
+
+## 样机
+
+- `样机采购清单.md`：不用焊接的外观样机采购清单（亚克力球 + 旧手机眼睛 + 3D 打印底座 + 小智 AI 成品）
+- `static-html/eyes.html`（由 `tools/build_eye_player.py` 生成）：手机全屏播放伊芙的像素眼睛，放进球里做样机
