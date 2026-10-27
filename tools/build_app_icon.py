@@ -41,21 +41,14 @@ def icon(size, name='calm', radius=0.225):
 
 
 def splash():
-    """启动封面：棚拍风格。顶光打在整台伊芙上，桌面上有淡淡的倒影，文字收小。不套头套。"""
-    hero = unit('splash', '#F3EEE6', '#B9B2A6', size=230)
-    refl = unit('splashr', '#F3EEE6', '#B9B2A6', size=230)
-    top = 132
-    floor = top + (164 + 235) / 440 * 235          # 底脚落地的位置
-    return f'''<div style="width: 300px; height: 620px; border-radius: 42px; background: #05070A; padding: 9px; box-sizing: border-box; box-shadow: 0 0 0 1.5px #2A3345, 0 30px 60px rgba(0,0,0,.5)">
-<div style="position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: #000">
-<div style="position: absolute; left: 50%; top: -60px; width: 340px; height: 460px; margin-left: -170px; background: radial-gradient(ellipse 48% 55% at 50% 38%, rgba(200,222,245,.16), rgba(200,222,245,0) 72%)"></div>
-<div style="position: absolute; left: 50%; top: {floor - 22:.0f}px; width: 260px; height: 44px; margin-left: -130px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(127,232,255,.30), rgba(127,232,255,0) 70%)"></div>
-<div style="position: absolute; left: 26px; top: {floor:.0f}px; transform: scaleY(-1); transform-origin: 50% 0; opacity: .10; -webkit-mask-image: linear-gradient(0deg, transparent 62%, #000); mask-image: linear-gradient(0deg, transparent 62%, #000)">{refl}</div>
-<div style="position: absolute; left: 26px; top: {top - (floor - top) * 0 :.0f}px; margin-top: {-(floor - top) + 213:.0f}px">{hero}</div>
-<div style="position: absolute; left: 0; right: 0; top: 64px; text-align: center; font-family: 'Noto Sans SC', system-ui, sans-serif">
-<div style="font-size: 12px; letter-spacing: .5em; color: #8E9AAF; padding-left: .5em">IF</div></div>
+    """启动封面：棚拍风格，用真实渲染图。顶光打在伊芙上，底部一圈光晕，文字收小。不套头套。"""
+    return '''<div style="width: 300px; height: 620px; border-radius: 42px; background: #05070A; padding: 9px; box-sizing: border-box; box-shadow: 0 0 0 1.5px #2A3345, 0 30px 60px rgba(0,0,0,.5)">
+<div style="position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: radial-gradient(ellipse 70% 45% at 50% 40%, #262C35, #0C0F14 60%, #000 100%)">
+<div style="position: absolute; left: 50%; top: 376px; width: 230px; height: 30px; margin-left: -115px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(127,232,255,.30), rgba(127,232,255,0) 70%)"></div>
+<img src="../assets/hero/front.png" alt="伊芙" style="position: absolute; left: 50%; top: 168px; width: 200px; margin-left: -100px; filter: drop-shadow(0 0 30px rgba(150,180,215,.14))">
+<div style="position: absolute; left: 0; right: 0; top: 64px; text-align: center; font-family: 'Noto Sans SC', system-ui, sans-serif; font-size: 12px; letter-spacing: .5em; padding-left: .5em; color: #8E9AAF">IF</div>
 <div style="position: absolute; left: 0; right: 0; bottom: 78px; text-align: center; font-family: 'Noto Sans SC', system-ui, sans-serif">
-<div style="font-size: 26px; font-weight: 300; letter-spacing: .32em; padding-left: .32em; color: #F5F5F7">伊芙</div>
+<div style="font-size: 26px; font-weight: 200; letter-spacing: .32em; padding-left: .32em; color: #F5F5F7">伊芙</div>
 <div style="width: 22px; height: 1px; background: #3A4252; margin: 14px auto 12px"></div>
 <div style="font-size: 11px; font-weight: 300; color: #8E9AAF; letter-spacing: .3em; padding-left: .3em">一个代理　两个身体</div></div>
 </div></div>'''

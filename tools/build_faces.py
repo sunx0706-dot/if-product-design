@@ -31,7 +31,7 @@ def header(num, title, desc, width):
     return f'''<div style="display: flex; justify-content: space-between; align-items: flex-end">
 <div style="display: flex; flex-direction: column; gap: 14px">
 <div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; letter-spacing: 0.18em; color: #7FE8FF">{num}</div>
-<h2 style="margin: 0; font-size: 44px; font-weight: 700">{title}</h2>
+<h2 style="margin: 0; font-size: 44px; font-weight: 300; letter-spacing: .01em; background: linear-gradient(180deg, #FFFFFF 35%, #AEB8C8); -webkit-background-clip: text; background-clip: text; color: transparent">{title}</h2>
 </div>
 <p style="margin: 0; font-size: 16px; line-height: 1.7; color: #B7C1D1; max-width: {width}px; text-align: right; font-weight: 300">{desc}</p>
 </div>

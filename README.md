@@ -12,6 +12,8 @@
 - `model/home_unit_blender.py`：家庭版 3D 模型的 Blender 脚本（Blender 4.2+，Scripting 页打开后运行）。参数在文件开头：表情、剖面、导出 STL、直接渲染；运行后在文本编辑器的「检查报告」里看间隙检查结果。内部零件都是占位尺寸
   - 出图模式（在文件开头填文件夹路径）：`ANGLES_DIR` 透明背景 6 个角度；`DECK_DIR` 透明背景 4 个表情；`COMPARE_DIR` 四种底座材质；`VIDEO_DIR` 约 32 秒产品视频（EEVEE，`VIDEO_PREVIEW = True` 先出半分辨率预览）
   - 视频的镜头、表情、标题文字都在脚本里的 `CAMERA_KEYS`、`FACE_TIMELINE`、`TITLES` 几张表里，改数字就能调
+- `assets/hero/`：去掉高光和地面影子的透明背景渲染抠图（`tools/clean_render.py` 去高光），设计稿里的产品图都用它
+- `assets/app-icon/`：渲染版 App 图标（1024 / 180 / 120 / 60 px）
 - `tools/`：维护脚本
   - `build_dc.py`：改完 `static-html/` 后运行，同步生成 `design-source/` 里对应的 `.dc.html`（两边正文相同）
   - `pixel_faces.py` + `build_faces.py`：像素表情由眼睛、眉毛、嘴、小符号组合生成，眼睛尺寸是文件开头的参数；改完运行 `python3 tools/build_faces.py` 重新生成 06、06b 两页
@@ -24,6 +26,7 @@
 | --- | --- |
 | P1-Cover | 封面：一个代理，两个身体 |
 | P2-Home | 家庭版主视觉 + 关键数字 |
+| P2b-Gallery | 多角度渲染图：右后方、背面、俯视、挂坠充电 |
 | P3-HomeViews | 家庭版三视图与尺寸 |
 | P4-HomeSection | 家庭版结构剖面（10 个部件） |
 | P5-Idle | 待机呼吸光 / 待机图片 + 底座材质（已选暖白陶瓷） |

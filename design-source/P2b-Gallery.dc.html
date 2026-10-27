@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>多角度</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; padding: 70px 96px 60px; display: flex; flex-direction: column; gap: 36px; background: radial-gradient(ellipse 70% 60% at 50% 0%, #2A3039 0%, #12161C 52%, #07090C 100%); color: #F5F5F7; font-family: 'Noto Sans SC', system-ui, sans-serif">
+<div style="display: flex; justify-content: space-between; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 18px"><div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: .32em; color: #7FE8FF">02b · 家庭版</div><div style="font-size: 46px; font-weight: 300; line-height: 1.15; letter-spacing: .02em; background: linear-gradient(180deg, #FFFFFF 35%, #AEB8C8); -webkit-background-clip: text; background-clip: text; color: transparent">从哪个角度看，<br>都只是一颗安静的球。</div></div>
+<div style="font-size: 15px; font-weight: 300; line-height: 1.9; color: #A1A9B6; max-width: 520px; text-align: right">背面没有按键，接口藏在底脚的缝里；唯一露在外面的，是那枚挂坠。</div>
+</div>
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px"><div style="position: relative; background: radial-gradient(ellipse 70% 70% at 50% 45%, #232932, #0D1015 80%); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<div style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 30px 18px 0"><img src="../assets/hero/back_right.png" alt="右后方" style="width: 92%; filter: drop-shadow(0 18px 24px rgba(0,0,0,.55))"></div>
+<div style="padding: 16px 22px 20px"><div style="font-size: 15px; color: #F5F5F7">右后方</div><div style="font-size: 12.5px; font-weight: 300; color: #7D8695; margin-top: 4px">电源线从底脚背面的缝里走</div></div></div><div style="position: relative; background: radial-gradient(ellipse 70% 70% at 50% 45%, #232932, #0D1015 80%); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<div style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 30px 18px 0"><img src="../assets/hero/back.png" alt="背面" style="width: 74%; filter: drop-shadow(0 18px 24px rgba(0,0,0,.55))"></div>
+<div style="padding: 16px 22px 20px"><div style="font-size: 15px; color: #F5F5F7">背面</div><div style="font-size: 12.5px; font-weight: 300; color: #7D8695; margin-top: 4px">没有按键、没有接口外露</div></div></div><div style="position: relative; background: radial-gradient(ellipse 70% 70% at 50% 45%, #232932, #0D1015 80%); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<div style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 30px 18px 0"><img src="../assets/hero/top.png" alt="俯视" style="width: 76%; filter: drop-shadow(0 18px 24px rgba(0,0,0,.55))"></div>
+<div style="padding: 16px 22px 20px"><div style="font-size: 15px; color: #F5F5F7">俯视</div><div style="font-size: 12.5px; font-weight: 300; color: #7D8695; margin-top: 4px">碗沿一圈麦克风</div></div></div><div style="position: relative; background: radial-gradient(ellipse 70% 70% at 50% 45%, #232932, #0D1015 80%); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<div style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 30px 18px 0"><img src="../assets/hero/pendant_closeup.png" alt="挂坠充电" style="width: 100%; filter: drop-shadow(0 18px 24px rgba(0,0,0,.55))"></div>
+<div style="padding: 16px 22px 20px"><div style="font-size: 15px; color: #F5F5F7">挂坠充电</div><div style="font-size: 12.5px; font-weight: 300; color: #7D8695; margin-top: 4px">放进槽里，显示电量</div></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
