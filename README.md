@@ -10,6 +10,8 @@
 - `design-source/`：设计画布原始文件（`.dc.html` 需要设计画布的运行时才能渲染），`canvas.json` 是画布布局
 - `design-source/draft/`：早期工作草稿，已过时，仅供参考
 - `model/home_unit_blender.py`：家庭版 3D 模型的 Blender 脚本（Blender 4.2+，Scripting 页打开后运行）。参数在文件开头：表情、剖面、导出 STL、直接渲染；运行后在文本编辑器的「检查报告」里看间隙检查结果。内部零件都是占位尺寸
+  - 出图模式（在文件开头填文件夹路径）：`ANGLES_DIR` 透明背景 6 个角度；`DECK_DIR` 透明背景 4 个表情；`COMPARE_DIR` 四种底座材质；`VIDEO_DIR` 约 32 秒产品视频（EEVEE，`VIDEO_PREVIEW = True` 先出半分辨率预览）
+  - 视频的镜头、表情、标题文字都在脚本里的 `CAMERA_KEYS`、`FACE_TIMELINE`、`TITLES` 几张表里，改数字就能调
 - `tools/`：维护脚本
   - `build_dc.py`：改完 `static-html/` 后运行，同步生成 `design-source/` 里对应的 `.dc.html`（两边正文相同）
   - `pixel_faces.py` + `build_faces.py`：像素表情由眼睛、眉毛、嘴、小符号组合生成，眼睛尺寸是文件开头的参数；改完运行 `python3 tools/build_faces.py` 重新生成 06、06b 两页

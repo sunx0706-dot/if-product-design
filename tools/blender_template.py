@@ -69,6 +69,12 @@ COMPARE_DIR = ''        # 填一个文件夹路径，就把四种底座各渲染
 TRANSPARENT_BG = False  # True：背景透明、只保留影子，出的 PNG 可以直接放进设计稿
 DECK_DIR = ''           # 填一个文件夹路径：用透明背景把几个常用表情各渲染一张，给设计稿用
 DECK_FACES = ('calm', 'happy', 'curious', 'talk_b')   # DECK_DIR 要出的表情
+ANGLES_DIR = ''         # 填一个文件夹路径：透明背景出 6 个角度（正面 / 左前 45° / 右侧 / 背面 / 俯视 / 挂坠特写）
+VIDEO_DIR = ''          # 填一个文件夹路径：渲染约 32 秒的产品介绍视频（MP4），用 EEVEE 引擎
+VIDEO_PREVIEW = True    # True：先出半分辨率、低采样的预览（快）；看着满意再改成 False 出 1080p 正式版
+EXTRA_FACES = ()        # （内部用）视频里要切换的表情
+EXTRA_MINI = ()         # （内部用）视频里挂坠要切换的小图案
+CTX = {}                # （内部用）build() 留给视频、多角度用的位置信息
 # =====================================================
 
 # ---- 表情数据（由 tools/build_blender.py 从 tools/pixel_faces.py 生成） ----
@@ -118,6 +124,15 @@ def material(name, color, rough=0.5, metal=0.0, transmission=0.0, ior=1.45, emis
     return m
 
 
+def eevee_transparent(m):
+    """EEVEE 里让透明材质正确混合（Cycles 不受影响）。"""
+    for attr, val in (('surface_render_method', 'DITHERED'), ('blend_method', 'HASHED')):
+        try:
+            setattr(m, attr, val)
+        except (AttributeError, TypeError):
+            pass
+
+
 def shell_material():
     """烟熏球壳：透光部分保持清晰（像素不糊），反光部分按 SHELL_ROUGH 柔化。
     细磨砂只是外表面一层浅纹理，它改变的是反光，不应该把透过去的像素也磨糊。"""
@@ -132,10 +147,8 @@ def shell_material():
     mix = nt.nodes.new('ShaderNodeMixShader')
     fres = nt.nodes.new('ShaderNodeFresnel')
     fres.inputs['IOR'].default_value = 1.49
-    refr = nt.nodes.new('ShaderNodeBsdfRefraction')
+    refr = nt.nodes.new('ShaderNodeBsdfTransparent')   # 薄壳：直接透过去，不让整颗球像透镜一样把像素放大变形
     refr.inputs['Color'].default_value = (SHELL_TINT, SHELL_TINT * 1.03, SHELL_TINT * 1.08, 1)
-    refr.inputs['Roughness'].default_value = 0.0
-    refr.inputs['IOR'].default_value = 1.0      # 薄壳：不让整颗球像透镜一样把像素放大变形
     try:
         gloss = nt.nodes.new('ShaderNodeBsdfGlossy')
     except RuntimeError:
@@ -150,6 +163,7 @@ def shell_material():
     nt.links.new(gloss.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], out.inputs['Surface'])
     m.diffuse_color = (0.05, 0.055, 0.06, 1)
+    eevee_transparent(m)
     return m
 
 
@@ -172,6 +186,7 @@ def diffuser_material():
     nt.links.new(soft.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], out.inputs['Surface'])
     m.diffuse_color = (0.05, 0.055, 0.06, 1)
+    eevee_transparent(m)
     return m
 
 
@@ -489,6 +504,32 @@ def build():
     leds.location = center
     report.append(f'正面可见像素：{count} 颗（其中亮起 {lit_count} 颗，表情：{FACE}）')
 
+    def face_overlay(face, name):
+        """只含亮起像素的一层，略高于底层灯珠；视频里靠显示 / 隐藏它来切换表情。"""
+        litf = {}
+        for c, r, v, col in FACES.get(face, []):
+            if v > litf.get((c, r), (0, ''))[0]:
+                litf[(c, r)] = (v, col)
+        obm = bmesh.new()
+        for (c, r), (v, col) in litf.items():
+            x = (c - GRID / 2 + 0.5) * LED_PITCH
+            zc = -(r - GRID / 2 + 0.5) * LED_PITCH
+            if x * x + zc * zc >= led_r ** 2 * 0.92 or CENTER_Z + zc < RIM_Z + 0.2:
+                continue
+            p = Vector((x, -math.sqrt(led_r ** 2 - x * x - zc * zc), zc))
+            n = p.normalized()
+            u = Vector((0, 0, 1)).cross(n).normalized()
+            w = n.cross(u)
+            hs = LED_SIZE / 2
+            vs = [obm.verts.new(p + n * 0.02 + a * u * hs + b * w * hs) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            obm.faces.new(vs).material_index = led_material(v, col)
+        ob = to_object(name, obm, body, list(led_mats), smooth=False)
+        ob.location = center
+        return ob
+
+    for f in EXTRA_FACES:
+        face_overlay(f, f'表情 · {f}')
+
     # 底座
     prof, opening = base_profile()
     base = to_object('底座', revolve(prof), body, [M['base']])
@@ -590,13 +631,16 @@ def build():
         to_object('挂坠圆顶（按键）', revolve(cap + [(0, body_t)], 128, align_z(normal, back)), body, [M['pendant_dome']])
         to_object('挂坠灯圈', revolve([(dome_r + 0.06 + 0.04 * math.cos(2 * math.pi * i / 12), body_t + 0.01 + 0.04 * math.sin(2 * math.pi * i / 12))
                                        for i in range(12)], 128, align_z(normal, back)), body, [M['pendant_light']])
-        if PENDANT_FACE in MINI_FACES:
+        CTX['pendant_back'] = back * 0.01
+        CTX['pendant_normal'] = normal.copy()
+
+        def make_mini(face, name):
             mtx = align_z(normal, back)
             up = mtx.to_3x3().inverted() @ Vector((0, 0, 1))
             up.z = 0
             up.normalize()
             right = up.cross(Vector((0, 0, 1)))
-            cells, col = MINI_FACES[PENDANT_FACE]
+            cells, col = MINI_FACES[face]
             mbm = bmesh.new()
             pitch, half = 0.16, 8
             for c, r, v in cells:
@@ -608,7 +652,12 @@ def build():
                 vs = [mbm.verts.new(ctr + a * right * h + b * up * h) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
                 mbm.faces.new(vs).material_index = led_material(v, col)
             bmesh.ops.transform(mbm, matrix=mtx, verts=mbm.verts)
-            to_object('挂坠小眼睛', mbm, body, led_mats, smooth=False)
+            return to_object(name, mbm, body, list(led_mats), smooth=False)
+
+        if PENDANT_FACE in MINI_FACES:
+            make_mini(PENDANT_FACE, '挂坠小眼睛')
+        for f in EXTRA_MINI:
+            make_mini(f, f'挂坠小眼睛 · {f}')
 
     # ---------- 内部结构（占位尺寸，等零件选型后替换） ----------
     plate_z = CENTER_Z - FLAT_BELOW_CENTER
@@ -754,6 +803,279 @@ def setup_render(stage):
     sc.camera = cam
 
 
+def pivot(name, loc, names):
+    """建一个空物体当转轴，把这些物体挂上去（保持原位）。"""
+    piv = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(piv)
+    piv.location = loc
+    bpy.context.view_layer.update()
+    inv = piv.matrix_world.inverted()
+    for ob in bpy.data.objects:
+        if any(ob.name == n or (n.endswith('*') and ob.name.startswith(n[:-1])) for n in names):
+            ob.parent = piv
+            ob.matrix_parent_inverse = inv
+    return piv
+
+
+BALL_PARTS = ['球壳', '扩散膜', '灯板', '像素（正面）', '球底板', '主控板', '隐藏摄像头', '表情 · *']
+PENDANT_PARTS = ['挂坠机身', '挂坠圆顶（按键）', '挂坠灯圈', '挂坠小眼睛*']
+
+
+def aim(cam, loc, target, lens=None):
+    cam.location = loc
+    cam.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+    if lens:
+        cam.data.lens = lens
+
+
+ANGLES = [  # 名字, 相机位置, 看向, 镜头, 球转多少度（正脸朝向相机）
+    ('01_正面', (0.0, -0.66, 0.24), (0, 0, 0.078), 85, 0),
+    ('02_左前45度', (-0.47, -0.47, 0.22), (0, 0, 0.078), 85, -45),
+    ('03_右侧', (0.66, -0.02, 0.18), (0, 0, 0.078), 85, 0),
+    ('04_背面', (0.22, 0.62, 0.14), (0, 0, 0.07), 85, 0),
+    ('05_俯视', (0.0, -0.32, 0.62), (0, 0, 0.06), 85, 0),
+    ('06_挂坠特写', (0.06, -0.33, 0.07), (0, -0.07, 0.035), 85, 0),
+]
+
+
+def render_angles():
+    import os
+    global TRANSPARENT_BG
+    os.makedirs(ANGLES_DIR, exist_ok=True)
+    TRANSPARENT_BG = True
+    for name, loc, target, lens, turn in ANGLES:
+        build()
+        piv = pivot('球体转轴', (0, 0, CENTER_Z * 0.01), BALL_PARTS)
+        piv.rotation_euler.z = math.radians(turn)
+        aim(bpy.context.scene.camera, loc, target, lens)
+        bpy.context.scene.render.filepath = os.path.join(ANGLES_DIR, f'{name}.png')
+        bpy.ops.render.render(write_still=True)
+
+
+# ---------- 视频 ----------
+VIDEO_FACES = ('calm', 'blink', 'happy', 'curious', 'talk_a', 'talk_b', 'talk_c', 'joy')
+END = 960      # 30 fps，32 秒
+
+# 球上的表情时间线：(从第几帧开始, 表情)；None = 不亮
+FACE_TIMELINE = [(1, None), (100, 'calm'), (150, 'blink'), (155, 'calm'), (210, 'happy'), (270, 'curious')]
+FACE_TIMELINE += [(330 + i * 5, ('talk_b', 'talk_c', 'talk_a', 'talk_b', 'talk_a', 'talk_c')[i % 6]) for i in range(16)]
+FACE_TIMELINE += [(410, 'calm'), (700, 'joy'), (770, 'calm'), (880, 'blink'), (885, 'calm')]
+MINI_TIMELINE = [(1, None), (470, 'calm'), (600, None), (665, 'charging')]
+
+TITLES = [  # 文字, 开始帧, 结束帧, 字号（米）, 上下位置
+    ('伊芙。', 15, 88, 0.011, 0.0),
+    ('会转身，看着你。', 140, 205, 0.0072, 0.042),
+    ('一双会说话的眼睛。', 225, 400, 0.0072, 0.042),
+    ('出门，它跟着你。', 480, 595, 0.0072, 0.042),
+    ('回家，它接着办。', 670, 770, 0.0072, 0.042),
+    ('伊芙 IF', 870, END, 0.013, 0.008),
+    ('一个代理，两个身体。', 885, END, 0.0055, -0.012),
+]
+
+CAMERA_KEYS = [  # 帧, 相机位置, 看向
+    (1, (0, -1.15, 0.13), (0, 0, 0.075)),
+    (150, (0, -0.78, 0.15), (0, 0, 0.075)),
+    (210, (0, -0.72, 0.17), (0, 0, 0.075)),
+    (300, (-0.22, -0.68, 0.19), (0, 0, 0.075)),
+    (400, (-0.42, -0.56, 0.22), (0, 0, 0.075)),
+    (450, (-0.10, -0.38, 0.08), (0, -0.07, 0.045)),
+    (480, (0.04, -0.30, 0.065), (0, -0.075, 0.05)),
+    (600, (0.05, -0.29, 0.06), (0, -0.075, 0.05)),
+    (680, (-0.18, -0.66, 0.16), (0, 0, 0.075)),
+    (780, (0, -0.72, 0.17), (0, 0, 0.075)),
+    (END, (0, -1.05, 0.40), (0, 0, 0.09)),
+]
+BALL_TURN = [(1, -75), (95, -75), (140, 0), (300, 0), (360, -35), (600, -35), (660, 0)]
+
+
+def find_font():
+    import os
+    for path in ('C:/Windows/Fonts/msyh.ttc', 'C:/Windows/Fonts/msyhbd.ttc', 'C:/Windows/Fonts/simhei.ttf',
+                 '/System/Library/Fonts/PingFang.ttc', '/System/Library/Fonts/STHeiti Medium.ttc',
+                 '/System/Library/Fonts/Hiragino Sans GB.ttc', '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'):
+        if os.path.exists(path):
+            try:
+                return bpy.data.fonts.load(path)
+            except RuntimeError:
+                continue
+    return None
+
+
+def emission_input(mat):
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    return bsdf.inputs['Emission Strength']
+
+
+def key_value(sock, frame, value):
+    sock.default_value = value
+    sock.keyframe_insert('default_value', frame=frame)
+
+
+def show_spans(ob, spans):
+    def vis(frame, on):
+        ob.hide_render = ob.hide_viewport = not on
+        ob.keyframe_insert('hide_render', frame=frame)
+        ob.keyframe_insert('hide_viewport', frame=frame)
+    vis(1, False)
+    for a, b in spans:
+        vis(a, True)
+        if b <= END:
+            vis(b, False)
+
+
+def timeline_spans(timeline, name):
+    spans = []
+    for i, (start, face) in enumerate(timeline):
+        if face == name:
+            end = timeline[i + 1][0] if i + 1 < len(timeline) else END + 1
+            spans.append((start, end))
+    return spans
+
+
+def use_eevee(sc):
+    for engine in ('BLENDER_EEVEE_NEXT', 'BLENDER_EEVEE'):
+        try:
+            sc.render.engine = engine
+            break
+        except TypeError:
+            continue
+    for attr, val in (('use_raytracing', True), ('taa_render_samples', 16 if VIDEO_PREVIEW else 64),
+                      ('use_bloom', True), ('use_ssr', True), ('use_gtao', True)):
+        try:
+            setattr(sc.eevee, attr, val)
+        except AttributeError:
+            pass
+
+
+def set_video_output(sc):
+    import os
+    os.makedirs(VIDEO_DIR, exist_ok=True)
+    st = sc.render.image_settings
+    try:
+        st.media_type = 'VIDEO'
+    except (AttributeError, TypeError):
+        pass
+    try:
+        st.file_format = 'FFMPEG'
+        sc.render.ffmpeg.format = 'MPEG4'
+        sc.render.ffmpeg.codec = 'H264'
+        sc.render.ffmpeg.constant_rate_factor = 'HIGH'
+        sc.render.filepath = os.path.join(VIDEO_DIR, '伊芙IF_产品视频_' + ('预览' if VIDEO_PREVIEW else '1080p') + '_')
+        return '视频文件（MP4）'
+    except (AttributeError, TypeError):
+        try:
+            st.media_type = 'IMAGE'
+        except (AttributeError, TypeError):
+            pass
+        st.file_format = 'PNG'
+        sc.render.filepath = os.path.join(VIDEO_DIR, 'frames', 'frame_')
+        return '逐帧 PNG 图片（这个 Blender 版本不能直接出 MP4）'
+
+
+def make_video():
+    global FACE, PENDANT_FACE, EXTRA_FACES, EXTRA_MINI, TRANSPARENT_BG
+    FACE, PENDANT_FACE, TRANSPARENT_BG = '', '', False
+    EXTRA_FACES, EXTRA_MINI = VIDEO_FACES, ('calm', 'charging')
+    build()
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = 1, END
+    sc.render.fps = 30
+    sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
+    sc.render.resolution_percentage = 50 if VIDEO_PREVIEW else 100
+    use_eevee(sc)
+    out = set_video_output(sc)
+
+    # 球：转身看向镜头
+    ball = pivot('球体转轴', (0, 0, CENTER_Z * 0.01), BALL_PARTS)
+    for frame, deg in BALL_TURN:
+        ball.rotation_euler.z = math.radians(deg)
+        ball.keyframe_insert('rotation_euler', index=2, frame=frame)
+
+    # 表情切换
+    for f in VIDEO_FACES:
+        ob = bpy.data.objects.get(f'表情 · {f}')
+        if ob:
+            show_spans(ob, timeline_spans(FACE_TIMELINE, f))
+    for f in ('calm', 'charging'):
+        ob = bpy.data.objects.get(f'挂坠小眼睛 · {f}')
+        if ob:
+            show_spans(ob, timeline_spans(MINI_TIMELINE, f))
+
+    # 挂坠：从槽里出来，再回去
+    if 'pendant_back' in CTX:
+        pend = pivot('挂坠转轴', CTX['pendant_back'], PENDANT_PARTS)
+        home = pend.location.copy()
+        out_pos = home + CTX['pendant_normal'] * 0.03 + Vector((0, 0, 0.025))
+        for frame, loc in ((1, home), (450, home), (500, out_pos), (600, out_pos), (650, home)):
+            pend.location = loc
+            pend.keyframe_insert('location', frame=frame)
+
+    # 灯光：从全黑里慢慢亮起，结尾再暗下去
+    lights = {n: bpy.data.objects[n].data for n in ('主光', '轮廓光', '补光')}
+    for name, keys in (('主光', ((1, 0), (70, 110), (900, 110), (950, 15))),
+                       ('轮廓光', ((1, 0), (40, 30), (930, 30), (960, 10))),
+                       ('补光', ((1, 0), (90, 10), (950, 2)))):
+        for frame, energy in keys:
+            lights[name].energy = energy
+            lights[name].keyframe_insert('energy', frame=frame)
+
+    # 发光件：底部待机光呼吸、聆听时碗沿亮、挂坠拿出来时灯圈亮
+    glows = {'底部待机光': ((1, 0), (40, 3), (80, 0.6), (860, 0.6), (900, 3), (940, 0.6)),
+             '碗沿状态光': ((1, 0), (330, 0), (336, 3), (405, 3), (412, 0)),
+             '挂坠灯圈': ((1, 0), (470, 0), (476, 4), (595, 4), (600, 0))}
+    for mat_name, keys in glows.items():
+        mat = bpy.data.materials.get(mat_name)
+        if mat:
+            for frame, val in keys:
+                key_value(emission_input(mat), frame, val)
+
+    # 相机：用一个目标点控制朝向
+    cam = sc.camera
+    cam.data.lens = 50
+    target = bpy.data.objects.new('相机目标', None)
+    sc.collection.objects.link(target)
+    con = cam.constraints.new('TRACK_TO')
+    con.target = target
+    con.track_axis = 'TRACK_NEGATIVE_Z'
+    con.up_axis = 'UP_Y'
+    for frame, loc, tgt in CAMERA_KEYS:
+        cam.location, target.location = loc, tgt
+        cam.keyframe_insert('location', frame=frame)
+        target.keyframe_insert('location', frame=frame)
+
+    # 标题：白字，淡入淡出，挂在相机前面
+    font = find_font()
+    if font is None:
+        report.append('⚠ 没找到中文字体，视频里不加文字（可以之后在剪辑软件里加）')
+    else:
+        for i, (text, a, b, size, y) in enumerate(TITLES):
+            cu = bpy.data.curves.new(f'标题{i}', 'FONT')
+            cu.body = text
+            cu.font = font
+            cu.size = size
+            cu.align_x, cu.align_y = 'CENTER', 'CENTER'
+            ob = bpy.data.objects.new(f'标题{i}', cu)
+            sc.collection.objects.link(ob)
+            ob.parent = cam
+            ob.location = (0, y, -0.3)
+            for attr in ('visible_shadow', 'visible_glossy', 'visible_diffuse', 'visible_transmission'):
+                try:
+                    setattr(ob, attr, False)
+                except AttributeError:
+                    pass
+            mat = material(f'标题{i}', (0, 0, 0), emission=(1, 1, 1), strength=0)
+            cu.materials.append(mat)
+            sock = emission_input(mat)
+            for frame, val in ((a, 0), (a + 12, 2.5), (max(a + 13, b - 12), 2.5), (b, 0)):
+                key_value(sock, min(frame, END), val)
+
+    sc.frame_set(1)
+    report.append(f'视频：{END} 帧（30 fps，约 {END / 30:.0f} 秒），输出为{out}，保存到 {VIDEO_DIR}')
+    text = bpy.data.texts.get('检查报告') or bpy.data.texts.new('检查报告')
+    text.from_string('\n'.join(report))
+    bpy.ops.render.render(animation=True)
+
+
 def export_stl(objs):
     import os
     os.makedirs(EXPORT_DIR, exist_ok=True)
@@ -769,7 +1091,11 @@ def export_stl(objs):
         report.append(f'已导出 {path}（单位毫米）')
 
 
-if DECK_DIR:
+if VIDEO_DIR:
+    make_video()
+elif ANGLES_DIR:
+    render_angles()
+elif DECK_DIR:
     import os
     os.makedirs(DECK_DIR, exist_ok=True)
     TRANSPARENT_BG = True
