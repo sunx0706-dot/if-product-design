@@ -1,0 +1,30 @@
+"""所有可调的设置，都能用环境变量覆盖。"""
+import os
+from dataclasses import dataclass, field
+
+
+def _env(name, default):
+    return type(default)(os.environ.get(name, default))
+
+
+@dataclass
+class Settings:
+    db_path: str = field(default_factory=lambda: _env('EVE_DB', 'eve.db'))
+    model: str = field(default_factory=lambda: _env('EVE_MODEL', 'claude-opus-5-5'))
+    # 语音对话要快：默认低思考强度；复杂任务可以调高
+    effort: str = field(default_factory=lambda: _env('EVE_EFFORT', 'low'))
+    max_tokens: int = field(default_factory=lambda: _env('EVE_MAX_TOKENS', 16000))
+    max_tool_rounds: int = field(default_factory=lambda: _env('EVE_MAX_TOOL_ROUNDS', 8))
+    # 一段对话超过这么久没说话、或者消息太多，就开新的一段（长期的事靠「记忆」接上）
+    session_idle_minutes: int = field(default_factory=lambda: _env('EVE_SESSION_IDLE_MINUTES', 30))
+    session_max_messages: int = field(default_factory=lambda: _env('EVE_SESSION_MAX_MESSAGES', 60))
+    # 计费：模型每百万 token 的美元价格 → 人民币「分」。markup 是平台服务费倍率
+    price_in_per_mtok: float = field(default_factory=lambda: _env('EVE_PRICE_IN', 4.0))
+    price_out_per_mtok: float = field(default_factory=lambda: _env('EVE_PRICE_OUT', 20.0))
+    usd_to_cny: float = field(default_factory=lambda: _env('EVE_USD_TO_CNY', 7.2))
+    markup: float = field(default_factory=lambda: _env('EVE_MARKUP', 1.2))
+    # 新用户默认规则（App 里能改）
+    default_monthly_cap_fen: int = field(default_factory=lambda: _env('EVE_MONTHLY_CAP_FEN', 8000))
+    default_auto_topup_below_fen: int = field(default_factory=lambda: _env('EVE_AUTO_TOPUP_BELOW_FEN', 1000))
+    default_auto_topup_amount_fen: int = field(default_factory=lambda: _env('EVE_AUTO_TOPUP_AMOUNT_FEN', 3000))
+    timezone: str = field(default_factory=lambda: _env('EVE_TZ', 'Asia/Shanghai'))

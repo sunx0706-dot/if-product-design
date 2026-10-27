@@ -1,0 +1,3 @@
+eve.db
+.venv/
+.pytest_cache/

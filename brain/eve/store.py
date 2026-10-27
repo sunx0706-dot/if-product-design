@@ -1,0 +1,180 @@
+"""数据都存在一个 SQLite 文件里：用户、记忆、待确认的事、账本、日历、随口记、智能家居状态、对话。
+
+每个用户的数据只用自己的 user_id 读写，互不相通（对应产品里「每人一个隔离环境」）。
+"""
+import json
+import sqlite3
+import threading
+import time
+import uuid
+
+SCHEMA = '''
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY, name TEXT, created REAL,
+  balance_fen INTEGER DEFAULT 0, monthly_cap_fen INTEGER, auto_topup INTEGER DEFAULT 1,
+  auto_topup_below_fen INTEGER, auto_topup_amount_fen INTEGER, small_task_limit_fen INTEGER DEFAULT 10000
+);
+CREATE TABLE IF NOT EXISTS memories (
+  id TEXT PRIMARY KEY, user_id TEXT, category TEXT, text TEXT, created REAL
+);
+CREATE TABLE IF NOT EXISTS pending (
+  id TEXT PRIMARY KEY, user_id TEXT, kind TEXT, summary TEXT, payload TEXT,
+  status TEXT, created REAL, decided REAL, method TEXT
+);
+CREATE TABLE IF NOT EXISTS ledger (
+  id TEXT PRIMARY KEY, user_id TEXT, kind TEXT, amount_fen INTEGER, note TEXT, created REAL
+);
+CREATE TABLE IF NOT EXISTS events (
+  id TEXT PRIMARY KEY, user_id TEXT, title TEXT, start TEXT, end TEXT, created REAL
+);
+CREATE TABLE IF NOT EXISTS notes (
+  id TEXT PRIMARY KEY, user_id TEXT, text TEXT, due TEXT, done INTEGER DEFAULT 0, created REAL
+);
+CREATE TABLE IF NOT EXISTS devices (
+  id TEXT, user_id TEXT, name TEXT, room TEXT, kind TEXT, state TEXT, PRIMARY KEY (user_id, id)
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  user_id TEXT PRIMARY KEY, messages TEXT, updated REAL
+);
+CREATE TABLE IF NOT EXISTS actions_log (
+  id TEXT PRIMARY KEY, user_id TEXT, text TEXT, undo TEXT, created REAL
+);
+'''
+
+# 新用户家里默认有几台演示设备，方便第一次试用「开灯」「开空调」
+DEMO_DEVICES = [
+    ('living_light', '客厅吸顶灯', '客厅', 'light', {'on': False, 'brightness': 80}),
+    ('living_ac', '客厅空调', '客厅', 'ac', {'on': False, 'temp': 26}),
+    ('living_curtain', '客厅窗帘', '客厅', 'curtain', {'open': 0}),
+    ('bedroom_light', '床头灯', '卧室', 'light', {'on': False, 'brightness': 40}),
+]
+
+
+def new_id():
+    return uuid.uuid4().hex[:12]
+
+
+class Store:
+    def __init__(self, path):
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.lock = threading.Lock()
+        with self.lock:
+            self.db.executescript(SCHEMA)
+
+    def _q(self, sql, args=()):
+        with self.lock:
+            rows = self.db.execute(sql, args).fetchall()   # 先取完结果再提交（RETURNING 需要）
+            self.db.commit()
+            return rows
+
+    # ---------- 用户 ----------
+    def create_user(self, name, settings, user_id=None):
+        uid = user_id or new_id()
+        self._q('INSERT INTO users (id, name, created, monthly_cap_fen, auto_topup_below_fen, auto_topup_amount_fen) VALUES (?,?,?,?,?,?)',
+                (uid, name, time.time(), settings.default_monthly_cap_fen, settings.default_auto_topup_below_fen, settings.default_auto_topup_amount_fen))
+        for did, dname, room, kind, state in DEMO_DEVICES:
+            self._q('INSERT INTO devices VALUES (?,?,?,?,?,?)', (did, uid, dname, room, kind, json.dumps(state)))
+        return uid
+
+    def user(self, uid):
+        rows = self._q('SELECT * FROM users WHERE id=?', (uid,))
+        return dict(rows[0]) if rows else None
+
+    def update_user(self, uid, **fields):
+        allowed = {'name', 'monthly_cap_fen', 'auto_topup', 'auto_topup_below_fen', 'auto_topup_amount_fen', 'small_task_limit_fen'}
+        for k, v in fields.items():
+            if k in allowed:
+                self._q(f'UPDATE users SET {k}=? WHERE id=?', (v, uid))
+
+    # ---------- 账本 ----------
+    def add_ledger(self, uid, kind, amount_fen, note=''):
+        self._q('INSERT INTO ledger VALUES (?,?,?,?,?,?)', (new_id(), uid, kind, amount_fen, note, time.time()))
+        self._q('UPDATE users SET balance_fen = balance_fen + ? WHERE id=?', (amount_fen, uid))
+
+    def month_spent_fen(self, uid):
+        t = time.localtime()
+        start = time.mktime((t.tm_year, t.tm_mon, 1, 0, 0, 0, 0, 0, -1))
+        rows = self._q("SELECT COALESCE(SUM(-amount_fen),0) AS s FROM ledger WHERE user_id=? AND kind='usage' AND created>=?", (uid, start))
+        return rows[0]['s']
+
+    def ledger(self, uid, limit=50):
+        return [dict(r) for r in self._q('SELECT * FROM ledger WHERE user_id=? ORDER BY created DESC LIMIT ?', (uid, limit))]
+
+    # ---------- 记忆 ----------
+    def add_memory(self, uid, category, text):
+        mid = new_id()
+        self._q('INSERT INTO memories VALUES (?,?,?,?,?)', (mid, uid, category, text, time.time()))
+        return mid
+
+    def memories(self, uid):
+        return [dict(r) for r in self._q('SELECT * FROM memories WHERE user_id=? ORDER BY created', (uid,))]
+
+    def delete_memory(self, uid, mid):
+        return self._q('DELETE FROM memories WHERE user_id=? AND id=? RETURNING id', (uid, mid))
+
+    # ---------- 待确认 ----------
+    def add_pending(self, uid, kind, summary, payload):
+        pid = new_id()
+        self._q('INSERT INTO pending VALUES (?,?,?,?,?,?,?,?,?)', (pid, uid, kind, summary, json.dumps(payload, ensure_ascii=False), 'waiting', time.time(), None, None))
+        return pid
+
+    def pending(self, uid, status='waiting'):
+        rows = self._q('SELECT * FROM pending WHERE user_id=? AND status=? ORDER BY created', (uid, status))
+        return [dict(r, payload=json.loads(r['payload'])) for r in rows]
+
+    def get_pending(self, uid, pid):
+        rows = self._q('SELECT * FROM pending WHERE user_id=? AND id=?', (uid, pid))
+        return dict(rows[0], payload=json.loads(rows[0]['payload'])) if rows else None
+
+    def decide_pending(self, uid, pid, status, method=None):
+        self._q('UPDATE pending SET status=?, decided=?, method=? WHERE user_id=? AND id=?', (status, time.time(), method, uid, pid))
+
+    # ---------- 日历 / 随口记 ----------
+    def add_event(self, uid, title, start, end):
+        eid = new_id()
+        self._q('INSERT INTO events VALUES (?,?,?,?,?,?)', (eid, uid, title, start, end, time.time()))
+        return eid
+
+    def events(self, uid, day_prefix=None):
+        if day_prefix:
+            rows = self._q('SELECT * FROM events WHERE user_id=? AND start LIKE ? ORDER BY start', (uid, day_prefix + '%'))
+        else:
+            rows = self._q('SELECT * FROM events WHERE user_id=? ORDER BY start', (uid,))
+        return [dict(r) for r in rows]
+
+    def delete_event(self, uid, eid):
+        self._q('DELETE FROM events WHERE user_id=? AND id=?', (uid, eid))
+
+    def add_note(self, uid, text, due=None):
+        nid = new_id()
+        self._q('INSERT INTO notes VALUES (?,?,?,?,?,?)', (nid, uid, text, due, 0, time.time()))
+        return nid
+
+    def notes(self, uid):
+        return [dict(r) for r in self._q('SELECT * FROM notes WHERE user_id=? AND done=0 ORDER BY created', (uid,))]
+
+    # ---------- 智能家居 ----------
+    def devices(self, uid):
+        return [dict(r, state=json.loads(r['state'])) for r in self._q('SELECT * FROM devices WHERE user_id=?', (uid,))]
+
+    def set_device_state(self, uid, did, state):
+        self._q('UPDATE devices SET state=? WHERE user_id=? AND id=?', (json.dumps(state), uid, did))
+
+    # ---------- 对话（一段对话内只追加，不改历史） ----------
+    def session(self, uid):
+        rows = self._q('SELECT * FROM sessions WHERE user_id=?', (uid,))
+        if not rows:
+            return [], 0.0
+        return json.loads(rows[0]['messages']), rows[0]['updated']
+
+    def save_session(self, uid, messages):
+        self._q('INSERT OR REPLACE INTO sessions VALUES (?,?,?)', (uid, json.dumps(messages, ensure_ascii=False), time.time()))
+
+    # ---------- 她做过的事 ----------
+    def log_action(self, uid, text, undo=None):
+        self._q('INSERT INTO actions_log VALUES (?,?,?,?,?)', (new_id(), uid, text, json.dumps(undo, ensure_ascii=False) if undo else None, time.time()))
+
+    def actions(self, uid, limit=50):
+        rows = self._q('SELECT * FROM actions_log WHERE user_id=? ORDER BY created DESC LIMIT ?', (uid, limit))
+        return [dict(r, undo=json.loads(r['undo']) if r['undo'] else None) for r in rows]
