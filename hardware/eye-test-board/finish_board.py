@@ -44,8 +44,9 @@ def gerbers():
     layers = 'F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts'
     subprocess.run(['kicad-cli', 'pcb', 'export', 'gerbers', '--layers', layers, '--subtract-soldermask',
                     '--no-x2', '-o', str(g) + '/', str(PCB)], check=True)
+    # 不生成钻孔说明图（drl_map）：嘉立创会把它当成一层画在板子外面，干扰尺寸识别
     subprocess.run(['kicad-cli', 'pcb', 'export', 'drill', '--format', 'excellon', '--excellon-separate-th',
-                    '--generate-map', '--map-format', 'gerberx2', '-o', str(g) + '/', str(PCB)], check=True)
+                    '-o', str(g) + '/', str(PCB)], check=True)
     z = OUT / 'eye_test_board_gerber.zip'
     with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as zf:
         for f in sorted(g.iterdir()):
