@@ -202,6 +202,10 @@ def mcu(B):
            'S1': 'GND', 'A5': 'CC1', 'B5': 'CC2', 'A6': 'D+', 'B6': 'D+', 'A7': 'D-', 'B7': 'D-'}
     B.place('Connector_USB', 'USB_C_Receptacle_HRO_TYPE-C-31-M-12', 'J1', 'USB-C', -26, 63.0, 0, usb,
             lcsc='C165948', mpn='TYPE-C-31-M-12')
+    # USB-C 的两个 D- 脚夹在两个 D+ 脚中间：先在插座下方把两个 D- 连起来，打孔到背面，剩下的交给自动布线
+    B.track([(-26.75, 58.95), (-26.75, 59.95), (-25.75, 59.95), (-25.75, 58.95)], 'D-', 0.2)
+    B.track([(-26.25, 59.95), (-26.25, 60.8)], 'D-', 0.2)
+    B.via(-26.25, 60.8, 'D-', drill=0.25, size=0.5)
     B.place('Resistor_SMD', 'R_0402_1005Metric', 'R3', '5.1k', -31.5, 56.5, 90, {'1': 'CC1', '2': 'GND'}, 'C25905', '0402 5.1kΩ 1%')
     B.place('Resistor_SMD', 'R_0402_1005Metric', 'R4', '5.1k', -20.5, 56.5, 90, {'1': 'CC2', '2': 'GND'}, 'C25905', '0402 5.1kΩ 1%')
     for ref, x, y in (('C1', -36.0, 52.0), ('C2', -16.5, 52.0)):
@@ -231,15 +235,85 @@ def mcu(B):
         B.place('MountingHole', 'MountingHole_3.2mm_M3', ref, 'M3', x, y)
 
 
-def keepout(B, pts):
+def fanout(B):
+    """主控区每个接地 / 5V 的贴片焊盘旁边自动打一个过孔连到内层平面（自动布线不会做这一步）。
+    按「先往元件外侧、再试八个方向」找一个不碰其他焊盘、过孔、板边、天线禁区的位置。"""
+    pads = [p for fp in B.b.GetFootprints() if not fp.GetReference().startswith(('D', 'H'))
+            and not (fp.GetReference().startswith('C') and int(fp.GetReference()[1:]) > 100) for p in fp.Pads()]
+    boxes = []
+    for p in pads:
+        bb = p.GetBoundingBox()
+        boxes.append((pcbnew.ToMM(bb.GetLeft()), pcbnew.ToMM(bb.GetTop()), pcbnew.ToMM(bb.GetRight()), pcbnew.ToMM(bb.GetBottom()), p.GetNetname(), p))
+    vias = []
+
+    def dist_box(x, y, b):
+        dx = max(b[0] - x, 0, x - b[2])
+        dy = max(b[1] - y, 0, y - b[3])
+        return math.hypot(dx, dy)
+
+    def ok(x, y, net, pad):
+        if math.hypot(x, y) > BOARD_R - 1.2 or y > CHORD_Y - 1.2:
+            return False
+        if -63.5 <= x <= 65.5 and y < 37.6:                  # 灯珠区
+            return False
+        if -14.5 <= x <= 34.5 and y >= 59.2:                 # 天线禁区
+            return False
+        if 0.5 <= x <= 19.5 and 40.0 <= y <= 66.0:           # 模组底下不打孔
+            return False
+        for b in boxes:
+            if b[5] is pad:
+                continue
+            if dist_box(x, y, b) < 0.3 + (0.2 if b[4] != net else 0.05):
+                return False
+        return all(math.hypot(x - vx, y - vy) >= 0.85 for vx, vy in vias)
+
+    def path_ok(x0, y0, x1, y1, net, pad):
+        for k in range(1, 10):
+            x, y = x0 + (x1 - x0) * k / 10, y0 + (y1 - y0) * k / 10
+            for b in boxes:
+                if b[5] is not pad and b[4] != net and dist_box(x, y, b) < 0.25:
+                    return False
+        return True
+
+    for p in pads:
+        net = p.GetNetname()
+        if net not in ('GND', '+5V') or p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD:
+            continue
+        if p.GetParent().GetReference() == 'U2' and p.GetNumber() == '41':
+            continue                                          # 模组散热焊盘：封装自带过孔
+        px, py = pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)
+        fx, fy = pcbnew.ToMM(p.GetParent().GetPosition().x), pcbnew.ToMM(p.GetParent().GetPosition().y)
+        out = math.atan2(py - fy, px - fx) if (px, py) != (fx, fy) else 0.0
+        half = max(pcbnew.ToMM(p.GetSize().x), pcbnew.ToMM(p.GetSize().y)) / 2
+        placed = False
+        for d in (half + 0.55, half + 0.9, half + 1.4, half + 2.0):
+            for k in range(16):
+                a = out + (k + 1) // 2 * (1 if k % 2 else -1) * math.pi / 8
+                x, y = px + d * math.cos(a), py + d * math.sin(a)
+                if ok(x, y, net, p) and path_ok(px, py, x, y, net, p):
+                    B.track([(px, py), (x, y)], net, 0.3)
+                    B.via(x, y, net)
+                    vias.append((x, y))
+                    placed = True
+                    break
+            if placed:
+                break
+        if not placed:
+            print('fanout 失败：', p.GetParent().GetReference(), p.GetNumber(), net)
+
+
+def keepout(B, pts, copper=False):
     z = pcbnew.ZONE(B.b)
     z.SetIsRuleArea(True)
     z.SetDoNotAllowTracks(True)
     z.SetDoNotAllowVias(True)
     z.SetDoNotAllowPads(False)
-    z.SetDoNotAllowCopperPour(False)
+    z.SetDoNotAllowCopperPour(copper)
     z.SetDoNotAllowFootprints(False)
-    z.SetLayerSet(pcbnew.LSET.AllCuMask())
+    ls = pcbnew.LSET()
+    for layer in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+        ls.AddLayer(layer)
+    z.SetLayerSet(ls)
     ol = z.Outline()
     ol.NewOutline()
     for x, y in pts:
@@ -252,6 +326,9 @@ def main(mini=False):
     B.edge()
     led_grid(B, mini)
     mcu(B)
+    fanout(B)
+    # ESP32 模组自带的天线禁铜区不包含第二个内层，这里补一个覆盖所有铜层的（天线下方不能有任何铜）
+    keepout(B, [(-14.0, 59.75), (34.0, 59.75), (34.0, 70.0), (-14.0, 70.0)], copper=True)
     if mini:
         # 灯珠区整块禁止走线，只在第一颗灯珠的数据输入脚（60.92, 35.05）下方留一个口子
         keepout(B, [(-64, -45), (67, -45), (67, 37.4), (61.6, 37.4), (61.6, 34.4), (60.3, 34.4), (60.3, 37.4), (-64, 37.4)])
@@ -272,7 +349,12 @@ def main(mini=False):
     board.BuildConnectivity()
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     board.Save(str(out))
-    pcbnew.ExportSpecctraDSN(board, str(out.with_suffix('.dsn')))
+    dsn = out.with_suffix('.dsn')
+    pcbnew.ExportSpecctraDSN(board, str(dsn))
+    text = dsn.read_text(encoding='utf-8')
+    for inner in ('In1.Cu', 'In2.Cu'):          # 内层是整层地 / 5V，不让自动布线在上面走线
+        text = text.replace(f'(layer {inner}\n      (type signal)', f'(layer {inner}\n      (type power)')
+    dsn.write_text(text, encoding='utf-8')
     if mini:
         return
     (HERE / 'parts.tsv').write_text('\n'.join('\t'.join(p) for p in B.parts), encoding='utf-8')

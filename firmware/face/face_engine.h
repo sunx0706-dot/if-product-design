@@ -15,6 +15,14 @@
 #include <stdint.h>
 #include "face_data.h"
 
+#ifdef __cplusplus
+extern "C" {
+#ifdef __cplusplus
+}
+#endif
+
+#endif
+
 #define FACE_FADE_MS 150        /* 两个表情之间的渐变时长 */
 #define FACE_BLINK_MS 120       /* 一次眨眼的时长 */
 #define FACE_BLINK_MIN_MS 2500  /* 两次眨眼的最短间隔 */
@@ -39,5 +47,9 @@ void face_set_talk(face_engine_t *e, uint8_t level);
 void face_tick(face_engine_t *e, uint32_t dt_ms);
 face_id_t face_shown(const face_engine_t *e);         /* 此刻真正显示的表情（考虑眨眼、说话） */
 void face_render(const face_engine_t *e, uint8_t out[FACE_GRID * FACE_GRID * 3]);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

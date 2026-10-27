@@ -5,3 +5,7 @@ preview/z*.png
 hardware/**/*_drc.txt
 hardware/**/*.kicad_prl
 hardware/**/fp-info-cache
+hardware/**/production/gerber/
+hardware/**/mcu_only.*
+!hardware/**/mcu_only.ses
+firmware/**/build/
