@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from avatar_skins import SKINS, avatar_defs, plush_avatar  # noqa: E402
 from build_faces import SHELL, header, page  # noqa: E402
-from build_skins import DEFS as UNIT_DEFS, unit  # noqa: E402
+from build_skins import DEFS as UNIT_DEFS  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FACES = ['calm', 'happy', 'curious', 'joy']
@@ -28,13 +28,13 @@ def cover(skin, face):
 def build():
     grid = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 2px">{plush_avatar(k, FACES[i % 4], 128, "g" + k)}'
                    f'<div style="font-size: 13px; color: #B7C1D1">{v[0]}</div></div>' for i, (k, v) in enumerate(SKINS.items()))
-    covers = ''.join(cover(k, f) for k, f in (('bear', 'happy'), ('bunny', 'calm'), ('panda', 'joy')))
+    big = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">{plush_avatar(k, f, 196, "b" + k)}<div style="font-size: 14px; color: #B7C1D1">{SKINS[k][0]}</div></div>' for k, f in (('bear', 'happy'), ('bunny', 'calm'), ('panda', 'joy')))
     body = (SHELL.format(gap=18)
             + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{UNIT_DEFS}{avatar_defs()}</defs></svg>\n'
-            + header('工作页 · App 形象', '给伊芙换一顶毛绒头套', '只在 App 里：头像、启动封面都能换。脸（黑色屏幕和发光眼睛）不变，表情照常；实体产品头上不带东西。', 560)
+            + header('工作页 · App 形象', '给伊芙换一顶毛绒头套', '只用在 App 里的头像上（聊天、首页、通知）。脸（黑色屏幕和发光眼睛）不变，表情照常；启动封面、桌面图标和实体产品都保持原样。', 560)
             + f'''<div style="display: flex; gap: 40px; flex: 1; min-height: 0">
 <div style="flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 4px; align-content: start">{grid}</div>
-<div style="display: flex; flex-direction: column; gap: 10px"><div style="font-size: 15px; color: #8E9AAF">套着头套的启动封面</div><div style="display: flex; gap: 14px">{covers}</div>
+<div style="display: flex; flex-direction: column; gap: 10px"><div style="font-size: 15px; color: #8E9AAF">头像放大看</div><div style="display: flex; gap: 22px">{big}</div>
 <div style="font-size: 13px; line-height: 1.7; color: #B7C1D1; max-width: 640px; margin-top: 6px">头套是纯数字的：没有生产和库存成本，可以按节日、季节、IP 联名持续上新；也可以和实体底座套配成一套（比如焦糖色底座套送小熊头套）。</div></div>
 </div>
 </div>
