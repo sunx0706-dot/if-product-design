@@ -4,6 +4,7 @@
 表情的字符画在 tools/pixel_faces.py 里。
 """
 import pathlib
+import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -21,7 +22,21 @@ FONTS = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=
          '&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">')
 
 
+# 全稿统一质感：深黑聚光底 + 半透明玻璃卡片（和封面、App 页一致）
+STAGE_BG = 'background: radial-gradient(ellipse 75% 60% at 50% 40%, #16181D, #050608 75%)'
+CARD_BG = 'background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07)'
+
+
+def polish(html):
+    """把老配色换成统一质感：页面底色换成聚光底，深色卡片换成玻璃卡片。可重复运行。"""
+    html = re.sub(r'(<div style="width: 1600px; height: 900px;[^"]*?)background: #0B0E14', lambda m: m.group(1) + STAGE_BG, html, count=1)
+    for old in ('background: #10141C', 'background: #10151F'):
+        html = html.replace(old, CARD_BG)
+    return html.replace('body{background:#0B0E14}', 'body{background:#050608}')
+
+
 def page(title, body):
+    body = polish(body)
     return (f'<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=1600">\n'
             f'<title>{title}</title>\n{FONTS}\n<style>body{{margin:0}}</style>\n<style>body{{background:#0B0E14}}</style>\n'
             f'</head>\n<body>\n{body}</body>\n</html>\n')

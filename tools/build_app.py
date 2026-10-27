@@ -219,7 +219,7 @@ def start():
     vis = f'''<div style="position: relative; width: 120px; height: 96px; display: flex; justify-content: center">
 <img src="../assets/hero/front.png" alt="伊芙" style="height: 100px; position: relative; filter: drop-shadow(0 12px 20px rgba(0,0,0,.5))"></div>'''
     found = glass(row('伊芙和挂坠', ic('check', CYAN, 18, 2.4), sub='已找到，一起配对', icon=pendant_icon('calm', 28))
-                  + row('Lin 的家 5G', '更换', sub='沿用手机的网络，免输密码', icon=sq('wifi'), right_color=CYAN, last=True), pad='2px 14px')
+                  + row('Lin 的家', '更换', sub='沿用手机的网络，免输密码', icon=sq('wifi'), right_color=CYAN, last=True), pad='2px 14px')
     return onboard(0, vis, '靠近，就开始', '配对和联网，一步完成。', found, '连接')
 
 
@@ -311,7 +311,7 @@ def lock_screen():
 
 
 def settings():
-    g1 = glass(row('Wi-Fi', 'Lin 的家 5G ›', icon=sq('wifi', BLUE)) + row('智能家居', '5 个 ›', icon=sq('home', ORANGE))
+    g1 = glass(row('Wi-Fi', 'Lin 的家 ›', icon=sq('wifi', BLUE)) + row('智能家居', '5 个 ›', icon=sq('home', ORANGE))
                + row('查找挂坠', '›', icon=sq('pin', GREEN), last=True), pad='2px 14px')
     g2 = glass(row('已连接的账号', '4 个 ›', icon=sq('link', BLUE)) + row('余额与充值', '¥41.60 ›', icon=sq('card', GREEN))
                + row('家人', '2 人 ›', icon=sq('people', ORANGE), last=True), pad='2px 14px')
