@@ -47,7 +47,7 @@ POCKET_FLOOR_T = 0.3    # 槽底厚度（背后放充电线圈）
 POCKET_WALL_T = 0.25    # 槽周围加厚的壁厚
 SHOW_CABLE = True       # 是否画出从背面接出的电源线
 SHOW_PENDANT = True     # 是否把挂坠放进槽里
-PENDANT_FACE = 'happy'  # 挂坠圆顶里的小眼睛：'' 不亮 / 'calm' / 'happy'（回到底座时眯眼笑）/ 'sleepy' / 'surprised'
+PENDANT_FACE = 'calm'   # 挂坠圆顶里的小眼睛：'' 不亮 / 'calm'（最好认）/ 'happy'（回到底座时眯眼笑）/ 'sleepy' / 'surprised'
 
 SHELL_ROUGH = 0.04      # 球壳外表面的粗糙度。定稿：亮面（0.04）；0.4 是哑光磨砂，仅供对比
 SHELL_GLOSS = 0.3       # 反光强度：1 = 普通亮面塑料，0.3 ≈ 加了防反光（AR）镀膜，0 = 完全不反光
@@ -405,7 +405,8 @@ def build():
         'carrier': material('灯板（黑）', (0.008, 0.008, 0.01), rough=0.8),
         'led_off': material('灯珠（不亮）', (0.008, 0.008, 0.01), rough=0.8),   # 和灯板一样纯黑，避免正面出现一圈色差
         'base': base_material(BASE_FINISH),
-        'felt': material('毛毡唇边', (0.02, 0.02, 0.022), rough=1.0),
+        'felt': material('毛毡唇边（浅灰，和底座接近）', hex_rgb('#BDB6AB'), rough=1.0),
+        'mic_hole': material('麦克风孔', (0.02, 0.02, 0.022), rough=1.0),
         'rim_light': material('碗沿状态光', (1, 1, 1), emission=hex_rgb('#7FE8FF'), strength=RIM_LIGHT_BRIGHTNESS),
         'pendant': material('挂坠机身（暖白）', hex_rgb('#ECE6DC'), rough=0.38),
         'pendant_dome': material('挂坠圆顶（黑色亮面）', (0.006, 0.006, 0.008), rough=0.06),
@@ -546,7 +547,7 @@ def build():
         to_object('底部待机光', ring(FOOT_R + 0.2, FOOT_H - 0.05, 0.05), body, [M['glow']])
 
     # 碗沿：毛毡唇边、状态光、麦克风孔
-    to_object('毛毡唇边', ring(opening + 0.02, BASE_H - 0.08, 0.1), body, [M['felt']])
+    to_object('毛毡唇边', ring(opening + 0.01, BASE_H - 0.06, 0.05), body, [M['felt']])
     # 状态光在碗沿外侧边缘、比顶面低一点：朝外打，球面照不到它，不会在亮面球壳上留下倒影
     rim_z = BASE_H - 0.12
     to_object('碗沿状态光', ring(outer_r(rim_z) + 0.01, rim_z, 0.05), body, [M['rim_light']])
@@ -554,7 +555,7 @@ def build():
         a = 2 * math.pi * i / 6 + math.pi / 2
         rr = (opening + BASE_TOP_R) / 2
         to_object(f'麦克风孔 {i + 1}', cylinder(0.07, 0.04, Matrix.Translation((rr * math.cos(a), rr * math.sin(a), BASE_H + 0.01)), 16),
-                  body, [M['felt']], smooth=False)
+                  body, [M['mic_hole']], smooth=False)
 
     # 挂坠（半嵌在槽里）
     if SHOW_PENDANT:
@@ -585,7 +586,7 @@ def build():
                 rho = math.hypot(px, py)
                 z = body_t + cap_h - (cap_R - math.sqrt(max(0.0, cap_R ** 2 - rho ** 2))) + 0.004
                 ctr = right * px - up * py + Vector((0, 0, z))
-                h = pitch * 0.4
+                h = pitch * 0.46
                 vs = [mbm.verts.new(ctr + a * right * h + b * up * h) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
                 mbm.faces.new(vs).material_index = led_material(v, col)
             bmesh.ops.transform(mbm, matrix=mtx, verts=mbm.verts)
@@ -718,7 +719,7 @@ def setup_render(stage):
         ob.rotation_euler = (Vector((0, 0, 0.08)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         stage.objects.link(ob)
 
-    light('主光', (-0.6, -0.55, 0.95), 70, 0.22)
+    light('主光', (-0.75, -0.25, 1.25), 110, 0.3)      # 高、偏侧：球上的倒影落在左上方，不压在眼睛上
     light('轮廓光', (0.35, 0.4, 0.35), 30, 0.3, (0.8, 0.9, 1.0))
     light('补光', (0.6, -0.45, 0.15), 10, 0.6)
 

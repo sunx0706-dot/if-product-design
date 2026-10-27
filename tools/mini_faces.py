@@ -21,7 +21,7 @@ def _eye(kind, cx):
     if kind == 'calm':
         return _oval(cx, cy, 2.9, 3.7)
     if kind == 'happy':
-        a, b = _oval(cx, cy, 3.2, 3.0), _oval(cx, cy + 3.1, 3.6, 2.9)
+        a, b = _oval(cx, cy, 3.3, 3.4), _oval(cx, cy + 4.0, 3.8, 3.0)   # 月牙加粗，缩小后也认得出
         return lambda x, y: a(x, y) and not b(x, y)
     if kind == 'sleepy':
         return _oval(cx, cy + 1.4, 3.1, 0.9)
