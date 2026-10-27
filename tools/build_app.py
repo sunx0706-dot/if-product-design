@@ -1,5 +1,5 @@
 """生成手机 App 设计两页（第二版）：
-P11-AppDaily「设置一次」：靠近开始、账号和钱、让她能办事、剩下的当面聊
+P11-AppDaily「设置一次」：靠近开始、登录（全球）、付款（全球）、让她能办事
 P11b-AppManage「然后，忘了这个 App」：状态首页、锁屏（小组件 + 实时活动）、设置、查找挂坠
 
 用法：python3 tools/build_app.py
@@ -8,7 +8,6 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from avatar_skins import SKINS, avatar_defs, plush_avatar  # noqa: E402
 from build_dc import main as build_dc  # noqa: E402
 from build_faces import SHELL, header, page  # noqa: E402
 from glow_faces import defs as glow_defs  # noqa: E402
@@ -177,14 +176,14 @@ def bubble(text, me=False):
 
 # ---------- P11：设置一次（拿到手的几分钟，只做手机才能做的事） ----------
 
-def onboard(step, title, desc, body, cta, foot=''):
+def onboard(step, title, desc, body, cta, foot='', cta_btn=True):
     dots = ''.join(f'<span style="width: {16 if i == step else 6}px; height: 6px; border-radius: 3px; background: {"#fff" if i == step else "#3A3A3C"}"></span>' for i in range(4))
     f = f'<div style="text-align: center; font-size: 11px; color: {SUB}; margin-top: 10px">{foot}</div>' if foot else ''
     return phone('', f'''<div style="display: flex; justify-content: center; gap: 5px; margin-top: 2px">{dots}</div>
 <div style="text-align: center; margin-top: 6px"><div style="font-size: 22px; font-weight: 700; letter-spacing: -.01em">{title}</div>
 <div style="font-size: 12.5px; line-height: 1.55; color: {SUB}; margin-top: 6px; padding: 0 8px">{desc}</div></div>
 {body}
-<div style="position: absolute; left: 20px; right: 20px; bottom: 26px">{button(cta, BLUE).replace('color: #000', 'color: #fff')}{f}</div>''',
+<div style="position: absolute; left: 20px; right: 20px; bottom: 26px">{button(cta, BLUE).replace('color: #000', 'color: #fff') if cta_btn else ''}{f}</div>''',
                  tabs=False, big_title=False)
 
 
@@ -198,14 +197,37 @@ def start():
     return onboard(0, '靠近，就开始', '手机靠近伊芙，配对和联网一步完成。', vis + found, '连接')
 
 
-def account():
-    apple = (f'<div style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 0; border-radius: 12px; background: {CARD}; font-size: 13px">'
-             f'{ic("check", GREEN, 16, 2.4)}已用 Apple 账号登录</div>')
-    pay = glass(row('替你付款用', '招商银行 ··6688 ›', icon=sq('card', BLUE))
-                + row('自动充值', toggle(True), sub='余额低于 ¥10 时充 ¥30', icon=sq('spark', GREEN))
-                + row('每月最多花', '¥80 ›', sub='到了就停下来问你', icon=sq('lock', GRAY), last=True), pad='2px 14px')
-    note = f'<div style="text-align: center; font-size: 11px; line-height: 1.6; color: {MUTED}">设好以后，基本不用再回来充值。<br>大额付款永远要你确认。</div>'
-    return onboard(1, '账号和钱，一次说好', 'AI 用量按实际花费从余额里扣，账单随时可查。', apple + pay + note, '继续')
+APPLE = ('<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.9-3.1-.8C6.8 7.3 5.3 8.2 4.5 9.7c-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.4-1-2.3-4zM14.2 5.6c.6-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.6 2.8-1.3z"></path></svg>')
+
+
+def auth_btn(label, bg, fg, logo='', border=''):
+    return (f'<div style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 0; border-radius: 12px; background: {bg}; color: {fg}; '
+            f'font-size: 13px; font-weight: 600; {border}">{logo}{label}</div>')
+
+
+def login():
+    icon = f'<div style="display: flex; justify-content: center; margin: 6px 0 4px"><img src="../assets/app-icon/icon_120.png" alt="伊芙图标" style="width: 62px; height: 62px; border-radius: 14px"></div>'
+    g = '<span style="font-family: Arial, sans-serif; font-weight: 700; font-size: 15px; background: conic-gradient(#EA4335 0 25%, #FBBC05 0 45%, #34A853 0 70%, #4285F4 0); -webkit-background-clip: text; background-clip: text; color: transparent">G</span>'
+    wx = f'<span style="display: inline-flex; width: 16px; height: 16px; border-radius: 4px; background: #fff; color: #07C160; font-size: 10px; align-items: center; justify-content: center; font-weight: 800">微</span>'
+    btns = (auth_btn('通过 Apple 继续', '#fff', '#000', APPLE) + auth_btn('通过 Google 继续', CARD2, '#fff', g)
+            + auth_btn('通过微信继续', '#07C160', '#fff', wx)
+            + f'<div style="display: flex; gap: 8px">{auth_btn("手机号", CARD2, "#fff").replace("display: flex", "flex: 1; display: flex")}{auth_btn("邮箱", CARD2, "#fff").replace("display: flex", "flex: 1; display: flex")}</div>')
+    more = f'<div style="text-align: center; font-size: 10.5px; color: {SUB}">更多：Facebook · LINE · Kakao · X</div>'
+    region = glass(row('地区', '中国大陆 ›', sub='常用的排在前面', icon=sq('pin', GREEN), last=True), pad='2px 14px')
+    return onboard(1, '登录伊芙', '全球通用一个账号。换手机、换地区，伊芙都还是她。',
+                   icon + f'<div style="display: flex; flex-direction: column; gap: 7px">{btns}</div>' + more + region, '', '继续即表示同意《用户协议》和《隐私政策》', cta_btn=False)
+
+
+def payment():
+    methods = [('Apple Pay', '#fff', True), ('Google Pay', '#fff', False), ('银行卡', 'Visa · Master · 银联', False),
+               ('PayPal', '#fff', False), ('支付宝', '#fff', False), ('微信支付', '#fff', False)]
+    tiles = ''.join(f'''<div style="padding: 10px 6px; border-radius: 12px; background: {CARD}; text-align: center; {"box-shadow: inset 0 0 0 2px " + BLUE if sel else ""}">
+<div style="font-size: 12px; font-weight: 600">{n}</div>{small(sub if sub != "#fff" else "", MUTED, 9)}</div>''' for n, sub, sel in methods)
+    grid = f'<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px">{tiles}</div>'
+    local = f'<div style="text-align: center; font-size: 10.5px; color: {SUB}">还支持 iDEAL、PayPay、UPI、Pix 等</div>'
+    rules = glass(row('自动充值', toggle(True), sub='余额低于 10 时自动充 30', icon=sq('spark', GREEN))
+                  + row('每月最多花', '80 ›', sub='到了就停下来问你', icon=sq('lock', GRAY), last=True), pad='2px 14px')
+    return onboard(2, '选一种付款方式', '用来充值，也用来替你下单。按你所在地区的货币结算。', grid + local + rules, '继续', '大额付款永远要你确认')
 
 
 def connect():
@@ -214,16 +236,8 @@ def connect():
     svc = [('calendar', '日历', '排日程、提醒', True, '#FF453A'), ('mail', '邮箱', '读信、替你回信', True, BLUE),
            ('pin', '出行', '订酒店、打车、买票', True, GREEN), ('bag', '外卖', '点餐、叫跑腿', False, ORANGE)]
     rows = ''.join(row(n, toggle(on), sub=d, icon=sq(k, c), last=(i == len(svc) - 1)) for i, (k, n, d, on, c) in enumerate(svc))
-    return onboard(2, '让她能替你办事', '连上的越多，她能做的越多。每一个都能随时断开。',
-                   home_card + section('你的账号') + glass(rows, pad='2px 14px'), '继续')
-
-
-def handoff():
-    perms = [('bell', '通知', '只在要你确认、或有急事时', RED), ('link', '后台蓝牙', '挂坠在外面借手机上网', BLUE), ('pin', '位置', '路过药店时提醒你', GREEN)]
-    rows = ''.join(row(n, toggle(True), sub=d, icon=sq(k, c), last=(i == len(perms) - 1)) for i, (k, n, d, c) in enumerate(perms))
-    eve = glass(f'''<div style="display: flex; gap: 12px; align-items: center"><img src="../assets/hero/front.png" alt="伊芙" style="width: 54px">
-<div style="flex: 1"><div style="font-size: 13px; line-height: 1.5">「过来，让我认识一下你。」</div>{small('记住你的声音、几点叫你、你喜欢她多说还是少说，伊芙会在客厅跟你聊着设好。', SUB, 10.5)}</div></div>''', pad='12px 14px')
-    return onboard(3, '剩下的，当面聊', '手机这边只差三个权限。', glass(rows, pad='2px 14px') + eve, '去找伊芙')
+    return onboard(3, '让她能替你办事', '连上的越多，她能做的越多。每一个都能随时断开。',
+                   home_card + section('你的账号') + glass(rows, pad='2px 14px'), '去找伊芙', '声纹、叫醒、说话习惯，伊芙会当面跟你聊')
 
 
 # ---------- P11b：之后，很少打开 ----------
@@ -285,9 +299,9 @@ def find_pendant():
 
 NOTES_DAILY = [
     ('1 · 靠近，就开始', '配对和联网合成一步：自动带上手机当前的 Wi-Fi，不用输密码；挂坠一起配好。'),
-    ('2 · 账号和钱', '登录、绑一张卡、打开自动充值和月上限。设好以后几乎不用回来充值。'),
-    ('3 · 让她能办事', '接管智能家居，授权日历、邮箱、外卖、出行。这些只能在手机上点同意，所以放在这里。'),
-    ('4 · 剩下的当面聊', '只要三个系统权限。声纹、叫醒、说话多少，交给伊芙在客厅聊着设，不在 App 里做。'),
+    ('2 · 登录', 'Apple、Google、微信、手机号、邮箱，以及各地常用账号；按地区把常用的排在前面。全球一个账号。'),
+    ('3 · 付款', 'Apple Pay、Google Pay、银行卡、PayPal、支付宝、微信支付及各地本地方式；按当地货币结算。默认开自动充值和月上限。'),
+    ('4 · 让她能办事', '接管智能家居，授权日历、邮箱、出行、外卖。系统权限等用到时再问；声纹等个人设置由伊芙当面聊。'),
 ]
 NOTES_MANAGE = [
     ('首页', '平时只有一句「一切正常」。余额低、挂坠没电、设备离线时，才把那件事顶到最上面。'),
@@ -302,7 +316,7 @@ def build_page(num, title, desc, screens, notes, html_title, name):
 <div style="width: 290px"><div style="font-size: 15px; font-weight: 500; color: #F5F5F7">{t}</div><div style="font-size: 12.5px; font-weight: 300; line-height: 1.65; color: {SUB}; margin-top: 4px">{d}</div></div></div>'''
                    for s, (t, d) in zip(screens, notes))
     body = (SHELL.format(gap=10).replace('background: #0B0E14', 'background: radial-gradient(ellipse 70% 55% at 50% 45%, #15161A, #000 72%)')
-            + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{glow_defs()}\n{EXTRA_DEFS}{avatar_defs()}</defs></svg>\n'
+            + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{glow_defs()}\n{EXTRA_DEFS}</defs></svg>\n'
             + header(num, title, desc, 600)
             + f'<div style="display: flex; justify-content: space-between; margin-top: 6px">{cols}</div>\n</div>\n')
     (ROOT / 'static-html' / f'{name}.html').write_text(page(html_title, body), encoding='utf-8')
@@ -310,7 +324,7 @@ def build_page(num, title, desc, screens, notes, html_title, name):
 
 
 if __name__ == '__main__':
-    build_page('11 · 手机 App', '设置一次。', 'App 只做手机才能做的事：联网、账号、付款、授权。剩下的，伊芙当面跟你聊。',
-               [start(), account(), connect(), handoff()], NOTES_DAILY, 'App · 设置一次', 'P11-AppDaily')
+    build_page('11 · 手机 App', '设置一次。', 'App 只做手机才能做的事：联网、登录、付款、授权。剩下的，伊芙当面跟你聊。',
+               [start(), login(), payment(), connect()], NOTES_DAILY, 'App · 设置一次', 'P11-AppDaily')
     build_page('11b · 手机 App', '然后，忘了这个 App。', '日常都跟伊芙说。要你点头的事出现在锁屏上，App 只剩改设置和找挂坠。',
                [home(), lock_screen(), settings(), find_pendant()], NOTES_MANAGE, 'App · 很少打开', 'P11b-AppManage')

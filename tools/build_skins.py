@@ -61,24 +61,14 @@ def topper(kind):
     return ''
 
 
-def hood_svg(skin, uid, clip_y):
-    """App 里的形象：给封面上的伊芙套毛绒头套（实体不带）。头套底边藏到底座后面。"""
-    if not skin:
-        return ''
-    from avatar_skins import plush_hood
-    defs, g = plush_hood(skin, f'u{uid}', 3.45, 0, -48)
-    return (f'<defs>{defs}<clipPath id="hb{uid}"><path d="M-400 -400H400V{clip_y + 6:.1f}H-400Z"></path></clipPath></defs>'
-            f'<g clip-path="url(#hb{uid})">{g}</g>')
-
-
-def unit(uid, main, dark, tex=None, top=None, face='calm', size=210, hood=None):
+def unit(uid, main, dark, tex=None, top=None, face='calm', size=210):
     ry = TOP_R * 20 * 0.147
     clip_y = (CZ - 6.2) * 20
     fr, fz = FOOT
     tex_fill = f'<path d="{body_path(TOP_R, 6.2, C1, C2, BOTTOM)}" fill="url(#tx{uid})"></path>' if tex else ''
     stitch = (f'<path d="M{P(-TOP_R + 0.35, 5.6)}A{(TOP_R - .35) * 20:.0f} {ry:.0f} 0 0 0 {(TOP_R - .35) * 20:.0f} {(CZ - 5.6) * 20:.0f}" fill="none" stroke="#F2E2C9" stroke-width="1.6" stroke-dasharray="5 4"></path>'
               if tex == 'stitch' else '')
-    top = -385 if hood else -235
+    top = -235
     h = 205 - top
     return f'''<svg viewBox="-215 {top} 430 {h}" width="{size}" height="{size * h / 430:.0f}" role="img" aria-label="伊芙">
 <defs>
@@ -93,7 +83,6 @@ def unit(uid, main, dark, tex=None, top=None, face='calm', size=210, hood=None):
 <ellipse cx="0" cy="{clip_y:.1f}" rx="{OPENING * 20:.1f}" ry="{OPENING * 20 * 0.147:.1f}" fill="#020304"></ellipse>
 <g clip-path="url(#ab{uid})"><circle r="160" fill="url(#sshell)"></circle>{eyes(face)}
 <ellipse cx="-70" cy="-108" rx="50" ry="18" transform="rotate(-32 -70 -108)" fill="#fff" opacity=".12"></ellipse></g>
-{hood_svg(hood, uid, clip_y)}
 {topper(top)}
 <circle cx="0" cy="106" r="47" fill="{dark}" opacity=".5"></circle>
 <circle cx="0" cy="106" r="43" fill="#0E1117"></circle>
@@ -119,7 +108,7 @@ DEFS = '''<radialGradient id="sshell" cx="36%" cy="26%" r="78%"><stop offset="0"
 RULES = [
     ('脸不换', '屏幕、表情、性格都不变；换的只是「穿的」，每个人的伊芙都能不一样。'),
     ('不挡功能', '底座套给挂坠槽、指纹留开口；上沿停在碗沿下，下沿停在底脚上，不挡状态灯、麦克风、出声孔和待机光。'),
-    ('头上不戴东西', '实体的球上先不放任何配件，保证转动和显示；想给伊芙戴帽子、换头套，在 App 里的形象上换。'),
+    ('头上不戴东西', '球上不放任何配件，保证转动和显示。'),
     ('一套一对', '底座套和挂坠圈同色成套；季节款、联名款持续上新，是硬件之外的持续收入。'),
 ]
 
@@ -134,7 +123,7 @@ def build():
     rules = ''.join(f'<div><b style="color: #EEF1F6; font-weight: 500">{t}</b><br>{d}</div>' for t, d in RULES)
     body = (SHELL.format(gap=14)
             + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{DEFS}</defs></svg>\n'
-            + header('工作页 · 配件', '脸不换，衣服随你换', '实体只换底座套和挂坠圈，头上不戴东西；毛绒头套这类造型放在 App 里的形象上。', 560)
+            + header('工作页 · 配件', '脸不换，衣服随你换', '只换底座套和挂坠圈，头上不戴东西。', 560)
             + f'<div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 4px">底座套 · 1–1.5 mm 软套，从上往下套</div><div style="display: flex; justify-content: space-between">{sleeves}</div></div>\n'
             + f'''<div style="display: flex; gap: 48px; align-items: flex-start; margin-top: 10px">
 <div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 8px">挂坠圈 · 和底座套成对</div><div style="display: flex; gap: 12px">{rings}</div></div>

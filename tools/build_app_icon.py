@@ -8,7 +8,6 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_faces import SHELL, header, page  # noqa: E402
 from glow_faces import C, render_layers  # noqa: E402
-from avatar_skins import SKINS, avatar_defs, plush_avatar  # noqa: E402
 from build_skins import DEFS as UNIT_DEFS, unit  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -24,7 +23,7 @@ def face(name, pitch, cell, color=None, glow=True):
 
 
 def icon(size, name='calm', radius=0.225):
-    """桌面图标：黑底圆角方块里放整台伊芙（球 + 暖白底座，不套头套）。"""
+    """桌面图标：黑底圆角方块里放整台伊芙（球 + 暖白底座）。"""
     r = 100 * radius
     k = 118 / 430                          # 球占满宽度，上方留出呼吸空间，底座露上半截、被下沿切掉
     u = unit(f'i{size}{name}', '#F3EEE6', '#B9B2A6', size=118, face=name)
@@ -41,7 +40,7 @@ def icon(size, name='calm', radius=0.225):
 
 
 def splash():
-    """启动封面：棚拍风格，用真实渲染图。顶光打在伊芙上，底部一圈光晕，文字收小。不套头套。"""
+    """启动封面：棚拍风格，用真实渲染图。顶光打在伊芙上，底部一圈光晕，文字收小。"""
     return '''<div style="width: 300px; height: 620px; border-radius: 42px; background: #05070A; padding: 9px; box-sizing: border-box; box-shadow: 0 0 0 1.5px #2A3345, 0 30px 60px rgba(0,0,0,.5)">
 <div style="position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: radial-gradient(ellipse 70% 45% at 50% 40%, #262C35, #0C0F14 60%, #000 100%)">
 <div style="position: absolute; left: 50%; top: 376px; width: 230px; height: 30px; margin-left: -115px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(127,232,255,.30), rgba(127,232,255,0) 70%)"></div>
@@ -64,15 +63,14 @@ def build():
     sizes = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">{icon(s)}<div style="font-size: 12px; color: #8E9AAF">{s} px</div></div>' for s in (140, 96, 60, 40))
     moods = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">{icon(76, n)}<div style="font-size: 12px; color: #8E9AAF">{t}</div></div>'
                     for n, t in (('calm', '平时'), ('happy', '有好消息'), ('confirm', '有事等你确认'), ('sleepy', '夜里')))
-    skins = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">{plush_avatar(k, "happy" if k in ("bear", "bunny") else "calm", 132, "x" + k)}<div style="font-size: 12px; color: #B7C1D1">{v[0]}</div></div>' for k, v in list(SKINS.items())[:6])
     home = '''<div style="position: relative; width: 300px; height: 210px; border-radius: 28px; overflow: hidden; background: linear-gradient(160deg,#3B4A63,#1C2333 60%,#11151E)">
 <div style="position: absolute; inset: 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px">''' + ''.join(
         (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">{icon(52)}<span style="font-size: 10px; color: #fff">伊芙</span></div>' if i == 5 else
          f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 52px; height: 52px; border-radius: 12px; background: rgba(255,255,255,{.10 + (i % 3) * .05})"></div><span style="font-size: 10px; color: rgba(255,255,255,.6)">App</span></div>')
         for i in range(8)) + '</div></div>'
     body = (SHELL.format(gap=20)
-            + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{DEFS}{UNIT_DEFS}{avatar_defs()}</defs></svg>\n'
-            + header('工作页 · App 图标', '桌面上也是一整台伊芙', '桌面图标和启动封面都是伊芙本来的样子：图标里球撑满画面、底座露上半截；封面是棚拍风格的整台伊芙。毛绒头套只用在 App 里的头像上。', 600)
+            + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{DEFS}{UNIT_DEFS}</defs></svg>\n'
+            + header('工作页 · App 图标', '桌面上也是一整台伊芙', '桌面图标和启动封面都是伊芙本来的样子：图标里球撑满画面、底座露上半截；封面是棚拍风格的整台伊芙。', 600)
             + f'''<div style="display: flex; gap: 48px; flex: 1; min-height: 0; align-items: center">
 {splash()}
 <div style="flex: 1; display: flex; flex-direction: column; gap: 18px">
@@ -81,7 +79,6 @@ def build():
 <div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 12px">图标跟着状态变（支持的系统上）</div><div style="display: flex; gap: 22px">{moods}</div></div>
 <div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 12px">放在手机桌面上</div>{home}</div>
 </div>
-<div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 10px">App 里的形象皮套 · 脸不变，套一层毛绒玩偶头套（只在 App 里，实体不带）· 共 13 款，见工作页 X8</div><div style="display: flex; gap: 22px">{skins}</div></div>
 </div></div>
 </div>
 ''')
