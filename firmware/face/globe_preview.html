@@ -164,9 +164,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.restore();
     // 熏黑球壳
     const sh = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
-    sh.addColorStop(0, '#15181c');                   // 熏黑球壳：几乎是黑的，只有一点点反光
-    sh.addColorStop(0.7, '#07080a');
-    sh.addColorStop(1, '#020203');
+    sh.addColorStop(0, '#0a0b0d');                   // 熏黑球壳：几乎全黑，只有一点点反光
+    sh.addColorStop(0.7, '#030304');
+    sh.addColorStop(1, '#000000');
     ctx.fillStyle = sh;
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
     // 灯珠：先画到一层，再加一点模糊光晕，模拟光透过熏黑外壳
@@ -218,13 +218,13 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
     const fres = ctx.createRadialGradient(cx, cy, R * 0.72, cx, cy, R);
     fres.addColorStop(0, 'rgba(180,190,205,0)');
-    fres.addColorStop(1, 'rgba(180,190,205,0.32)');
+    fres.addColorStop(1, 'rgba(180,190,205,0.16)');
     ctx.fillStyle = fres;
     ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
     ctx.globalCompositeOperation = 'screen';
     const win = ctx.createLinearGradient(cx + R * 0.55, cy - R, cx + R, cy - R * 0.2);
     win.addColorStop(0, 'rgba(255,255,255,0)');
-    win.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+    win.addColorStop(0.55, 'rgba(255,255,255,0.42)');
     win.addColorStop(1, 'rgba(255,255,255,0.08)');
     ctx.fillStyle = win;
     ctx.beginPath();                                 // 贴着右上边缘的一道弯弧

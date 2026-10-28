@@ -227,6 +227,7 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
     /* 功耗上限：超了就整体按比例调暗 */
     int scene = g->mode != GLOBE_FACE || mix > 0;
     uint32_t cap = scene ? GLOBE_CAP_SCENE_MW : GLOBE_CAP_FACE_MW;
+    if (g->budget_mw && g->budget_mw < cap) cap = g->budget_mw;      /* 电不够（挂坠在充电、电机在转）时灯让路 */
     uint32_t mw = globe_power_mw(out);
     if (mw > cap) {
         uint32_t k = (uint32_t)((uint64_t)cap * 65536 / mw);

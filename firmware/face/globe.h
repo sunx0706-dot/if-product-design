@@ -76,6 +76,7 @@ typedef struct {
     float window;                     /* 窗口张开程度 0–1 */
     float eyes;                       /* 眼睛亮度 0–1（醒来 / 睡去时渐变） */
     uint8_t brightness;               /* 用户设置的整体亮度 0–255 */
+    uint32_t budget_mw;               /* 底座说现在最多能给灯多少毫瓦（0 = 不额外限制，只用下面的固定上限） */
     uint32_t t_ms;
 } globe_t;
 
