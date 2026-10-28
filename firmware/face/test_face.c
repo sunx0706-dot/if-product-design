@@ -156,6 +156,18 @@ int main(void) {
     face_render(&e, buf);
     assert(lit_rows(buf, 16, 18) == 0);
 
+    /* 6b. 自己有嘴的表情（亲亲的嘟嘴）说话时，就是这张嘴跟着音量动，不会另外冒出一张嘴 */
+    face_init(&e, 1);
+    settle(&e, FACE_KISS);
+    int pucker_still = lit_rows(buf, 15, 18);
+    assert(pucker_still > 0);
+    face_set_talk(&e, 255);
+    for (int i = 0; i < 40; i++) face_tick(&e, 10);
+    e.blink_left_ms = 0;
+    face_render(&e, buf);
+    assert(lit_rows(buf, 15, 19) > pucker_still);           /* 嘟嘴张大了 */
+    assert(lit_rows(buf, 15, 19) <= pucker_still + 4);      /* 但还是那一张小嘴 */
+
     /* 7. 安全状态立刻出现（不变形、不眨眼），颜色固定 */
     face_init(&e, 1);
     face_set(&e, FACE_CONFIRM);

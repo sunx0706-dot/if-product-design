@@ -70,7 +70,8 @@
       if (st.talking > 0.001) {
         const lift = hasMouth ? 0 : TALK_LIFT * st.talking;
         p.l[E.cy] -= lift; p.r[E.cy] -= lift;
-        if (!hasMouth) lerp(p.m, [data.mouth[0], data.mouth[1], 1.6, 0.25 + 1.1 * st.talkOpen, -9, 0, 0], st.talking);
+        if (!hasMouth) lerp(p.m, [data.mouth[0], data.mouth[1], 1.6, 0.25 + 1.1 * st.talkOpen, -9, 0, 0, 0], st.talking);
+        else p.m[M.ry] *= 1 + (0.6 * st.talkOpen - 0.2) * st.talking;
       }
       if (st.blinkLeft) {
         const t = 1 - st.blinkLeft / BLINK_MS;
@@ -110,6 +111,10 @@
       if (m[M.rx] < 0.05 || m[M.ry] < 0.05) return false;
       const dx = (x - m[M.cx]) / m[M.rx], dy = (y - m[M.cy]) / m[M.ry];
       if (dx * dx + dy * dy > 1 || y - m[M.cy] < m[M.top_off]) return false;
+      if (m[M.notch] > 0.01) {
+        const a = (x - m[M.cx] + m[M.rx]) / (m[M.rx] * 0.95 * m[M.notch]), b = (y - m[M.cy]) / (m[M.ry] * 0.3 * m[M.notch]);
+        if (a * a + b * b <= 1) return false;
+      }
       if (m[M.hole_rx] > 0.05) {
         const a = (x - m[M.cx]) / m[M.hole_rx], b = (y - m[M.cy]) / m[M.hole_ry];
         if (a * a + b * b <= 1) return false;

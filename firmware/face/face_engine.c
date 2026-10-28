@@ -126,8 +126,9 @@ void face_pose(const face_engine_t *e, face_pose_t *p) {
         float lift = has_mouth ? 0 : FACE_TALK_LIFT * e->talking;
         p->l.cy -= lift;
         p->r.cy -= lift;
-        face_mouth_t talk = {FACE_MOUTH_X, FACE_MOUTH_Y, 1.6f, 0.25f + 1.1f * e->talk_open, -9.0f, 0.0f, 0.0f};
+        face_mouth_t talk = {FACE_MOUTH_X, FACE_MOUTH_Y, 1.6f, 0.25f + 1.1f * e->talk_open, -9.0f, 0.0f, 0.0f, 0.0f};
         if (!has_mouth) lerp((float *)&p->m, (const float *)&talk, MOUTH_N, e->talking);
+        else p->m.ry *= 1.0f + (0.6f * e->talk_open - 0.2f) * e->talking;   /* 自己有嘴（嘟嘴、大笑…）：就是这张嘴跟着音量动 */
     }
     /* 眨眼：眼睛上下压扁、略往下（像眼皮合上），外侧暗灯一起暗掉 */
     if (e->blink_left_ms) {
@@ -173,6 +174,10 @@ static int mouth_inside(const face_mouth_t *m, float x, float y) {
     if (m->rx < 0.05f || m->ry < 0.05f) return 0;
     float dx = (x - m->cx) / m->rx, dy = (y - m->cy) / m->ry;
     if (dx * dx + dy * dy > 1 || y - m->cy < m->top_off) return 0;
+    if (m->notch > 0.01f) {                       /* 嘟嘴：左边正中间往里凹一块，像个「3」 */
+        float a = (x - m->cx + m->rx) / (m->rx * 0.95f * m->notch), b = (y - m->cy) / (m->ry * 0.3f * m->notch);
+        if (a * a + b * b <= 1) return 0;
+    }
     if (m->hole_rx > 0.05f) {
         float a = (x - m->cx) / m->hole_rx, b = (y - m->cy) / m->hole_ry;
         if (a * a + b * b <= 1) return 0;

@@ -42,6 +42,13 @@ int main(void) {
     face_set_gaze(&e, -2, 1);
     for (int i = 0; i < 9; i++) face_tick(&e, 10);
     dump(&e, "gaze");
+    face_set(&e, FACE_KISS);
+    face_set_talk(&e, 230);
+    for (int i = 0; i < 40; i++) face_tick(&e, 10);
+    dump(&e, "kiss_talk");
+    face_set_talk(&e, 0);
+    face_set(&e, FACE_CALM);
+    for (int i = 0; i < 100; i++) face_tick(&e, 10);
     e.blink_in_ms = 5;
     face_tick(&e, 10);
     face_tick(&e, 50);

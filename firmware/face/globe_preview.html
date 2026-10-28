@@ -143,9 +143,26 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       const X = x * cY - z * sY, Z = x * sY + z * cY, Y = y;
       return [X, Y * cp - Z * sp, Y * sp + Z * cp];       // pitch 为负 = 站着从上往下看
     };
-    // 熏黑球壳
+    // 摄影棚背景 + 地上的影子
     ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, W, W);
+    const bg = ctx.createLinearGradient(0, 0, 0, W);
+    bg.addColorStop(0, '#e9ebee');
+    bg.addColorStop(0.62, '#f4f5f6');
+    bg.addColorStop(1, '#d9dce0');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, W);
+    const floorY = cy + R * 1.2;
+    const shadow = ctx.createRadialGradient(cx, floorY, R * 0.1, cx, floorY, R * 1.05);
+    shadow.addColorStop(0, 'rgba(20,24,30,0.42)');
+    shadow.addColorStop(1, 'rgba(20,24,30,0)');
+    ctx.save();
+    ctx.translate(cx, floorY);
+    ctx.scale(1, 0.16);
+    ctx.translate(-cx, -floorY);
+    ctx.fillStyle = shadow;
+    ctx.beginPath(); ctx.arc(cx, floorY, R * 1.05, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // 熏黑球壳
     const sh = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
     sh.addColorStop(0, '#15181c');                   // 熏黑球壳：几乎是黑的，只有一点点反光
     sh.addColorStop(0.7, '#07080a');
@@ -189,41 +206,94 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     }
     // 光透过球壳会散开一点：每个方块边缘变软，整只眼睛外面有一层淡淡的光
     ctx.globalCompositeOperation = 'lighter';
-    ctx.filter = `blur(${Math.max(1, Math.round(dot * 2.2))}px)`;
-    ctx.globalAlpha = 0.35;
+    ctx.filter = `blur(${Math.max(1, Math.round(dot * 2.6))}px)`;
+    ctx.globalAlpha = 0.5;
     ctx.drawImage(glowC, 0, 0);
-    ctx.filter = `blur(${Math.max(1, Math.round(dot * 0.28))}px)`;
+    ctx.filter = `blur(${Math.max(1, Math.round(dot * 0.35))}px)`;
     ctx.globalAlpha = 1;
     ctx.drawImage(glowC, 0, 0);
     ctx.filter = 'none';
-    // 底座的碗：碗沿在灯珠最下面一圈稍下（极角 104°），半径比球大一点；碗沿以下都被挡住
-    ctx.globalCompositeOperation = 'source-over';
-    const rim = [];
-    for (let i = 0; i <= 96; i++) {
-      const a = i / 96 * Math.PI * 2, s = Math.sin(104 * Math.PI / 180) * 1.1, cc = Math.cos(104 * Math.PI / 180);
-      const [X, Y] = rot(s * Math.sin(a), cc, s * Math.cos(a));
-      rim.push([cx + X * R, cy - Y * R]);
-    }
-    const top = Math.min(...rim.map(p => p[1]));
-    const bowl = ctx.createLinearGradient(0, top, 0, W);
-    bowl.addColorStop(0, '#2a2e35');
-    bowl.addColorStop(1, '#0f1114');
-    ctx.fillStyle = bowl;
-    ctx.beginPath();
-    // 碗的外轮廓：碗沿椭圆的下半圈 + 往下延伸到画面底
-    const left = rim.reduce((m, p) => p[0] < m[0] ? p : m), right = rim.reduce((m, p) => p[0] > m[0] ? p : m);
-    const lower = rim.filter(p => p[1] >= (left[1] + right[1]) / 2 - 1e-6).sort((p, q) => p[0] - q[0]);
-    ctx.moveTo(left[0], left[1]);
-    lower.forEach(p => ctx.lineTo(p[0], p[1]));
-    ctx.lineTo(right[0], right[1]);
-    ctx.lineTo(right[0] - R * 0.25, W);
-    ctx.lineTo(left[0] + R * 0.25, W);
+    // 球壳的光泽：边缘一圈环境反光（越靠边越亮），右边一道弧形窗户倒影，左上一个小高光
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+    const fres = ctx.createRadialGradient(cx, cy, R * 0.72, cx, cy, R);
+    fres.addColorStop(0, 'rgba(180,190,205,0)');
+    fres.addColorStop(1, 'rgba(180,190,205,0.32)');
+    ctx.fillStyle = fres;
+    ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    ctx.globalCompositeOperation = 'screen';
+    const win = ctx.createLinearGradient(cx + R * 0.55, cy - R, cx + R, cy - R * 0.2);
+    win.addColorStop(0, 'rgba(255,255,255,0)');
+    win.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+    win.addColorStop(1, 'rgba(255,255,255,0.08)');
+    ctx.fillStyle = win;
+    ctx.beginPath();                                 // 贴着右上边缘的一道弯弧
+    ctx.arc(cx, cy, R * 0.985, -Math.PI * 0.42, -Math.PI * 0.04);
+    ctx.arc(cx - R * 0.07, cy + R * 0.05, R * 0.9, -Math.PI * 0.06, -Math.PI * 0.40, true);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = Math.max(1, W / 500);
+    ctx.translate(cx - R * 0.38, cy - R * 0.5);
+    ctx.rotate(-0.5);
+    const hl = ctx.createLinearGradient(0, -R * 0.05, 0, R * 0.05);
+    hl.addColorStop(0, 'rgba(255,255,255,0.95)');
+    hl.addColorStop(1, 'rgba(255,255,255,0.6)');
+    ctx.fillStyle = hl;
+    ctx.fillRect(-R * 0.07, -R * 0.045, R * 0.14, R * 0.09);
+    ctx.restore();
+    // 底座：暖白陶瓷的碗。碗沿在灯珠最下面一圈稍下（极角 104°），半径比球大一点
+    ctx.globalCompositeOperation = 'source-over';
+    const ring = (k, n = 96) => {
+      const pts = [];
+      for (let i = 0; i <= n; i++) {
+        const a = i / n * Math.PI * 2, s = Math.sin(104 * Math.PI / 180) * k, cc = Math.cos(104 * Math.PI / 180);
+        const [X, Y, Z] = rot(s * Math.sin(a), cc, s * Math.cos(a));
+        pts.push([cx + X * R, cy - Y * R, Z]);
+      }
+      return pts;
+    };
+    const front = pts => pts.filter(p => p[2] >= -0.02).sort((p, q) => p[0] - q[0]);   // 朝向我们的那半圈
+    const outer = ring(1.1), inner = ring(1.03);
+    const L = outer.reduce((m, p) => p[0] < m[0] ? p : m), Rt = outer.reduce((m, p) => p[0] > m[0] ? p : m);
+    const botY = Math.max(L[1] + R * 0.62, cy + R * 1.1), botHalf = (Rt[0] - L[0]) / 2 * 0.74;   // 碗要把球的下半截整个盖住
+    const body = ctx.createLinearGradient(L[0], 0, Rt[0], 0);
+    body.addColorStop(0, '#b9b4ac');
+    body.addColorStop(0.3, '#f1ede6');
+    body.addColorStop(0.62, '#e7e2da');
+    body.addColorStop(1, '#a9a49c');
+    ctx.fillStyle = body;
     ctx.beginPath();
-    lower.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    const fo = front(outer);
+    ctx.moveTo(L[0], L[1]);
+    fo.forEach(p => ctx.lineTo(p[0], p[1]));
+    ctx.lineTo(Rt[0], Rt[1]);
+    ctx.bezierCurveTo(Rt[0], Rt[1] + R * 0.38, cx + botHalf * 1.1, botY - R * 0.05, cx + botHalf, botY);
+    ctx.ellipse(cx, botY, botHalf, R * 0.07, 0, 0, Math.PI, false);
+    ctx.bezierCurveTo(cx - botHalf * 1.1, botY - R * 0.05, L[0], L[1] + R * 0.38, L[0], L[1]);
+    ctx.closePath();
+    ctx.fill();
+    const shade = ctx.createLinearGradient(0, L[1], 0, botY);   // 越往下越暗一点（碗底收进去）
+    shade.addColorStop(0, 'rgba(0,0,0,0)');
+    shade.addColorStop(1, 'rgba(40,36,30,0.18)');
+    ctx.fillStyle = shade;
+    ctx.fill();
+    // 唇边上表面（窄窄一圈亮面）+ 球和碗之间的那道缝
+    const fi = front(inner);
+    ctx.fillStyle = '#f7f5f1';
+    ctx.beginPath();
+    fo.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    [...fi].reverse().forEach(p => ctx.lineTo(p[0], p[1]));
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(10,12,16,0.85)';
+    ctx.lineWidth = Math.max(1, W / 320);
+    ctx.beginPath();
+    fi.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    ctx.stroke();
+    // 碗沿外侧的状态光：淡淡的一圈青色
+    ctx.strokeStyle = 'rgba(86,222,255,0.55)';
+    ctx.lineWidth = Math.max(1, W / 420);
+    ctx.beginPath();
+    fo.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] + R * 0.03) : ctx.moveTo(p[0], p[1] + R * 0.03));
     ctx.stroke();
     // 摄像头
     const [cX, cY, cZ] = rot(...camDir);

@@ -70,7 +70,7 @@ def both(a, b):
 NONE_TOP, NONE_BOT, NONE_LO, NONE_HI = -6.0, 6.0, 9.0, -9.0     # 上眼皮、下眼皮、下切口、上切口「不起作用」时的位置
 EYE_FIELDS = ('cx', 'cy', 'rx', 'ry', 'n', 'rot', 'top_off', 'top_slope', 'bot_off', 'bot_slope',
               'lo_dy', 'lo_rx', 'lo_ry', 'hi_dy', 'hi_rx', 'hi_ry', 'hole_dx', 'hole_dy', 'hole_rx', 'hole_ry', 'glow', 'glow_dx')
-MOUTH_FIELDS = ('cx', 'cy', 'rx', 'ry', 'top_off', 'hole_rx', 'hole_ry')
+MOUTH_FIELDS = ('cx', 'cy', 'rx', 'ry', 'top_off', 'hole_rx', 'hole_ry', 'notch')
 
 
 class Eye:
@@ -86,10 +86,10 @@ class Eye:
 
 
 class Mouth:
-    def __init__(self, cx=None, cy=None, rx=0.0, ry=0.0, top_off=-9.0, hole_rx=0.0, hole_ry=0.0):
+    def __init__(self, cx=None, cy=None, rx=0.0, ry=0.0, top_off=-9.0, hole_rx=0.0, hole_ry=0.0, notch=0.0):
         self.cx = MX if cx is None else cx
         self.cy = MY if cy is None else cy
-        self.rx, self.ry, self.top_off, self.hole_rx, self.hole_ry = rx, ry, top_off, hole_rx, hole_ry
+        self.rx, self.ry, self.top_off, self.hole_rx, self.hole_ry, self.notch = rx, ry, top_off, hole_rx, hole_ry, notch
 
     def values(self):
         return [float(getattr(self, k)) for k in MOUTH_FIELDS]
@@ -127,6 +127,10 @@ def mouth_inside(m, x, y):
     dx, dy = x - m.cx, y - m.cy
     if (dx / m.rx) ** 2 + (dy / m.ry) ** 2 > 1 or dy < m.top_off:
         return False
+    if m.notch > 0.01:            # 嘟嘴：左边正中间往里凹一块，像个「3」
+        a, b = (dx + m.rx) / (m.rx * 0.95 * m.notch), dy / (m.ry * 0.3 * m.notch)
+        if a * a + b * b <= 1:
+            return False
     return not (m.hole_rx > 0.05 and (dx / m.hole_rx) ** 2 + (dy / m.hole_ry) ** 2 <= 1)
 
 
@@ -290,8 +294,9 @@ def big_question(cx, cy):
 
 
 def big_exclaim(cx, cy):
-    """眼睛那么大的感叹号：一竖 + 一点。"""
-    return union(capsule(cx, cy - 3.6, cx, cy + 0.4, 2.0), oval(cx, cy + 3.4, 1.0, 1.0))
+    """眼睛那么大的感叹号：上粗下细的一竖（像水滴倒过来）+ 隔开一格的圆点。"""
+    return union(polygon([(cx - 1.5, cy - 3.6), (cx + 1.5, cy - 3.6), (cx + 0.6, cy + 1.0), (cx - 0.6, cy + 1.0)]),
+                 oval(cx, cy - 3.6, 1.5, 0.9), oval(cx, cy + 3.7, 1.35, 1.35))
 
 
 def pixels(cells):
@@ -373,7 +378,7 @@ face('love', hidden(), C['love'], symbol=union(heart(LX, EY, 3.6), heart(RX, EY,
 face('starry', hidden(), C['starry'], symbol=union(star(LX, EY, 4.4), star(RX, EY, 4.4)))
 face('dizzy', hidden(), C['dizzy'], symbol=union(spiral(LX, EY), spiral(RX, EY, mirror=True)))
 face('wink', (eye_params('closed', LX, EY), eye_params('calm', RX, EY, mirror=True)), C['happy'])
-face('kiss', pair('closed', dy=UP), C['happy'], overlays=[(pucker(14, 14), HEART_COLOR, 1.0)])   # 闭眼、嘴嘟出来
+face('kiss', pair('closed', dy=UP), C['happy'], mouth=Mouth(MX, MY + 0.3, 1.05, 1.55, notch=1.0))   # 闭眼、嘴嘟出来（说话时这张嘴跟着动）
 face('cry', pair('sad', dy=UP), C['cry'], overlays=[(STREAMS, TEAR_COLOR, 0.9)])
 face('moved', pair('shine', dy=UP), C['cute'], overlays=[(TEARS, TEAR_COLOR, 0.9)])
 face('lol', pair('joy', dy=-2.6), C['joy'], mouth=LAUGH,
