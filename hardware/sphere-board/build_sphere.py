@@ -103,6 +103,7 @@ class SphereBuilder(Builder):
         nc.SetTrackWidth(MM(0.127))
         nc.SetViaDiameter(MM(0.5))
         nc.SetViaDrill(MM(0.3))
+        ds.m_HoleClearance = MM(0.2)
 
     def place_new(self, name, ref, value, x, y, rot, pads, lcsc='', mpn=''):
         fp = load_new_fp(name)
@@ -140,11 +141,11 @@ def p4(B):
             '34': 'DSI_REXT', '48': 'CSI_REXT', '42': 'CSI_D0N', '43': 'CSI_D0P', '44': 'CSI_CKP', '45': 'CSI_CKN',
             '46': 'CSI_D1N', '47': 'CSI_D1P', '52': 'USB_DM', '53': 'USB_DP', '99': 'XTAL_N', '100': 'XTAL_P',
             '103': 'CHIP_PU',
-            # 和 C5 的 SDIO（esp-hosted 默认接法）、C5 复位 / 下载 / 串口
+            # 和 C5 的 SDIO（esp-hosted 默认接法）、C5 复位 / 串口（C5 的程序由 P4 经 SDIO 远程升级，下载脚只接上拉）
             '15': 'SD_D0', '16': 'SD_D1', '17': 'SD_D2', '18': 'SD_D3', '19': 'SD_CLK', '20': 'SD_CMD',
-            '98': 'C5_EN', '97': 'C5_BOOT', '88': 'C5_RXD', '89': 'C5_TXD',
+            '98': 'C5_EN', '88': 'C5_RXD', '89': 'C5_TXD',
             # 摄像头
-            '6': 'CAM_EN', '7': 'CAM_SDA', '8': 'CAM_SCL',
+            '60': 'CAM_SDA', '61': 'CAM_SCL', '63': 'CAM_EN',
             # 声音（I2S，经滑环到底座）和底座串口
             '10': 'I2S_BCLK', '11': 'I2S_WS', '12': 'MIC_D0', '13': 'MIC_D1', '14': 'SPK_DATA',
             '4': 'TO_BASE', '5': 'FROM_BASE', '2': 'SYNC',
@@ -164,23 +165,41 @@ def p4(B):
 def decouple(B, u):
     """每个电源脚配一个 0.1 µF：电容沿芯片四边摆一圈、朝外放（内侧焊盘接电源脚，外侧焊盘打孔到地），
     电源脚先直着往外拉出引脚区再拐到电容，不会蹭到旁边的引脚。"""
-    plan = [(n, '+3V3') for n in P4_3V3 if n != '51'] + [(n, 'VDD_HP') for n in P4_HP] + \
+    plan = [(n, '+3V3') for n in P4_3V3] + [(n, 'VDD_HP') for n in P4_HP] + \
            [('30', 'VDD_FLASH'), ('59', 'VDD_PSRAM'), ('67', 'VDD_PSRAM'), ('41', 'VDD_MIPI')]
-    ring, jog = 6.7, 5.7
+    ring, jog, pv = 7.6, 5.7, 6.35          # 电容中心、拐弯处、3.3V 过孔离芯片中心的距离
+    spans = {'L': [], 'R': [], 'T': [], 'B': []}
     taken = {'L': [], 'R': [], 'T': [], 'B': []}
     k = 100
-    for num, net in sorted(plan, key=lambda t: int(t[0])):
+    items = []
+    for num, net in plan:
         x, y = pin_xy(u, num)
         x, y = x - P4X, y - P4Y
         side = 'R' if x > 4.5 else 'L' if x < -4.5 else 'T' if y < 0 else 'B'
-        along = y if side in 'LR' else x
-        for step in range(200):                   # 找离引脚最近的空位
-            t = along + (step + 1) // 2 * 0.05 * (1 if step % 2 else -1)
-            if abs(t) <= 4.6 and all(abs(t - o) >= 1.1 for o in taken[side]):
-                break
-        else:
-            raise RuntimeError(f'P4 第 {num} 脚的电容没地方放')
-        taken[side].append(t)
+        items.append([num, net, x, y, side, y if side in 'LR' else x])
+    slot = {}
+    for side in 'LRTB':                           # 每条边：挤在一起的电容整组居中排开（间距 1.1 mm），拐弯线互不交叉
+        row = sorted((it for it in items if it[4] == side), key=lambda it: it[5])
+        groups = [[it] for it in row]
+        merged = True
+        while merged:
+            merged = False
+            for g in range(len(groups) - 1):
+                a, b = groups[g], groups[g + 1]
+                ca = sum(it[5] for it in a) / len(a) + (len(a) - 1) * 0.55
+                cb = sum(it[5] for it in b) / len(b) - (len(b) - 1) * 0.55
+                if cb - ca < 1.1:
+                    groups[g:g + 2] = [a + b]
+                    merged = True
+                    break
+        for grp in groups:
+            c = sum(it[5] for it in grp) / len(grp)
+            for n, it in enumerate(grp):
+                slot[it[0]] = c + (n - (len(grp) - 1) / 2) * 1.1
+    for num, net, x, y, side, along in sorted(items, key=lambda it: int(it[0])):
+        t = slot[num]
+        if abs(t) > 5.2:
+            raise RuntimeError(f'P4 第 {num} 脚的电容排到芯片外面去了')
         sx, sy = {'R': (1, 0), 'L': (-1, 0), 'T': (0, -1), 'B': (0, 1)}[side]
         def at(r, a):                              # 「离中心 r、沿边 a」→ 板上坐标
             return (P4X + (sx * r if sx else a), P4Y + (sy * r if sy else a))
@@ -188,7 +207,17 @@ def decouple(B, u):
         k += 1
         cx, cy = at(ring, t)
         B.place(*C0402, f'C{k}', '100nF', cx, cy, rot, {'1': net, '2': 'GND'}, 'C1525', '0402 100nF 16V')
-        B.track([(P4X + x, P4Y + y), at(jog, along), at(jog, t), at(ring - 0.48, t)], net, 0.2)
+        lo, hi = min(along, t) - 0.15, max(along, t) + 0.15
+        if any(lo < h and l < hi for l, h, n in spans[side] if n != net):
+            raise RuntimeError(f'P4 第 {num} 脚的拐弯线会碰到别的电源线')
+        spans[side].append((lo, hi, net))
+        pts = [(P4X + x, P4Y + y), at(jog, along)]
+        if abs(t - along) > 1e-6:
+            pts.append(at(jog, t))
+        pts.append(at(ring - 0.48, t))
+        B.track(pts, net, 0.2)
+        if net == '+3V3':                          # 3.3V 是内层整片：在电源脚和电容之间打孔连上去
+            B.via(*at(pv, t), '+3V3')
         g = at(ring + 0.48, t)
         v = at(ring + 1.25, t)
         B.track([g, v], 'GND', 0.25)
@@ -233,8 +262,8 @@ def p4_support(B, u):
     res(B, 'R8', '4.02k', 1.9, -10.8, 90, 'DSI_REXT', 'GND', '')
     res(B, 'R9', '4.02k', -3.0, -12.8, 90, 'CSI_REXT', 'GND', '')
     # 上电复位：10k + 1µF；RESET / BOOT 按键（GPIO35 = 下载模式）
-    res(B, 'R10', '10k', 10.5, 7.0, 0, '+3V3', 'CHIP_PU', 'C25744')
-    B.place(*C0402, 'C21', '1uF', 10.5, 8.5, 0, {'1': 'CHIP_PU', '2': 'GND'}, 'C52923', '0402 1µF 16V')
+    res(B, 'R10', '10k', 11.0, 7.0, 0, '+3V3', 'CHIP_PU', 'C25744')
+    B.place(*C0402, 'C21', '1uF', 11.0, 8.5, 0, {'1': 'CHIP_PU', '2': 'GND'}, 'C52923', '0402 1µF 16V')
     res(B, 'R11', '10k', -12.5, -1.5, 0, '+3V3', 'BOOT', 'C25744')
     B.place('Button_Switch_SMD', 'SW_Push_1P1T_XKB_TS-1187A', 'SW1', 'RESET', 17.0, 22.0, 0, {'1': 'CHIP_PU', '2': 'GND'},
             'C318884', 'TS-1187A-B-A-B')
@@ -266,9 +295,14 @@ def power(B):
     # 插座转了 270°：局部 (dx, dy) → 板上 (x - dy, y + dx)
     def L(dx, dy):
         return x - dy, y + dx
-    B.track([L(-0.75, -4.05), L(-0.75, -5.05), L(0.25, -5.05), L(0.25, -4.05)], 'USB_DM', 0.2)
-    B.track([L(-0.25, -5.05), L(-0.25, -6.0)], 'USB_DM', 0.2)
-    B.via(*L(-0.25, -6.0), 'USB_DM')
+    # D- 两个脚在后面绕一个 U 形连起来；被 U 包住的 D+ 脚和外面的 D+ 脚各打一个孔，在背面连起来
+    B.track([L(-0.75, -4.05), L(-0.75, -5.9), L(0.25, -5.9), L(0.25, -4.05)], 'USB_DM', 0.2)
+    B.track([L(-0.25, -5.9), L(-0.25, -6.4)], 'USB_DM', 0.2)
+    B.via(*L(-0.25, -6.4), 'USB_DM')
+    for dx in (-0.25, 0.75):
+        B.track([L(dx, -4.05), L(dx, -5.1)], 'USB_DP', 0.2)
+        B.via(*L(dx, -5.1), 'USB_DP')
+    B.track([L(-0.25, -5.1), L(0.75, -5.1)], 'USB_DP', 0.2, pcbnew.B_Cu)
     for dx in (-2.45, 2.45):
         B.track([L(dx, -4.05), L(dx, -7.1)], 'VBUS', 0.4)
         B.via(*L(dx, -7.1), 'VBUS')
@@ -284,10 +318,10 @@ def wifi(B):
             '13': 'SD_D3', '11': 'SD_CLK', '12': 'SD_CMD', '15': 'C5_BOOT', '24': 'C5_RXD', '25': 'C5_TXD'}
     B.place_new('ESP32-C5-WROOM-1', 'U5', 'ESP32-C5-WROOM-1-N16R8', C5X, C5Y, 0, pads, '', 'ESP32-C5-WROOM-1-N16R8')
     for i, net in enumerate(('SD_CMD', 'SD_D0', 'SD_D1', 'SD_D2', 'SD_D3')):
-        res(B, f'R{20 + i}', '51k', 9.0, -4.0 + i * 1.3, 0, '+3V3', net, '')
-    res(B, 'R25', '10k', 9.0, 3.0, 0, '+3V3', 'C5_EN', 'C25744')
-    B.place(*C0402, 'C30', '1uF', 9.0, 4.3, 0, {'1': 'C5_EN', '2': 'GND'}, 'C52923', '0402 1µF 16V')
-    res(B, 'R26', '10k', 12.0, 3.0, 90, '+3V3', 'C5_BOOT', 'C25744')
+        res(B, f'R{20 + i}', '51k', 11.0, -4.0 + i * 1.3, 0, '+3V3', net, '')
+    res(B, 'R25', '10k', 11.0, 3.0, 0, '+3V3', 'C5_EN', 'C25744')
+    B.place(*C0402, 'C30', '1uF', 11.0, 4.3, 0, {'1': 'C5_EN', '2': 'GND'}, 'C52923', '0402 1µF 16V')
+    res(B, 'R26', '10k', 13.0, 3.6, 90, '+3V3', 'C5_BOOT', 'C25744')
     cap(B, 'C31', '10uF', 10.5, -24.0, 90, '+3V3')
     B.place(*C0402, 'C32', '100nF', 9.0, -24.0, 90, {'1': '+3V3', '2': 'GND'}, 'C1525', '0402 100nF 16V')
 
