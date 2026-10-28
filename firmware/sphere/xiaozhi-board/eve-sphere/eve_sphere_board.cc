@@ -1,0 +1,114 @@
+// 伊芙球内主板（hardware/sphere-board）的小智板级支持：ESP32-P4 + ESP32-C5（Wi-Fi，经 SDIO）。
+#include <driver/gpio.h>
+#include <driver/i2c_master.h>
+#include <esp_log.h>
+
+#include <cstdio>
+#include <string>
+
+#include "application.h"
+#include "button.h"
+#include "config.h"
+#include "esp_video.h"
+#include "eve_codec.h"
+#include "globe_display.h"
+#include "mcp_server.h"
+#include "wifi_board.h"
+
+#define TAG "EveSphere"
+
+class EveSphereBoard : public WifiBoard {
+private:
+    Button boot_button_;
+    i2c_master_bus_handle_t camera_i2c_ = nullptr;
+    EspVideo* camera_ = nullptr;
+    GlobeDisplay* display_ = nullptr;
+
+    EveCodec* Codec() {
+        static EveCodec codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE, AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS,
+                              AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN);
+        return &codec;
+    }
+
+    void InitializeButtons() {
+        boot_button_.OnClick([this]() {
+            auto& app = Application::GetInstance();
+            if (app.GetDeviceState() == kDeviceStateStarting) {
+                EnterWifiConfigMode();
+                return;
+            }
+            app.ToggleChatState();
+        });
+    }
+
+    void InitializeCamera() {
+        // 摄像头电源使能、I2C（摄像头的寄存器配置走这里）
+        gpio_config_t io = {};
+        io.pin_bit_mask = 1ULL << CAMERA_EN_GPIO;
+        io.mode = GPIO_MODE_OUTPUT;
+        gpio_config(&io);
+        gpio_set_level(CAMERA_EN_GPIO, 1);
+
+        i2c_master_bus_config_t bus = {};
+        bus.i2c_port = CAMERA_I2C_PORT;
+        bus.sda_io_num = CAMERA_I2C_SDA;
+        bus.scl_io_num = CAMERA_I2C_SCL;
+        bus.clk_source = I2C_CLK_SRC_DEFAULT;
+        bus.glitch_ignore_cnt = 7;
+        ESP_ERROR_CHECK(i2c_new_master_bus(&bus, &camera_i2c_));
+
+        esp_video_init_csi_config_t csi = {};
+        csi.sccb_config.init_sccb = false;
+        csi.sccb_config.i2c_handle = camera_i2c_;
+        csi.sccb_config.freq = 400000;
+        csi.reset_pin = CAMERA_RESET_PIN;
+        csi.pwdn_pin = CAMERA_PWDN_PIN;
+        esp_video_init_config_t video = {};
+        video.csi = &csi;
+        camera_ = new EspVideo(video);
+    }
+
+    // 语音能控制的：氛围灯、放歌时的灯效、亮度
+    void InitializeTools() {
+        auto& mcp = McpServer::GetInstance();
+        mcp.AddTool("self.light.ambient",
+                    "整个球当氛围灯。on: 开 / 关；color: 颜色，#RRGGBB；style: solid 常亮 / breathe 呼吸 / aurora 极光",
+                    PropertyList({Property("on", kPropertyTypeBoolean, true), Property("color", kPropertyTypeString, std::string("#FF9650")),
+                                  Property("style", kPropertyTypeString, std::string("breathe"))}),
+                    [this](const PropertyList& p) -> ReturnValue {
+                        unsigned r = 255, g = 150, b = 80;
+                        std::string c = p["color"].value<std::string>();
+                        if (c.size() == 7 && c[0] == '#') sscanf(c.c_str() + 1, "%02x%02x%02x", &r, &g, &b);
+                        std::string s = p["style"].value<std::string>();
+                        ambient_style_t style = s == "solid" ? AMBIENT_SOLID : s == "aurora" ? AMBIENT_AURORA : AMBIENT_BREATHE;
+                        display_->SetAmbient(p["on"].value<bool>(), (uint8_t)r, (uint8_t)g, (uint8_t)b, style);
+                        return true;
+                    });
+        mcp.AddTool("self.light.music", "放歌时整个球跟着音乐流动。on: 开 / 关",
+                    PropertyList({Property("on", kPropertyTypeBoolean, true)}),
+                    [this](const PropertyList& p) -> ReturnValue {
+                        display_->SetMusic(p["on"].value<bool>());
+                        return true;
+                    });
+        mcp.AddTool("self.light.brightness", "球的整体亮度，0–100",
+                    PropertyList({Property("brightness", kPropertyTypeInteger, 80, 0, 100)}),
+                    [this](const PropertyList& p) -> ReturnValue {
+                        display_->SetBrightness((uint8_t)(p["brightness"].value<int>() * 255 / 100));
+                        return true;
+                    });
+    }
+
+public:
+    EveSphereBoard() : boot_button_(BOOT_BUTTON_GPIO) {
+        display_ = new GlobeDisplay(Codec());
+        InitializeButtons();
+        InitializeCamera();
+        InitializeTools();
+    }
+
+    AudioCodec* GetAudioCodec() override { return Codec(); }
+    Display* GetDisplay() override { return display_; }
+    Camera* GetCamera() override { return camera_; }
+};
+
+DECLARE_BOARD(EveSphereBoard);
