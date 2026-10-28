@@ -38,7 +38,6 @@ MIC_ANGLES = (45, 135, 225, 315)   # 4 颗麦克风的方位（0° = 右，90° 
 MIC_HOLE_R = 8.0        # 进声孔离中心的距离（和碗沿板上麦克风进声孔的位置一致）
 FLAT_BELOW_CENTER = 5.2 # 球底切平的位置：球心以下多少（藏在底座里，多切一点给底座腾出 2.4 cm 净高）
 
-LED_PITCH = 0.5         # 像素间距
 LED_SIZE = 0.36         # 单颗灯珠发光面边长
 LED_GAP = 0.15          # 灯珠到球壳内表面的距离：贴近（1.5 mm）像素方块清楚；拉远到约 5 mm 会柔化成光斑
 
@@ -69,7 +68,7 @@ RIM_LIGHT_BRIGHTNESS = 3.0   # 碗沿状态光亮度（0 = 不亮，比如待机
 FACE = 'calm'           # 球上显示的表情：calm 平静 / happy 开心 / joy 大笑 / shy 害羞 / curious 好奇 / puzzled 疑惑 / surprised 惊讶 /
                         # sad 难过 / sleepy 困了 / focus 专注 / content 满足 / talk_b 说话 / laugh 大笑张嘴 / wow 惊讶小圆嘴 / confirm / error / mute
 SECTION = False         # True：沿中线切开，从侧面看内部结构
-EXPORT_DIR = ''         # 填一个文件夹路径（如 'C:/Users/me/Desktop/stl'）就导出 3D 打印文件（STL，毫米）：底座、样机版底座、挂坠、球壳
+EXPORT_DIR = ''         # 填一个文件夹路径（如 'C:/Users/me/Desktop/stl'）就导出 3D 打印文件（STL，毫米）：底座、样机版底座、挂坠、球形骨架、球壳
 RENDER_PATH = ''        # 填一个图片路径（如 'C:/Users/me/Desktop/render.png'）运行后直接渲染并保存
 BASE_FINISH = '暖白陶瓷'  # 底座材质。定稿：暖白陶瓷（量产用暖白哑光塑料仿陶瓷）；其余 '哑光金属' / '织物包覆' / '胡桃木' 仅供对比
 COMPARE_DIR = ''        # 填一个文件夹路径，就把四种底座各渲染一张存进去（每张一两分钟）
@@ -88,6 +87,14 @@ CTX = {}                # （内部用）build() 留给视频、多角度用的�
 MINI_FACES = __MINI__   # 挂坠小眼睛：表情名 → [[列, 行, 亮度], 颜色]，17×17、1.6 mm 间距
 FACES = __FACES__     # 表情名 → [[列, 行, 亮度 0–1, 颜色]]（第二版：柔和光边，边缘灯珠只亮一部分）
 GRID = 32
+GLOBE_LEDS = __LEDS__   # 整球 1830 颗灯：[第几圈, 方位角（度，0 = 正前方，往右为正）]，由 hardware/globe-flex/geometry.py 算出
+ROW_DEG = __ROW_DEG__   # 相邻两圈的极角差
+GRID_ROW0 = 9           # 表情网格第 0 行 = 第 9 圈（和固件一样）
+GRID_COL_DEG = 3.75     # 一列 = 360° / 96
+CAM_POLAR = 20.5 * ROW_DEG   # 摄像头：第 20、21 圈中间，正前方（两只眼睛正中间）
+CAM_HOLE_R = 0.45       # 骨架上摄像头孔半径（Ø9 mm，软板上的孔 Ø2.4 mm）
+SKELETON_GAP = 0.12     # 灯珠表面到骨架外表面：灯珠 0.85 mm + 软板 0.3 mm
+SKELETON_T = 0.2        # 骨架壁厚 2 mm
 
 CENTER_Z = BASE_H + (EXPOSED - SPHERE_R)            # 球心离桌面的高度（碗口在球心以下 2 cm）
 RIM_Z = BASE_H
@@ -95,6 +102,12 @@ report = []
 
 
 # ---------------- 工具函数 ----------------
+
+def globe_dir(polar_deg, az_deg):
+    """球面方向：极角从球顶算起，方位角 0 = 正前方（-Y），往右（+X）为正。"""
+    t, a = math.radians(polar_deg), math.radians(az_deg)
+    return Vector((math.sin(t) * math.sin(a), -math.sin(t) * math.cos(a), math.cos(t)))
+
 
 def srgb_to_linear(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
@@ -469,16 +482,25 @@ def build():
     diffuser = to_object('扩散膜', truncated_sphere(SPHERE_R - SHELL_T - 0.01, cut_local), body, [M['diffuser']])
     diffuser.location = center
 
-    # 灯板：灯珠后面的黑色球面，挡住内部
+    # 球面灯珠软板（3 片，黑色），贴在 3D 打印的球形骨架上
     led_r = SPHERE_R - SHELL_T - LED_GAP
-    carrier = to_object('灯板', truncated_sphere(led_r - 0.06, cut_local), body, [M['carrier']])
+    carrier = to_object('球面灯珠软板（3 片）', truncated_sphere(led_r - 0.06, cut_local), body, [M['carrier']])
     carrier.location = center
+    cam_dir = globe_dir(CAM_POLAR, 0.0)
+    skel_r = led_r - SKELETON_GAP
+    skeleton = to_object('球形骨架（3D 打印）', truncated_sphere(skel_r, cut_local), inner, [M['part']])
+    skeleton.location = center
+    sk = skeleton.modifiers.new('厚度', 'SOLIDIFY')
+    sk.thickness = SKELETON_T
+    sk.offset = -1
+    apply_modifiers(skeleton)
+    hole = to_object('_摄像头孔', cylinder(CAM_HOLE_R, 2.0, align_z(cam_dir, center + cam_dir * skel_r)), tmp, [], smooth=False)
+    boolean(skeleton, hole)
+    report.append(f'球形骨架：外半径 {skel_r * 10:.1f} mm、壁厚 {SKELETON_T * 10:.0f} mm，软板贴在外面；'
+                  f'摄像头孔 Ø{CAM_HOLE_R * 20:.0f} mm 在两眼正中间（极角 {CAM_POLAR:.1f}°）')
 
-    # 像素：按 5 mm 网格投影到球面正面，只铺露出底座的部分
-    lit = {}
-    for c, r, v, col in FACES.get(FACE, []):              # 同一颗像素有多层时（如脸红）取更亮的
-        if v > lit.get((c, r), (0, ''))[0]:
-            lit[(c, r)] = (v, col)
+    # 像素：整球 1830 颗，位置和 hardware/globe-flex 的软板完全一样（第 17 圈到碗沿每圈 96 颗，一列一列对齐）。
+    # 表情和固件（firmware/face/globe.c）一样：表情网格一格 = 一颗灯，第 r 行 = 第 r + 9 圈，第 c 列 = 从正前方往右 (c − 15.5) × 3.75°
     led_mats = [M['led_off']]
     mat_index = {}
 
@@ -490,48 +512,67 @@ def build():
             led_mats.append(material(f'灯珠 {col} {level}/6', (1, 1, 1), emission=hex_rgb(col), strength=LED_BRIGHTNESS * level / 6))
         return mat_index[key]
 
+    def face_cells(face):
+        cells = {}
+        for c, r, v, col in FACES.get(face, []):           # 同一格有几层时（如外侧暗灯、脸红）亮度相加、颜色取亮的
+            old = cells.get((c, r))
+            cells[(c, r)] = (min(1.0, v + old[0]), col if v > old[0] else old[1]) if old else (v, col)
+        return cells
+
+    def led_value(cells, row, az):
+        """和固件 sample_face 一样：对齐的那几圈正好落在格子上；上面几圈在左右两格之间平滑取值。"""
+        gr = row - GRID_ROW0
+        u = GRID / 2 - 0.5 + az / GRID_COL_DEG
+        u0 = math.floor(u)
+        fu = u - u0
+        if fu > 0.98:
+            u0, fu = u0 + 1, 0.0
+        if fu < 0.02:
+            fu = 0.0
+        v, col = 0.0, None
+        for du, w in ((0, 1 - fu), (1, fu)):
+            cell = cells.get((u0 + du, gr))
+            if cell and w > 0:
+                v += w * cell[0]
+                if col is None or w >= 0.5:
+                    col = cell[1]
+        return v, col
+
+    def led_quad(bm, row, az, lift):
+        n = globe_dir(row * ROW_DEG, az)
+        east = Vector((math.cos(math.radians(az)), math.sin(math.radians(az)), 0))
+        north = n.cross(east).normalized()
+        p = n * led_r
+        s = LED_SIZE / 2
+        return bm.faces.new([bm.verts.new(p + n * lift + a * east * s + b * north * s)
+                             for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+
+    def visible(row, az):
+        return CENTER_Z + globe_dir(row * ROW_DEG, az).z * led_r > RIM_Z - 0.3     # 碗沿以下的看不见，不画
+
+    cells = face_cells(FACE)
     bm = bmesh.new()
     count = lit_count = 0
-    for c in range(GRID):
-        for r in range(GRID):
-            x = (c - GRID / 2 + 0.5) * LED_PITCH
-            zc = -(r - GRID / 2 + 0.5) * LED_PITCH
-            if x * x + zc * zc >= led_r ** 2 * 0.92 or CENTER_Z + zc < RIM_Z + 0.2:
-                continue
-            p = Vector((x, -math.sqrt(led_r ** 2 - x * x - zc * zc), zc))
-            n = p.normalized()
-            u = Vector((0, 0, 1)).cross(n).normalized()
-            v = n.cross(u)
-            s = LED_SIZE / 2
-            vs = [bm.verts.new(p + n * 0.01 + a * u * s + b * v * s) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-            f = bm.faces.new(vs)
-            on = (c, r) in lit
-            f.material_index = led_material(*lit[(c, r)]) if on else 0
-            count += 1
-            lit_count += on
-    leds = to_object('像素（正面）', bm, body, led_mats, smooth=False)
+    for row, az in GLOBE_LEDS:
+        if not visible(row, az):
+            continue
+        v, col = led_value(cells, row, az)
+        f = led_quad(bm, row, az, 0.01)
+        f.material_index = led_material(v, col) if v > 0.01 else 0
+        count += 1
+        lit_count += v > 0.01
+    leds = to_object('像素（整球）', bm, body, led_mats, smooth=False)
     leds.location = center
-    report.append(f'正面可见像素：{count} 颗（其中亮起 {lit_count} 颗，表情：{FACE}）')
+    report.append(f'整球像素 {len(GLOBE_LEDS)} 颗（露在碗沿上面 {count} 颗，亮起 {lit_count} 颗，表情：{FACE}）')
 
     def face_overlay(face, name):
         """只含亮起像素的一层，略高于底层灯珠；视频里靠显示 / 隐藏它来切换表情。"""
-        litf = {}
-        for c, r, v, col in FACES.get(face, []):
-            if v > litf.get((c, r), (0, ''))[0]:
-                litf[(c, r)] = (v, col)
+        fc = face_cells(face)
         obm = bmesh.new()
-        for (c, r), (v, col) in litf.items():
-            x = (c - GRID / 2 + 0.5) * LED_PITCH
-            zc = -(r - GRID / 2 + 0.5) * LED_PITCH
-            if x * x + zc * zc >= led_r ** 2 * 0.92 or CENTER_Z + zc < RIM_Z + 0.2:
-                continue
-            p = Vector((x, -math.sqrt(led_r ** 2 - x * x - zc * zc), zc))
-            n = p.normalized()
-            u = Vector((0, 0, 1)).cross(n).normalized()
-            w = n.cross(u)
-            hs = LED_SIZE / 2
-            vs = [obm.verts.new(p + n * 0.02 + a * u * hs + b * w * hs) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-            obm.faces.new(vs).material_index = led_material(v, col)
+        for row, az in GLOBE_LEDS:
+            v, col = led_value(fc, row, az)
+            if v > 0.01 and visible(row, az):
+                led_quad(obm, row, az, 0.02).material_index = led_material(v, col)
         ob = to_object(name, obm, body, list(led_mats), smooth=False)
         ob.location = center
         return ob
@@ -709,16 +750,22 @@ def build():
     psu_corner = math.hypot(4.2 + psu[0] / 2, psu[1] / 2)
     wall = inner_r(shelf)
     report.append(f'扬声器外缘离内壁 {(wall - spk_out) * 10:.0f} mm，电源模块角离内壁 {(wall - psu_corner) * 10:.0f} mm')
-    eye_row = 7 + 8 / 2 - 0.5
-    cam_zc = -(eye_row - GRID / 2 + 0.5) * LED_PITCH
-    cam_y = -math.sqrt((led_r - 0.5) ** 2 - cam_zc ** 2)
-    to_object('隐藏摄像头', box((0.8, 0.6, 0.8), Matrix.Translation((0, cam_y, CENTER_Z + cam_zc))), inner, [M['carrier']], smooth=False)
+    # 隐藏摄像头：在球形骨架里面，镜头对着软板接缝上的小孔（两眼正中间），透过熏黑球壳往外看
+    cam_c = center + cam_dir * (skel_r - SKELETON_T - 0.35)
+    to_object('隐藏摄像头', box((0.8, 0.6, 0.8), align_z(cam_dir, cam_c)), inner, [M['carrier']], smooth=False)
 
     # ---------- 剖面 ----------
     if SECTION:
-        cut = to_object('_剖切', box((40, 40, 40), Matrix.Translation((20, 0, 10))), tmp, [], smooth=False)
-        for ob in (shell, diffuser, carrier, base):
-            boolean(ob, cut)
+        # 沿 x = 0 平面切掉右半边（用平面切，不用布尔：软板、扩散膜这些是没有厚度的曲面，布尔会出错）
+        for ob in (shell, diffuser, carrier, skeleton, leds, base):
+            apply_modifiers(ob)
+            inv = ob.matrix_basis.inverted()
+            cbm = bmesh.new()
+            cbm.from_mesh(ob.data)
+            bmesh.ops.bisect_plane(cbm, geom=cbm.verts[:] + cbm.edges[:] + cbm.faces[:], plane_co=inv @ Vector((0, 0, 0)),
+                                   plane_no=(inv.to_3x3() @ Vector((1, 0, 0))).normalized(), clear_outer=True)
+            cbm.to_mesh(ob.data)
+            cbm.free()
 
     # 电源接口：底脚背面，藏在阴影缝里，从正面看不到
     port = to_object('_电源口', box((1.0, 1.2, 0.45), Matrix.Translation((0, FOOT_R, 0.32))), tmp, [], smooth=False)
@@ -843,7 +890,7 @@ def pivot(name, loc, names):
     return piv
 
 
-BALL_PARTS = ['球壳', '扩散膜', '灯板', '像素（正面）', '球底板', '主控板', '隐藏摄像头', '表情 · *']
+BALL_PARTS = ['球壳', '扩散膜', '球面灯珠软板（3 片）', '球形骨架（3D 打印）', '像素（整球）', '球底板', '主控板', '隐藏摄像头', '表情 · *']
 PENDANT_PARTS = ['挂坠机身', '挂坠圆顶（按键）', '挂坠灯圈', '挂坠小眼睛*']
 
 
@@ -1105,8 +1152,8 @@ def make_video():
 def export_parts(shell, base):
     """导出 3D 打印文件（STL，单位毫米）：
     底座（正式版）、底座_样机版（底板中间开 Ø50 孔：买来的 16 cm 亚克力整球放进去，正好卡在设计高度）、
-    挂坠机身、挂坠圆顶，以及球壳（想用透明树脂打印时用）。挂坠零件平放在原点，方便切片软件直接打印。"""
-    parts = [base, shell]
+    挂坠机身、挂坠圆顶、球形骨架（软板贴在它外面），以及球壳（想用透明树脂打印时用）。挂坠零件平放在原点，方便切片软件直接打印。"""
+    parts = [base, shell, bpy.data.objects['球形骨架（3D 打印）']]
     # 样机版底座：整球的底部会碰到底脚内腔的底板，开一个孔让球沉下去，孔边正好托住球
     mock = base.copy()
     mock.data = base.data.copy()
