@@ -498,7 +498,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     label.textContent = face.cn;
     b.append(c, label);
     b.setAttribute('aria-label', '变成「' + face.cn + '」');
-    b.addEventListener('click', () => { startLive(); engine.set(face.name); markFace(); });
+    b.addEventListener('click', () => { startLive(); engine.set(face.name); markFace(); draw(); });
     li.appendChild(b);
     lib.appendChild(li);
     libBtns[face.name] = b;
@@ -531,8 +531,12 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   });
   document.getElementById('l-back').addEventListener('click', () => { stopLive(); playing = true; playBtn.textContent = '暂停'; draw(); });
 
-  function loop(now) {
-    const dt = Math.min(100, now - last); last = now;
+  // 动画一般跟着屏幕刷新走（requestAnimationFrame）；有的网页查看器会把它暂停，
+  // 所以再加一个定时器兜底：超过 120 ms 没动就由定时器来推
+  let lastLoop = 0;
+  function loop(now, fallback) {
+    lastLoop = performance.now();
+    const dt = Math.max(0, Math.min(100, now - last)); last = now;
     if (live) {
       if (talkOn) {                                  // 模拟说话：音量一会儿大一会儿小
         talkT += dt;
@@ -555,8 +559,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       const step = 1000 / FPS;
       if (acc >= step) { f = (f + Math.floor(acc / step)) % NF; acc %= step; draw(); }
     }
-    requestAnimationFrame(loop);
+    if (!fallback) requestAnimationFrame(loop);
   }
+  setInterval(() => { if (performance.now() - lastLoop > 120) loop(performance.now(), true); }, 33);
 
   const playBtn = document.getElementById('play');
   playBtn.addEventListener('click', () => {
