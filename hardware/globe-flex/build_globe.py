@@ -19,7 +19,7 @@ import math
 import pathlib
 
 import pcbnew
-from shapely.geometry import Polygon, box
+from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 import geometry as G
@@ -376,12 +376,25 @@ def tail(gl):
     B.track([(0.0, ya), (1.5, ya + 1.2), (1.5, y0)], '+5V', 0.5, pcbnew.B_Cu)
 
 
+CAM_SLIT = 20.5        # 摄像头在第 20、21 圈中间（极角约 77°，和眼睛一样高，在两只眼睛中间）
+CAM_HOLE_R = 1.2
+
+
 def outline(gl):
     polys = []
     for b, rows in enumerate(G.bands()):
         polys.append(Polygon(G.band_polygon(rows, margin_row=3.2 if len(rows) == 1 else 2.7 if b == 0 else 2.3)))
     spine = box(-SPINE_W / 2, 3.0, SPINE_W / 2, TAIL_Y)
-    return unary_union(polys + [spine])
+    shape = unary_union(polys + [spine])
+    # 摄像头孔：两片软板的接缝、第 20 和第 21 圈之间的那道缝，4 块软板的角在这里碰头。
+    # 每个角切掉 1/4 圆，拼起来就是一个约 2.4 mm 的孔，一颗灯也不用少。3 片都切（保持一模一样），正前方那个给摄像头。
+    s_cam = G.R * G.phi(CAM_SLIT)
+    for rows in G.bands():
+        if CAM_SLIT - 0.5 in rows or CAM_SLIT + 0.5 in rows:
+            band = G.Band(rows)
+            for a in (-G.SPAN / 2, G.SPAN / 2):
+                shape = shape.difference(Point(band.flat(s_cam, a)).buffer(CAM_HOLE_R, 32))
+    return shape
 
 
 def main():

@@ -60,12 +60,12 @@ static void build_map(void) {
             for (int i = 0; i < n; i++, k++) {
                 globe_led_info_t *L = &GLOBE_LEDS[k];
                 float th = tab[i].row * GLOBE_ROW_DEG * DEG;
-                float az = (tab[i].az_cdeg / 100.0f + p * 120.0f) * DEG;   /* 第 0 片的竖脊朝正前方 */
+                float az = (tab[i].az_cdeg / 100.0f + p * 120.0f - GLOBE_FRONT_AZ_DEG) * DEG;   /* 正前方 = 接缝 */
                 L->polar = tab[i].row * GLOBE_ROW_DEG;
                 L->x = sinf(th) * sinf(az);
                 L->y = cosf(th);
                 L->z = sinf(th) * cosf(az);
-                /* 眼睛中心方向 c = (0, cos62°, sin62°)；网格「右」= x，网格「上」= u = (0, sin62°, −cos62°) */
+                /* 眼睛中心方向 c = (0, cos76°, sin76°)；网格「右」= x，网格「上」= u = (0, sin76°, −cos76°) */
                 float dc = L->y * cp + L->z * sp;
                 L->front = acosf(clampf(dc, -1, 1)) / DEG;
                 if (L->front < GLOBE_FACE_HALF_DEG) {

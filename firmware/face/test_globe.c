@@ -21,10 +21,10 @@ int main(void) {
     globe_init(&g, 7);
     assert(GLOBE_TOTAL == 1800);
 
-    /* 摄像头方向：正前方、从球顶往下 35° */
+    /* 摄像头方向：正前方、两只眼睛中间 */
     float cp = cosf(GLOBE_CAMERA_POLAR_DEG * 3.14159265f / 180), sp = sinf(GLOBE_CAMERA_POLAR_DEG * 3.14159265f / 180);
 
-    /* 醒着、没放歌：只有正前方表情区域里有亮的，球的其他地方全黑；摄像头周围也不亮 */
+    /* 醒着、没放歌：只有正前方表情区域里有亮的，球的其他地方全黑；摄像头（两眼之间）不被眼睛盖住 */
     run(&g, 200, NULL);
     int n_lit = 0;
     for (int k = 0; k < GLOBE_TOTAL; k++) {
@@ -36,7 +36,7 @@ int main(void) {
         float cam = acosf(L->y * cp + L->z * sp) * 180 / 3.14159265f;
         assert(cam > 4.0f);
     }
-    assert(n_lit > 30 && n_lit < 300);
+    assert(n_lit > 80 && n_lit < 400);
     assert(globe_power_mw(out) <= GLOBE_CAP_FACE_MW);
     printf("醒着：%d 颗亮，%u mW\n", n_lit, globe_power_mw(out));
 

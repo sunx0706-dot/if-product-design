@@ -42,7 +42,7 @@ int main(void) {
                 (int)(GLOBE_LEDS[k].z * 1000));
     fprintf(f, "],cam:%.1f,cues:[", GLOBE_CAMERA_POLAR_DEG);
     const cue_t cues[] = {
-        {0, "醒着：只有摄像头下面那一块亮眼睛，其他地方全黑"},
+        {0, "醒着：正前方一双大眼睛，其他地方全黑"},
         {4, "说话：嘴巴跟着声音动"},
         {7, "睡着：整个球全黑"},
         {8.5f, "氛围灯：整球亮（极光）"},

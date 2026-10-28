@@ -54,7 +54,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 <div class="wrap">
   <header>
     <h1>伊芙球面预览</h1>
-    <p>整球 1800 颗灯珠，每一帧的颜色都由真正的固件代码（globe.c）算出来。拖动可以转球；表情只出现在摄像头那一面。</p>
+    <p>整球 1800 颗灯珠，每一帧的颜色都由真正的固件代码（globe.c）算出来。拖动可以转球。表情只在正前方那一面；摄像头藏在球壳里、两只眼睛中间，外面看不见。</p>
   </header>
   <div class="main">
     <section class="stage">
@@ -65,6 +65,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         <button type="button" id="v-back" data-yaw="180" data-pitch="-8">背面</button>
         <button type="button" id="v-top" data-yaw="0" data-pitch="-60">俯视</button>
         <button type="button" id="v-dots" aria-pressed="false">显示灯珠位置</button>
+        <button type="button" id="v-cam" aria-pressed="false">显示摄像头位置</button>
       </div>
       <div class="readout">
         <div><span>灯珠亮着</span><b id="r-lit">0</b></div>
@@ -79,7 +80,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         <span class="time" id="time">0.0 s</span>
       </div>
       <ol id="cues"></ol>
-      <div class="legend"><span><i style="background:var(--eye)"></i>平时的眼睛颜色</span><span><i style="background:var(--amber)"></i>安全颜色（等你确认）</span><span><i style="background:#fff;outline:1px solid var(--muted);background:transparent"></i>摄像头</span></div>
+      <div class="legend"><span><i style="background:var(--eye)"></i>平时的眼睛颜色</span><span><i style="background:var(--amber)"></i>安全颜色（等你确认）</span></div>
       <p class="note">功耗按 WS2812B-2020 每个颜色通道全亮约 12 mA 估算，只算发光，不含灯珠自身的静态电流。只亮眼睛时上限 3 W，整球氛围灯和音乐上限 11 W，超了程序会整体调暗。</p>
     </aside>
   </div>
@@ -110,7 +111,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   size();
   window.addEventListener('resize', size);
 
-  let yaw = 0, pitch = -8, showDots = false, playing = true, f = 0, acc = 0, last = performance.now();
+  let yaw = 0, pitch = -8, showDots = false, showCam = false, playing = true, f = 0, acc = 0, last = performance.now();
   const scrub = document.getElementById('scrub');
   scrub.max = NF - 1;
 
@@ -209,7 +210,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.stroke();
     // 摄像头
     const [cX, cY, cZ] = rot(...camDir);
-    if (cZ > 0.05) {
+    if (showCam && cZ > 0.05) {
       ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = 'rgba(255,255,255,0.7)';
       ctx.lineWidth = Math.max(1, W / 400);
@@ -254,6 +255,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   }));
   const dotsBtn = document.getElementById('v-dots');
   dotsBtn.addEventListener('click', () => { showDots = !showDots; dotsBtn.setAttribute('aria-pressed', showDots); draw(); });
+  const camBtn = document.getElementById('v-cam');
+  camBtn.addEventListener('click', () => { showCam = !showCam; camBtn.setAttribute('aria-pressed', showCam); draw(); });
 
   let drag = null;
   ball.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, yaw, pitch]; ball.setPointerCapture(e.pointerId); });
