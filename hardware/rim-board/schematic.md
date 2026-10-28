@@ -10,18 +10,6 @@
 | C4 |  | 1→MIC_VDD，2→GND |
 | C5 |  | 1→MIC_VDD，2→GND |
 | C6 |  | 1→MIC_VDD，2→GND |
-| C10 |  | 1→+5V，2→GND |
-| C11 |  | 1→+5V，2→GND |
-| C12 |  | 1→+5V，2→GND |
-| C13 |  | 1→+5V，2→GND |
-| C14 |  | 1→+5V，2→GND |
-| C15 |  | 1→+5V，2→GND |
-| C16 |  | 1→+5V，2→GND |
-| C17 |  | 1→+5V，2→GND |
-| C18 |  | 1→+5V，2→GND |
-| C19 |  | 1→+5V，2→GND |
-| C20 |  | 1→+5V，2→GND |
-| C21 |  | 1→+5V，2→GND |
 | D1 | 状态灯第 1 颗（共 24 颗，串在一起） | 1→RL1，2→GND，3→RIM_LED，4→+5V |
 | D2 |  | 1→RL2，2→GND，3→RL1，4→+5V |
 | D3 |  | 1→RL3，2→GND，3→RL2，4→+5V |
@@ -54,5 +42,5 @@
 | MK4 | 麦克风 4（右，数据线 1） | 1→M_WS，2→MIC_VDD，3→GND，4→M_BCLK，5→MIC_VDD，6→MIC_D1 |
 | R1 | 数据线下拉 | 1→MIC_D0，2→GND |
 | R2 | 数据线下拉 | 1→MIC_D1，2→GND |
-| R3 | 红灯限流 | 1→MUTE_LED，2→MUTE_LED_K |
+| R3 | 红灯限流 | 1→MUTE_LED_K，2→MUTE_LED |
 | U1 | 麦克风时钟缓冲（由 MIC_VDD 供电，静音时一起断电） | 1→I2S_BCLK，2→GND，3→I2S_WS，4→M_WS，5→MIC_VDD，6→M_BCLK |

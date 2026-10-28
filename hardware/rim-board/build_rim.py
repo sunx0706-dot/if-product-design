@@ -103,7 +103,7 @@ def route_leds(B, leds):
             (rn, an) = npads['3']
             mid = (deg + ndeg) / 2
             if any(abs(((mid - m) + 180) % 360 - 180) < 2.0 for m in MIC_ANGLES):
-                mid += 3.5
+                mid -= 3.5                         # 经过麦克风时走外排（内排附近留给麦克风接环线的过孔）
             net = f'RL{k + 1}'
             B.track(arc(r1, a1, mid) + arc(rn, mid, an), net, 0.2)
 
@@ -183,6 +183,33 @@ def build():
     B.place('Resistor_SMD', 'R_0402_1005Metric', 'R3', '330', x, y, tangent_rot(-93.5), {'1': 'MUTE_LED_K', '2': 'MUTE_LED'},
             '', '0402 330Ω 1%')
     B.track([polar(77.55, a) for a in range(96, 264)], 'MUTE_LED', 0.2)
+
+    # 板子内外边缘各留 0.35 mm 不许走线（自动布线会贴着板边走）
+    for ring_pts in (outer, inner):
+        z = pcbnew.ZONE(B.b)
+        z.SetIsRuleArea(True)
+        z.SetDoNotAllowTracks(True)
+        z.SetDoNotAllowVias(True)
+        z.SetDoNotAllowPads(False)
+        z.SetDoNotAllowCopperPour(False)
+        z.SetDoNotAllowFootprints(False)
+        ls = pcbnew.LSET()
+        for layer in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+            ls.AddLayer(layer)
+        z.SetLayerSet(ls)
+        ol = z.Outline()
+        ol.NewOutline()
+        for x, y in ring_pts:
+            ol.Append(MM(x), MM(y))
+        ol.NewHole()
+        sign = -1 if ring_pts is outer else 1
+        for x, y in ring_pts:
+            r = math.hypot(x, y)
+            k = (r + sign * 0.35) / r if ring_pts is inner else 1.0
+            if ring_pts is outer:                  # 外圈（含舌头）往里缩 0.6 mm：用简单的径向缩放
+                k = (r - 0.35) / r
+            ol.Append(MM(x * k), MM(y * k), 0, 0)
+        B.b.Add(z)
 
     # 正面、背面、内层 1 都铺地
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu, pcbnew.In1_Cu):
