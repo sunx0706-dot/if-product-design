@@ -26,6 +26,12 @@ header p { margin: 0; color: var(--muted); max-width: 62ch; line-height: 1.6; }
 .stage { display: grid; gap: 12px; min-width: 0; }
 .ball { position: relative; width: 100%; max-width: 100%; aspect-ratio: 1; touch-action: none; cursor: grab; }
 .ball:active { cursor: grabbing; }
+/* 往下翻到表情库时，大球看不见了：右下角浮一个小球，跟大球同步变 */
+.mini { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); z-index: 5;
+  width: clamp(132px, 34vw, 220px); aspect-ratio: 1; padding: 0; border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.mini[hidden] { display: none; }
+.mini canvas { display: block; width: 100%; height: 100%; }
 canvas { width: 100%; height: 100%; display: block; }
 .views { display: flex; flex-wrap: wrap; gap: 8px; }
 button { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
@@ -72,6 +78,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   <div class="main">
     <section class="stage">
       <div class="ball" id="ball"><canvas id="cv" aria-label="伊芙球面灯效动画"></canvas></div>
+      <button type="button" class="mini" id="mini" hidden aria-label="回到上面的大球"><canvas id="mini-cv"></canvas></button>
       <div class="views" role="group" aria-label="视角">
         <button type="button" id="v-front" data-yaw="0" data-pitch="-8" aria-pressed="true">正面</button>
         <button type="button" id="v-side" data-yaw="70" data-pitch="-8">侧面</button>
@@ -411,11 +418,18 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   const glowMain = document.createElement('canvas');
   const ball = document.getElementById('ball');
   let W = 0;
+  const mini = document.getElementById('mini'), miniCv = document.getElementById('mini-cv'), glowMini = document.createElement('canvas');
+  let WM = 0;
   function size() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = Math.round(ball.clientWidth * dpr);
     cv.width = cv.height = glowMain.width = glowMain.height = W;
+    WM = Math.round(220 * dpr);
+    miniCv.width = miniCv.height = glowMini.width = glowMini.height = WM;
   }
+  // 大球露出不到 40% 时显示小球；点小球回到大球
+  new IntersectionObserver(([e]) => { mini.hidden = e.intersectionRatio >= 0.4; if (!mini.hidden) draw(); }, { threshold: [0, 0.4, 1] }).observe(ball);
+  mini.addEventListener('click', () => ball.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   size();
   window.addEventListener('resize', () => { size(); draw(); });
 
@@ -445,12 +459,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   });
 
   function draw() {
-    let res;
-    if (live) {
-      res = drawBall(cv, glowMain, W, gridToLeds(engine.render(), liveLeds), 255, view, { dots: showDots, cam: showCam, fast: dragging });
-    } else {
-      res = drawBall(cv, glowMain, W, bytes.subarray(f * FRAME, (f + 1) * FRAME), G.full, view, { dots: showDots, cam: showCam, fast: dragging });
-    }
+    const src = live ? gridToLeds(engine.render(), liveLeds) : bytes.subarray(f * FRAME, (f + 1) * FRAME), full = live ? 255 : G.full;
+    const res = drawBall(cv, glowMain, W, src, full, view, { dots: showDots, cam: showCam, fast: dragging });
+    if (!mini.hidden) drawBall(miniCv, glowMini, WM, src, full, view, {});
     // 读数（实时模式下按 3 W 上限折算）
     const mw = live ? Math.min(3000, res.sum * 12 * 5 / 255) : res.sum * 12 * 5 / 255;
     document.getElementById('r-lit').textContent = res.lit;
