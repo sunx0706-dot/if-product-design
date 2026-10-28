@@ -5,12 +5,11 @@
 #include <driver/gpio.h>
 
 // 声音：经滑环。麦克风（碗沿板）和喇叭功放（底座 MAX98357A）共用一对时钟，P4 是主机
-#define AUDIO_INPUT_SAMPLE_RATE 24000
-#define AUDIO_OUTPUT_SAMPLE_RATE 24000
+#define AUDIO_SAMPLE_RATE 24000             // 麦克风和喇叭共用一对时钟，采样率一样
 #define AUDIO_I2S_GPIO_BCLK GPIO_NUM_9
 #define AUDIO_I2S_GPIO_WS GPIO_NUM_10
-#define AUDIO_I2S_GPIO_DIN GPIO_NUM_11      // 麦克风数据 0（45° 和 315° 两颗，这一版先用左声道那颗）
-#define AUDIO_I2S_GPIO_DIN2 GPIO_NUM_12     // 麦克风数据 1（135° 和 225°，留给以后做声源定位）
+#define AUDIO_I2S_GPIO_DIN GPIO_NUM_11      // 麦克风数据 0（45° 左声道、315° 右声道），I2S0 收
+#define AUDIO_I2S_GPIO_DIN2 GPIO_NUM_12     // 麦克风数据 1（225° 左声道、135° 右声道），I2S1 从机收
 #define AUDIO_I2S_GPIO_DOUT GPIO_NUM_13     // 喇叭数据
 
 // 底座串口（经滑环），协议见 firmware/link
@@ -37,6 +36,8 @@
 #define CAMERA_EN_GPIO GPIO_NUM_32
 #define CAMERA_RESET_PIN GPIO_NUM_NC
 #define CAMERA_PWDN_PIN GPIO_NUM_NC
+#define CAMERA_HFOV_DEG 62.0f               // 镜头水平视角（OV5647 标准镜头约 54–62°；换广角镜头要改，装好后对着人实测校准）
+#define CAMERA_MIRROR 0                     // 画面左右颠倒（人在右边、算出来在左边）时改成 1
 
 #define BOOT_BUTTON_GPIO GPIO_NUM_35
 

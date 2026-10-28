@@ -116,6 +116,11 @@ void GlobeDisplay::SetPendantFull(bool full) {
     eve_pendant_full(&eve_, full);
 }
 
+void GlobeDisplay::SetPerson(bool present, float az_deg) {
+    DisplayLockGuard lock(this);
+    eve_person(&eve_, present, az_deg);
+}
+
 void GlobeDisplay::TaskEntry(void* arg) { static_cast<GlobeDisplay*>(arg)->Loop(); }
 void GlobeDisplay::UartEntry(void* arg) { static_cast<GlobeDisplay*>(arg)->UartLoop(); }
 
@@ -126,8 +131,21 @@ void GlobeDisplay::Loop() {
     bool front = false, back = false;
     while (true) {
         auto state = Application::GetInstance().GetDeviceState();
+        uint32_t now_ms = (uint32_t)(esp_timer_get_time() / 1000);
+        // 声音从哪来：刚被叫醒（唤醒词刚说完）时看最近 1.5 秒；在听你说话时每 0.6 秒看一次最近 0.6 秒
+        float voice_az = 0, voice_conf = 0;
+        bool voice = false;
+        if (state == kDeviceStateListening && last_state_ != kDeviceStateListening) {
+            voice = codec_->VoiceDirection(1500, &voice_az, &voice_conf);
+            next_voice_ms_ = now_ms + 600;
+        } else if (state == kDeviceStateListening && (int32_t)(now_ms - next_voice_ms_) >= 0) {
+            voice = codec_->VoiceDirection(600, &voice_az, &voice_conf);
+            next_voice_ms_ = now_ms + 600;
+        }
+        last_state_ = state;
         {
             DisplayLockGuard lock(this);
+            if (voice) eve_voice(&eve_, voice_az);
             if (state != kDeviceStateListening) thinking_ = false;
             eve_app_state(&eve_, map_state(state, thinking_));
             eve_talk_level(&eve_, codec_->level());

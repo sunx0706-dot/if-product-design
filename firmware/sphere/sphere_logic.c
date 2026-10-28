@@ -126,6 +126,22 @@ void eve_person(eve_t *e, int present, float az_deg) {
     if (present) e->last_activity = e->now;
 }
 
+static float wrap180(float d) {
+    while (d > 180.0f) d -= 360.0f;
+    while (d < -180.0f) d += 360.0f;
+    return d;
+}
+
+void eve_voice(eve_t *e, float az_base_deg) {
+    wake(e);
+    e->last_activity = e->now;
+    if (e->person) return;                                  /* 看得到人：跟着人，不跟声音 */
+    e->voice_az = az_base_deg;
+    e->voice_until = e->now + EVE_VOICE_LOOK_MS;
+    float rel = wrap180(az_base_deg - e->base_angle);
+    if (fabsf(rel) > EVE_GAZE_DEG && !e->turning && e->base_online && !e->muted) turn_to(e, az_base_deg);
+}
+
 void eve_music(eve_t *e, int on) {
     e->music = on;
     if (on) e->ambient = 0;
@@ -225,7 +241,13 @@ static void rim(eve_t *e) {
 
 static void look(eve_t *e) {
     if (e->asleep || !e->person) {
-        face_set_gaze(&e->globe.face, 0, 0);
+        float g = 0;
+        if (!e->asleep && (int32_t)(e->voice_until - e->now) > 0) {   /* 刚听到有人叫：眼睛朝声音那边（转身时跟着收回来） */
+            g = wrap180(e->voice_az - e->base_angle) / 3.75f;
+            if (g > FACE_GAZE_MAX) g = FACE_GAZE_MAX;
+            if (g < -FACE_GAZE_MAX) g = -FACE_GAZE_MAX;
+        }
+        face_set_gaze(&e->globe.face, g, 0);
         return;
     }
     float az = e->person_az;

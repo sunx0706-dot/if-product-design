@@ -5,7 +5,7 @@
  * 硬件那一层（小智语音框架、灯珠驱动、串口、摄像头）把发生的事喂进来，再按这里算出的结果去驱动硬件：
  *
  *   喂进来：eve_app_state（小智的状态：在听 / 想 / 说…）、eve_emotion（大脑回的表情名）、eve_talk_level（正在念的音量）、
- *           eve_person（摄像头看到人没有、在哪个方向）、eve_music / eve_ambient（放歌、氛围灯）、eve_rx_byte（底座串口收到的字节）
+ *           eve_person（摄像头看到人没有、在哪个方向）、eve_voice（4 颗麦克风听出说话声从哪来）、eve_music / eve_ambient（放歌、氛围灯）、eve_rx_byte（底座串口收到的字节）
  *   每帧：  eve_tick(毫秒) → eve_render(灯珠颜色)
  *   拿出去：eve_pop_tx（发给底座的帧）、led_front_on / led_back_on（两组灯珠电源开关）
  */
@@ -27,6 +27,7 @@ extern "C" {
 #define EVE_MUTE_FACE_MS 3000         /* 拨静音开关后，静音的样子显示多久 */
 #define EVE_GAZE_DEG 25.0f            /* 人在正前方 ±25° 以内：只动眼睛；再偏就转身 */
 #define EVE_TURN_MIN_DEG 8.0f         /* 转身后人离正前方还差这么多以内就不再转 */
+#define EVE_VOICE_LOOK_MS 4000        /* 听到有人叫，眼睛朝声音那边看多久（摄像头看到人以后就改成跟着人） */
 #define EVE_BOARD_MW 2500             /* 主板自己（P4、C5、摄像头）大约用的电 */
 #define EVE_LED_IDLE_MW 2000          /* 一组灯珠通电但不亮时大约用的电 */
 #define EVE_TX_QUEUE 12
@@ -52,6 +53,8 @@ typedef struct {
     /* 人 */
     int person;
     float person_az;                  /* 人相对伊芙正前方的方向（度，往右为正） */
+    float voice_az;                   /* 最近一次说话声的方向（底座坐标，度） */
+    uint32_t voice_until;
     /* 底座 */
     int base_online, muted, pendant_full, sent_pendant_full;
     uint32_t base_seen;
@@ -79,6 +82,9 @@ void eve_app_state(eve_t *e, eve_app_t s);
 int eve_emotion(eve_t *e, const char *name);        /* 大脑 / 小智给的表情名 → 用哪个表情；返回表情编号，不认识返回 -1 */
 void eve_talk_level(eve_t *e, uint8_t level);
 void eve_person(eve_t *e, int present, float az_deg);
+/* 听到有人说话（唤醒词、或在听的时候开口），声音从 az_base_deg 来（底座坐标：0 = 底座正前方，往右为正）。
+ * 摄像头已经看到人时不管声音；没看到时：眼睛先看过去，偏得多就转身朝那边。 */
+void eve_voice(eve_t *e, float az_base_deg);
 void eve_music(eve_t *e, int on);
 void eve_music_levels(eve_t *e, const uint8_t levels[GLOBE_BANDS]);
 void eve_ambient(eve_t *e, int on, uint8_t r, uint8_t g, uint8_t b, ambient_style_t style);

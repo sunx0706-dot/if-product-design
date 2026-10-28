@@ -9,10 +9,11 @@
 #include "application.h"
 #include "button.h"
 #include "config.h"
-#include "esp_video.h"
 #include "eve_codec.h"
+#include "eve_video.h"
 #include "globe_display.h"
 #include "mcp_server.h"
+#include "person_detector.h"
 #include "wifi_board.h"
 
 #define TAG "EveSphere"
@@ -21,12 +22,13 @@ class EveSphereBoard : public WifiBoard {
 private:
     Button boot_button_;
     i2c_master_bus_handle_t camera_i2c_ = nullptr;
-    EspVideo* camera_ = nullptr;
+    EveVideo* camera_ = nullptr;
     GlobeDisplay* display_ = nullptr;
+    PersonDetector* person_ = nullptr;
 
     EveCodec* Codec() {
-        static EveCodec codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE, AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS,
-                              AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN);
+        static EveCodec codec(AUDIO_SAMPLE_RATE, AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS, AUDIO_I2S_GPIO_DOUT,
+                              AUDIO_I2S_GPIO_DIN, AUDIO_I2S_GPIO_DIN2);
         return &codec;
     }
 
@@ -65,7 +67,9 @@ private:
         csi.pwdn_pin = CAMERA_PWDN_PIN;
         esp_video_init_config_t video = {};
         video.csi = &csi;
-        camera_ = new EspVideo(video);
+        camera_ = new EveVideo(video);
+        // 找人：看到人 / 人走了、人在哪个方向 → 伊芙的行为逻辑（醒过来、眼睛跟着看、偏得多就转身）
+        person_ = new PersonDetector(camera_, [this](bool present, float az) { display_->SetPerson(present, az); });
     }
 
     // 语音能控制的：氛围灯、放歌时的灯效、亮度
@@ -104,6 +108,7 @@ public:
         InitializeButtons();
         InitializeCamera();
         InitializeTools();
+        person_->Start();
     }
 
     AudioCodec* GetAudioCodec() override { return Codec(); }

@@ -9,6 +9,7 @@
 #include <freertos/semphr.h>
 #include <freertos/task.h>
 
+#include "device_state.h"
 #include "display/display.h"
 #include "led_parlio.h"
 #include "sphere_logic.h"
@@ -30,6 +31,7 @@ public:
     void SetMusic(bool on);
     void SetBrightness(uint8_t brightness);
     void SetPendantFull(bool full);
+    void SetPerson(bool present, float az_deg);   // 摄像头找人的结果
 
 private:
     eve_t eve_;
@@ -39,6 +41,8 @@ private:
     uint8_t* frame_ = nullptr;
     TaskHandle_t task_ = nullptr;
     bool thinking_ = false;
+    DeviceState last_state_ = kDeviceStateUnknown;
+    uint32_t next_voice_ms_ = 0;
 
     bool Lock(int timeout_ms = 0) override;
     void Unlock() override;

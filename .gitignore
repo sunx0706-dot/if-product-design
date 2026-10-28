@@ -13,3 +13,5 @@ hardware/**/logs/
 firmware/link/test_link
 firmware/base/test_base
 hardware/globe-flex/led_order.json
+firmware/sphere/test_doa
+firmware/sphere/test_person
