@@ -312,7 +312,7 @@ def audio(B):
         B.put('Sensor_Audio', 'InvenSense_ICS-43434-6_3.5x2.65mm', f'MK{i + 1}', 'ICS-43434', cx, cy, rot,
               {'1': 'I2S_WS', '2': 'GND' if i == 0 else '+3V3', '3': 'GND', '4': 'I2S_BCLK', '5': '+3V3', '6': 'MIC_DATA'},
               'C5656610', 'ICS-43434')
-        npth(B, px, py, 0.8)
+        # 进声孔：封装里自带 Ø0.5 的孔（和灯板上的孔对齐），不用另外打
         cap(B, f'C{24 + i}', '100nF', cx, cy + 2.5, '+3V3')
     res(B, 'R16', '100k', 0.0, -12.0, 'MIC_DATA', 'GND', 'C25741')
     # 功放：MAX98357A，电池直接供电，推 Ø10 mm 小喇叭
@@ -379,14 +379,14 @@ def npth(B, x, y, d):
 def led_board_pads(B):
     """光面（B.Cu）上接灯板半孔的 6 个焊盘，位置和灯板一一对应（左右翻过来）。"""
     for k, (a, net) in enumerate(led.EDGE_PADS):
-        x, y = mirror(*polar(16.15, a))
+        x, y = mirror(*polar(16.45, a))          # 焊盘往外放：5V 那个和麦克风进声孔同一个角度，要离孔远一点
         fp = pcbnew.FOOTPRINT(B.b)
         fp.SetFPID(pcbnew.LIB_ID('Pendant', 'LedBoardPad'))
         p = pcbnew.PAD(fp)
         p.SetNumber('1')
         p.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
         p.SetShape(pcbnew.PAD_SHAPE_RECT)
-        p.SetSize(V(1.0, 1.4))
+        p.SetSize(V(1.0, 0.8))
         ls = pcbnew.LSET()
         for layer in (pcbnew.B_Cu, pcbnew.B_Mask):
             ls.AddLayer(layer)
