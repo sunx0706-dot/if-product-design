@@ -191,7 +191,7 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
     g->face.brightness = 255;
     g->face.power_cap = 0;
     face_render(&g->face, grid);
-    int safety = FACE_DEFS[face_shown(&g->face)].safety;
+    int safety = face_is_safety(&g->face);
     float mix = g->mode_fade_ms ? (float)g->mode_fade_ms / GLOBE_MODE_FADE_MS : 0;   /* 旧模式还占多少 */
     float music_w = (g->mode == GLOBE_MUSIC ? 1 - mix : 0) + (g->prev_mode == GLOBE_MUSIC ? mix : 0);
     /* 眼睛的颜色：放歌时用音乐此刻的主色（避开安全色）；安全表情永远用自己的颜色 */

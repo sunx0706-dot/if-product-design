@@ -50,6 +50,14 @@ int main(void) {
         for (int i = 0; i < GLOBE_TOTAL * 3; i++) if (out[i] > full) full = out[i];
         fprintf(f, "],full:%d", full);
     }
+    /* 网页里实时变形用：每颗灯在表情网格里的位置（列 ×1000、行）和离表情中心多远（度）——和 globe.c 的 sample_face 一样取值 */
+    fprintf(f, ",gu:[");
+    for (int k = 0; k < GLOBE_TOTAL; k++) fprintf(f, "%s%d", k ? "," : "", (int)lroundf(GLOBE_LEDS[k].gu * 1000));
+    fprintf(f, "],gv:[");
+    for (int k = 0; k < GLOBE_TOTAL; k++) fprintf(f, "%s%d", k ? "," : "", (int)GLOBE_LEDS[k].gv);
+    fprintf(f, "],front:[");
+    for (int k = 0; k < GLOBE_TOTAL; k++) fprintf(f, "%s%d", k ? "," : "", GLOBE_LEDS[k].front < GLOBE_FACE_HALF_DEG ? 1 : 0);
+    fprintf(f, "]");
     fprintf(f, ",cam:%.1f,cues:[", GLOBE_CAMERA_POLAR_DEG);
     const cue_t cues[] = {
         {0, "醒着：正前方一双大眼睛，其他地方全黑"},

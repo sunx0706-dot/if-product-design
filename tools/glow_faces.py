@@ -62,38 +62,121 @@ def both(a, b):
     return lambda x, y: a(x, y) and b(x, y)
 
 
-# ---------- 一只眼睛的各种样子（以左眼为准，右眼镜像） ----------
+# ---------- 参数化的眼睛（和固件 firmware/face/face_engine.c 是同一套算法） ----------
+# 每只眼睛不是一张图，而是一组数：位置、大小、圆角、旋转、上下眼皮、月牙切口、高光小洞、外侧暗灯。
+# 换表情时固件把这些数从旧表情慢慢变到新表情，眼睛就会连续地变形、移动——不是两张图之间淡入淡出。
+# 「没有眼皮 / 没有切口」也用数表示（放在眼睛外面很远的地方），这样变过来变过去都是连续的。
+
+NONE_TOP, NONE_BOT, NONE_LO, NONE_HI = -6.0, 6.0, 9.0, -9.0     # 上眼皮、下眼皮、下切口、上切口「不起作用」时的位置
+EYE_FIELDS = ('cx', 'cy', 'rx', 'ry', 'n', 'rot', 'top_off', 'top_slope', 'bot_off', 'bot_slope',
+              'lo_dy', 'lo_rx', 'lo_ry', 'hi_dy', 'hi_rx', 'hi_ry', 'hole_dx', 'hole_dy', 'hole_rx', 'hole_ry', 'glow', 'glow_dx')
+MOUTH_FIELDS = ('cx', 'cy', 'rx', 'ry', 'top_off', 'hole_rx', 'hole_ry')
+
+
+class Eye:
+    """一只眼睛。坐标单位「格」，相对眼睛中心：眼皮 / 切口 / 高光的位置都相对 (cx, cy)。"""
+    def __init__(self, cx, cy, rx=4.5, ry=3.6, n=2.4, rot=0.0, top_off=NONE_TOP, top_slope=0.0, bot_off=NONE_BOT, bot_slope=0.0,
+                 lo_dy=NONE_LO, lo_rx=5.0, lo_ry=3.8, hi_dy=NONE_HI, hi_rx=5.0, hi_ry=3.6,
+                 hole_dx=0.0, hole_dy=0.0, hole_rx=0.0, hole_ry=0.0, glow=0.0, glow_dx=-5.0):
+        for k in EYE_FIELDS:
+            setattr(self, k, float(locals()[k]))
+
+    def values(self):
+        return [getattr(self, k) for k in EYE_FIELDS]
+
+
+class Mouth:
+    def __init__(self, cx=None, cy=None, rx=0.0, ry=0.0, top_off=-9.0, hole_rx=0.0, hole_ry=0.0):
+        self.cx = MX if cx is None else cx
+        self.cy = MY if cy is None else cy
+        self.rx, self.ry, self.top_off, self.hole_rx, self.hole_ry = rx, ry, top_off, hole_rx, hole_ry
+
+    def values(self):
+        return [float(getattr(self, k)) for k in MOUTH_FIELDS]
+
+
+def eye_inside(e, x, y):
+    """(x, y) 在不在这只眼睛里（固件 face_engine.c 里的 eye_inside 一模一样）。"""
+    if e.rx < 0.05 or e.ry < 0.05:
+        return False
+    dx, dy = x - e.cx, y - e.cy
+    a = math.radians(e.rot)
+    u, v = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
+    if abs(u / e.rx) ** e.n + abs(v / e.ry) ** e.n > 1:
+        return False
+    if dy < e.top_off + e.top_slope * dx or dy > e.bot_off + e.bot_slope * dx:
+        return False
+    if (dx / e.lo_rx) ** 2 + ((dy - e.lo_dy) / e.lo_ry) ** 2 <= 1:
+        return False
+    if (dx / e.hi_rx) ** 2 + ((dy - e.hi_dy) / e.hi_ry) ** 2 <= 1:
+        return False
+    if e.hole_rx > 0.05 and ((dx - e.hole_dx) / e.hole_rx) ** 2 + ((dy - e.hole_dy) / e.hole_ry) ** 2 <= 1:
+        return False
+    return True
+
+
+def glow_inside(e, x, y):
+    """眼睛外侧那一列暗灯：宽 1 格、高 3 格，紧挨着眼睛外边。"""
+    gx = e.cx + e.glow_dx
+    return e.glow > 0 and e.rx >= 0.05 and gx - 0.5 <= x < gx + 0.5 and e.cy - 1.5 <= y < e.cy + 1.5
+
+
+def mouth_inside(m, x, y):
+    if m.rx < 0.05 or m.ry < 0.05:
+        return False
+    dx, dy = x - m.cx, y - m.cy
+    if (dx / m.rx) ** 2 + (dy / m.ry) ** 2 > 1 or dy < m.top_off:
+        return False
+    return not (m.hole_rx > 0.05 and (dx / m.hole_rx) ** 2 + (dy / m.hole_ry) ** 2 <= 1)
+
+
+SIDE_GLOW = 0.45                  # 外侧那 3 颗的亮度（相对眼睛）
+
+
+def eye_params(kind, cx, cy, s=1.0, mirror=False):
+    """一只眼睛的各种样子（以左眼为准，右眼镜像）。眼睛 9×7 颗的圆角方块（按效果图）。"""
+    rx, ry = 4.5 * s, 3.6 * s
+    if kind == 'calm':          # 端正的圆角方块，外侧多 3 颗暗灯
+        e = Eye(cx, cy, rx, ry, glow=SIDE_GLOW)
+    elif kind == 'wide':        # 惊讶：睁大
+        e = Eye(cx, cy - 0.4, rx, ry * 1.12)
+    elif kind == 'happy':       # 月牙：下面切掉一块
+        e = Eye(cx, cy, rx, ry, n=2.0, lo_dy=3.5 * s, lo_rx=rx * 1.1, lo_ry=ry * 1.0)
+    elif kind == 'joy':         # 大笑：更弯、更粗的月牙
+        e = Eye(cx, cy - 0.4, rx * 1.05, ry * 1.1, n=2.0, lo_dy=3.6 * s, lo_rx=rx * 1.06, lo_ry=ry * 0.95)
+    elif kind == 'closed':      # 闭眼微笑：上面切掉一块，剩一道向下弯的 ∪
+        e = Eye(cx, cy + 0.6, rx, ry * 0.9, n=2.0, hi_dy=-2.6 * s, hi_rx=rx * 1.08, hi_ry=ry)
+    elif kind == 'sleepy':      # 困：压成细长一条，往下垂
+        e = Eye(cx, cy + 1.4, rx * 1.05, 1.0 * s, n=2.0)
+    elif kind == 'blink':
+        e = Eye(cx, cy + 0.6, rx * 1.1, 0.65, n=2.0)
+    elif kind == 'sad':         # 难过：内侧眼皮往下压
+        e = Eye(cx, cy + 0.4, rx, ry * 0.95, rot=10, top_off=-1.0, top_slope=-0.45)
+    elif kind == 'angry':       # 生气：内侧眼皮压低
+        e = Eye(cx, cy, rx, ry, top_off=-0.3, top_slope=0.55)
+    elif kind == 'squint':      # 眯眼：上眼皮压到一半
+        e = Eye(cx, cy, rx, ry, top_off=-0.2)
+    elif kind == 'focus':       # 专注：上下都收，像一条宽缝
+        e = Eye(cx, cy, rx * 1.05, ry, top_off=-1.4, bot_off=1.4)
+    elif kind == 'small':
+        e = Eye(cx, cy + 0.3, rx * 0.72, ry * 0.72)
+    elif kind == 'big':
+        e = Eye(cx, cy - 0.3, rx * 1.15, ry * 1.2)
+    elif kind == 'shine':       # 水汪汪的大眼睛：留一个高光小洞
+        e = Eye(cx, cy - 0.3, rx * 1.15, ry * 1.2, hole_dx=-1.4 * s, hole_dy=-0.9 * s, hole_rx=0.9 * s, hole_ry=0.8 * s)
+    elif kind == 'hidden':      # 换成符号（爱心、星星…）时，眼睛缩成一个点藏起来
+        e = Eye(cx, cy, 0.0, 0.0)
+    else:
+        raise ValueError(kind)
+    if mirror:
+        e.rot, e.top_slope, e.bot_slope, e.hole_dx, e.glow_dx = -e.rot, -e.top_slope, -e.bot_slope, -e.hole_dx, -e.glow_dx
+    return e
+
 
 def eye(kind, cx, cy, s=1.0, mirror=False):
-    m = -1 if mirror else 1
-    rx, ry = 4.5 * s, 3.6 * s      # 一只眼睛 9×7 颗、四角切得比较圆（按效果图：每行 6/8/9/9/9/8/6 颗，角上那几颗暗一些）
-    if kind == 'calm':          # 端正的圆角方块
-        return squircle(cx, cy, rx, ry)
-    if kind == 'wide':          # 惊讶：睁圆
-        return squircle(cx, cy - 0.4, rx, ry * 1.12)
-    if kind == 'happy':         # 月牙：椭圆减去下面一块
-        return minus(oval(cx, cy, rx, ry), oval(cx, cy + 2.9 * s, rx * 1.12, ry * 1.05))   # 月牙加粗
-    if kind == 'joy':           # 大笑：更弯、更粗的月牙
-        return minus(oval(cx, cy - 0.4, rx * 1.05, ry * 1.1), oval(cx, cy + 2.4 * s, rx * 1.08, ry * 0.95))
-    if kind == 'closed':        # 闭眼微笑：向下弯的月牙 ∪
-        return minus(oval(cx, cy + 0.6, rx, ry * 0.9), oval(cx, cy - 1.4 * s, rx * 1.12, ry * 1.0))
-    if kind == 'sleepy':        # 困：压成细长一条，往下垂
-        return oval(cx, cy + 1.4, rx * 1.05, 1.0 * s)
-    if kind == 'blink':
-        return oval(cx, cy + 0.6, rx * 1.1, 0.65)
-    if kind == 'sad':           # 难过：内侧眼皮往下压，外侧低
-        return both(squircle(cx, cy + 0.4, rx, ry * 0.95, 10 * m), below(cx, cy - 0.6, -0.45 * m))
-    if kind == 'angry':         # 生气：内侧眼皮压低
-        return both(squircle(cx, cy, rx, ry), below(cx, cy - 0.3, 0.55 * m))
-    if kind == 'squint':        # 眯眼、认真
-        return both(squircle(cx, cy, rx, ry), below(cx, cy - 0.2, 0))
-    if kind == 'focus':         # 专注：上下都收，像一条宽缝
-        return both(both(squircle(cx, cy, rx * 1.05, ry), below(cx, cy - 1.4, 0)), above(cx, cy + 1.4, 0))
-    if kind == 'small':
-        return squircle(cx, cy + 0.3, rx * 0.72, ry * 0.72)
-    if kind == 'big':
-        return squircle(cx, cy - 0.3, rx * 1.15, ry * 1.2)
-    raise ValueError(kind)
+    """兼容旧代码：返回形状函数。"""
+    e = eye_params(kind, cx, cy, s, mirror)
+    return lambda x, y: eye_inside(e, x, y)
 
 
 def capsule(x0, y0, x1, y1, w):
@@ -106,20 +189,10 @@ def capsule(x0, y0, x1, y1, w):
 
 
 def pair(kind_l, kind_r=None, dx=0.0, dy=0.0, dy_l=0.0, dy_r=0.0, s_l=1.0, s_r=1.0):
+    """两只眼睛的参数 (左, 右)。"""
     kind_r = kind_r or kind_l
-    return union(eye(kind_l, LX + dx, EY + dy + dy_l, s_l), eye(kind_r, RX + dx, EY + dy + dy_r, s_r, mirror=True))
+    return eye_params(kind_l, LX + dx, EY + dy + dy_l, s_l), eye_params(kind_r, RX + dx, EY + dy + dy_r, s_r, mirror=True)
 
-
-def side_glow(dx=0.0, dy=0.0):
-    """眼睛外侧（左眼的左边、右眼的右边）中间多 3 颗暗一点的灯，像效果图里光往外渗出来一点。"""
-    def cells(col, row0):
-        return lambda x, y: col - 0.5 <= x < col + 0.5 and row0 - 0.5 <= y < row0 + 2.5
-    edge = 5                                          # 眼睛占中心左右各 4 列，紧挨着的就是第 5 列
-    row0 = round(EY + dy) - 1                         # 从中间偏上那一行往下 3 行
-    return union(cells(round(LX + dx - edge), row0), cells(round(RX + dx + edge), row0))
-
-
-SIDE_GLOW = 0.45                  # 外侧那 3 颗的亮度（相对眼睛）
 
 
 BLUSH = union(oval(LX - 1.2, EY + 5.2, 1.9, 0.8), oval(RX + 1.2, EY + 5.2, 1.9, 0.8))
@@ -129,11 +202,14 @@ MX, MY = (LX + RX) / 2, 15.6
 
 
 def talk(h):                     # 说话：随声音一张一合的小嘴
-    return oval(MX, MY, 1.6, h)
+    return Mouth(MX, MY, 1.6, h)
 
 
-LAUGH = both(oval(MX, MY - 0.8, 2.4, 2.0), below(MX, MY - 0.8, 0))       # 大笑：张开的半圆
-SMALL_O = minus(oval(MX, MY, 1.4, 1.5), oval(MX, MY, 0.55, 0.6))           # 惊讶：小圆嘴
+LAUGH = Mouth(MX, MY - 0.8, 2.4, 2.0, top_off=0.0)             # 大笑：张开的半圆
+SMALL_O = Mouth(MX, MY, 1.4, 1.5, hole_rx=0.55, hole_ry=0.6)   # 惊讶：小圆嘴
+POUT = Mouth(MX, MY + 0.2, 0.9, 0.7)                           # 委屈：小嘴
+YAWN = Mouth(MX, MY - 0.2, 1.7, 1.9)                           # 打哈欠：大圆嘴
+
 
 # 情绪色：同一个家族的柔和发光色，避开琥珀黄、粉红、正红（留给安全状态）
 C = {
@@ -143,41 +219,6 @@ C = {
     'puzzled': '#C9A7FF', 'surprised': '#E6FBFF', 'sad': '#8FA2FF', 'angry': '#FF9A5C', 'focus': '#B5F2FF',
     'sleepy': '#7E86E8', 'blink': '#56DEFF', 'look': '#56DEFF', 'talk': '#56DEFF',   # 平时的眼睛：浅青（#56DEFF）和青蓝（#2ED3FF）各一半
 }
-
-# 情绪：名字 → (主形状, 颜色, 额外形状[(形状, 颜色, 亮度)])
-FACES = {
-    'calm': (pair('calm'), C['calm'], [(side_glow(0, 0), C['calm'], SIDE_GLOW)]),
-    'happy': (pair('happy'), C['happy'], []),
-    'joy': (pair('joy', dy=-0.3), C['joy'], []),
-    'curious': (pair('small', 'big', dy_l=0.4, dy_r=-0.6), C['curious'], []),
-    'puzzled': (pair('squint', 'calm', dy_r=-0.5), C['puzzled'], []),
-    'surprised': (pair('wide'), C['surprised'], []),
-    'sad': (pair('sad', dy=0.6), C['sad'], []),
-    'angry': (pair('angry'), C['angry'], []),
-    'sleepy': (pair('sleepy'), C['sleepy'], []),
-    'blink': (pair('blink'), C['blink'], []),
-    'focus': (pair('focus'), C['focus'], []),
-    'shy': (pair('happy', dy=0.4, dx=1.0), C['shy'], [(BLUSH, BLUSH_COLOR, 0.55)]),
-    'look_left': (pair('calm', dx=-2.5), C['look'], [(side_glow(-2.5, 0), C['look'], SIDE_GLOW)]),
-    'look_up': (pair('calm', dy=-1.8, dx=1.0), C['look'], [(side_glow(1.0, -1.8), C['look'], SIDE_GLOW)]),
-    'anxious': (union(pair('small', dy=-0.4), oval(RX + 4.6, EY - 4.2, 0.7, 1.1)), C['anxious'], []),
-    'bored': (pair('squint', dx=-2.2, dy=0.4), C['bored'], []),
-    'content': (pair('closed'), C['content'], [(BLUSH, BLUSH_COLOR, 0.5)]),
-    'look_up_left': (pair('calm', dx=-2.2, dy=-1.8), C['look'], [(side_glow(-2.2, -1.8), C['look'], SIDE_GLOW)]),
-    'shy_away': (pair('small', dx=2.6, dy=1.0), C['shy'], [(BLUSH, BLUSH_COLOR, 0.6)]),
-    # 安全状态：样子和颜色固定，不参与随机变化
-    'confirm': (union(capsule(LX, EY - 2.2, LX, EY + 2.2, 1.8), capsule(RX, EY - 2.2, RX, EY + 2.2, 1.8)), C['confirm'], []),
-    'error': (union(capsule(LX - 2.2, EY - 2.2, LX + 2.2, EY + 2.2, 1.4), capsule(LX - 2.2, EY + 2.2, LX + 2.2, EY - 2.2, 1.4),
-                    capsule(RX - 2.2, EY - 2.2, RX + 2.2, EY + 2.2, 1.4), capsule(RX - 2.2, EY + 2.2, RX + 2.2, EY - 2.2, 1.4)), C['error'], []),
-    'mute': (union(capsule(LX - 3, EY + 1, LX + 3, EY + 1, 1.3), capsule(RX - 3, EY + 1, RX + 3, EY + 1, 1.3)), C['mute'], []),
-    # 有嘴的时候
-    'talk_a': (union(pair('calm', dy=-2.2), talk(0.5)), C['talk'], [(side_glow(0, -2.2), C['talk'], SIDE_GLOW)]),
-    'talk_b': (union(pair('calm', dy=-2.2), talk(0.9)), C['talk'], [(side_glow(0, -2.2), C['talk'], SIDE_GLOW)]),
-    'talk_c': (union(pair('calm', dy=-2.2), talk(1.3)), C['talk'], [(side_glow(0, -2.2), C['talk'], SIDE_GLOW)]),
-    'laugh': (union(pair('joy', dy=-2.6), LAUGH), C['joy'], []),
-    'wow': (union(pair('wide', dy=-2.4), SMALL_O), C['surprised'], []),
-}
-
 
 # ---------- 第二批：带符号的表情（爱心、星星、眼泪、汗、问号、zzz…） ----------
 
@@ -226,12 +267,6 @@ def stroke(points, w=1.0):
     return union(*[capsule(x0, y0, x1, y1, w) for (x0, y0), (x1, y1) in zip(points, points[1:])])
 
 
-def catchlight(kind, cx, cy, s=1.0, mirror=False):
-    """大眼睛里留一个高光小洞，显得水汪汪。"""
-    hx = cx - 1.4 * s * (-1 if mirror else 1)
-    return minus(eye(kind, cx, cy, s, mirror), oval(hx, cy - 1.2 * s, 0.9 * s, 0.8 * s))
-
-
 # 符号放在右眼右上方、球面能完整看到的位置（列约 23–27、行约 2–8）
 SX, SY = RX + 3.2, EY - 7.4
 QUESTION = union(stroke([(SX - 1.2, SY + 0.6), (SX - 0.7, SY - 0.4), (SX + 0.5, SY - 0.6), (SX + 1.2, SY + 0.2),
@@ -246,8 +281,6 @@ UP = -2.2
 TEARS = union(drop(LX + 1.6, EY + UP + 5.4, 0.8), drop(RX - 1.6, EY + UP + 5.4, 0.8))
 STREAMS = union(capsule(LX + 1.8, EY + UP + 2.6, LX + 1.8, EY + UP + 6.6, 1.1), capsule(RX - 1.8, EY + UP + 2.6, RX - 1.8, EY + UP + 6.6, 1.1))
 SWEAT = drop(SX, SY + 2.8, 0.9)
-POUT = oval(MX, MY + 0.2, 0.9, 0.7)
-YAWN = oval(MX, MY - 0.2, 1.7, 1.9)
 SMIRK = stroke([(MX - 1.2, MY + 0.3), (MX + 0.6, MY + 0.3), (MX + 1.6, MY - 0.5)], 0.8)
 KISS_HEART = heart(RX + 3.4, EY + 3.6, 1.4)
 SUNGLASSES = union(polygon([(LX - 4.6, EY - 2.6), (LX + 4.0, EY - 2.6), (LX + 3.2, EY + 2.4), (LX - 3.6, EY + 2.4)]),
@@ -259,31 +292,101 @@ TEAR_COLOR, SWEAT_COLOR, HEART_COLOR, STAR_COLOR = '#8FD3FF', '#A8E6FF', '#FF9EB
 C.update({'love': HEART_COLOR, 'starry': STAR_COLOR, 'dizzy': '#C9A7FF', 'cry': '#8FA2FF', 'speechless': '#A7B0C0',
           'cool': '#56DEFF', 'cute': '#9BE7FF', 'scared': '#B8C4FF', 'proud': '#B9F5C8', 'pout': '#FFC4A8'})
 
-FACES.update({
-    'love': (union(heart(LX, EY, 3.6), heart(RX, EY, 3.6)), C['love'], []),                                   # 爱心眼
-    'starry': (union(star(LX, EY, 4.4), star(RX, EY, 4.4)), C['starry'], []),                                 # 星星眼
-    'dizzy': (union(spiral(LX, EY), spiral(RX, EY, mirror=True)), C['dizzy'], []),                            # 晕乎乎
-    'wink': (union(eye('closed', LX, EY), eye('calm', RX, EY, mirror=True)), C['happy'], []),                 # 眨一只眼
-    'kiss': (union(eye('closed', LX, EY), eye('closed', RX, EY, mirror=True)), C['happy'], [(KISS_HEART, HEART_COLOR, 1.0)]),  # 亲亲
-    'cry': (pair('sad', dy=UP), C['cry'], [(STREAMS, TEAR_COLOR, 0.9)]),                                     # 大哭
-    'moved': (union(catchlight('big', LX, EY + UP), catchlight('big', RX, EY + UP, mirror=True)), C['cute'], [(TEARS, TEAR_COLOR, 0.9)]),  # 感动
-    'lol': (union(pair('joy', dy=-2.6), LAUGH), C['joy'], [(union(drop(LX - 3.6, EY - 0.4, 0.8), drop(RX + 3.6, EY - 0.4, 0.8)), TEAR_COLOR, 0.9)]),                        # 笑哭
-    'awkward': (pair('squint', dx=1.6), C['calm'], [(SWEAT, SWEAT_COLOR, 0.95)]),                             # 尴尬
-    'speechless': (union(pair('focus', dx=-1.6, dy=UP), DOTS), C['speechless'], []),                         # 无语
-    'thinking': (pair('calm', dx=-1.8, dy=-1.6), C['puzzled'], [(side_glow(-1.8, -1.6), C['puzzled'], SIDE_GLOW), (THINK_DOTS, C['puzzled'], 0.9)]),            # 思考
-    'question': (pair('squint', 'calm', dy_r=-0.5), C['puzzled'], [(QUESTION, C['puzzled'], 1.0)]),           # 疑问
-    'exclaim': (pair('wide'), C['surprised'], [(EXCLAIM, C['surprised'], 1.0)]),                              # 发现了
-    'sleeping': (pair('closed', dy=0.8), C['sleepy'], [(ZZZ, C['sleepy'], 0.85)]),                            # 睡着
-    'yawn': (union(pair('sleepy', dy=-2.6), YAWN), C['sleepy'], []),                                         # 打哈欠
-    'cute': (union(catchlight('big', LX, EY), catchlight('big', RX, EY, mirror=True)), C['cute'], [(BLUSH, BLUSH_COLOR, 0.45)]),  # 卖萌
-    'scared': (pair('small', dx=0, s_l=0.8, s_r=0.8), C['scared'], [(SWEAT, SWEAT_COLOR, 0.9)]),             # 害怕
-    'cool': (SUNGLASSES, C['cool'], []),                                                                      # 酷（墨镜）
-    'proud': (pair('closed', dy=-0.6), C['proud'], [(SHINE, '#FFFFFF', 0.8)]),                               # 得意
-    'smug': (union(eye('squint', LX, EY + UP), eye('happy', RX, EY + UP, mirror=True), SMIRK), C['happy'], []),         # 坏笑
-    'pout': (union(pair('sad', dy=UP, s_l=0.85, s_r=0.85), POUT), C['pout'], [(BLUSH, BLUSH_COLOR, 0.5)]),   # 委屈撒娇
-    'listening': (pair('big', dy=-0.6), C['calm'], []),                                                       # 认真在听
-    'working': (union(pair('focus', dy=UP), DOTS), C['focus'], []),                                                  # 在办事
-})
+
+
+# ---------- 所有表情 ----------
+# 每个表情：两只眼睛的参数、嘴的参数、主色、符号（换掉眼睛的爱心 / 星星…，用主色画）、附加形状（脸红、眼泪…，各有颜色和亮度）、是不是安全状态
+SPEC = {}
+
+
+def face(name, eyes, color, mouth=None, symbol=None, overlays=(), safety=False):
+    SPEC[name] = dict(l=eyes[0], r=eyes[1], mouth=mouth or Mouth(), color=color, symbol=symbol, overlays=list(overlays), safety=safety)
+
+
+def hidden():
+    return pair('hidden')
+
+
+face('calm', pair('calm'), C['calm'])
+face('happy', pair('happy'), C['happy'])
+face('joy', pair('joy', dy=-0.3), C['joy'])
+face('curious', pair('small', 'big', dy_l=0.4, dy_r=-0.6), C['curious'])
+face('puzzled', pair('squint', 'calm', dy_r=-0.5), C['puzzled'])
+face('surprised', pair('wide'), C['surprised'])
+face('sad', pair('sad', dy=0.6), C['sad'])
+face('angry', pair('angry'), C['angry'])
+face('sleepy', pair('sleepy'), C['sleepy'])
+face('blink', pair('blink'), C['blink'])
+face('focus', pair('focus'), C['focus'])
+face('shy', pair('happy', dy=0.4, dx=1.0), C['shy'], overlays=[(BLUSH, BLUSH_COLOR, 0.55)])
+face('look_left', pair('calm', dx=-2.5), C['look'])
+face('look_up', pair('calm', dy=-1.8, dx=1.0), C['look'])
+face('anxious', pair('small', dy=-0.4), C['anxious'], overlays=[(oval(RX + 4.6, EY - 4.2, 0.7, 1.1), C['anxious'], 1.0)])
+face('bored', pair('squint', dx=-2.2, dy=0.4), C['bored'])
+face('content', pair('closed'), C['content'], overlays=[(BLUSH, BLUSH_COLOR, 0.5)])
+face('look_up_left', pair('calm', dx=-2.2, dy=-1.8), C['look'])
+face('shy_away', pair('small', dx=2.6, dy=1.0), C['shy'], overlays=[(BLUSH, BLUSH_COLOR, 0.6)])
+# 安全状态：样子和颜色固定，立刻出现
+face('confirm', hidden(), C['confirm'], safety=True,
+     symbol=union(capsule(LX, EY - 2.2, LX, EY + 2.2, 1.8), capsule(RX, EY - 2.2, RX, EY + 2.2, 1.8)))
+face('error', hidden(), C['error'], safety=True,
+     symbol=union(capsule(LX - 2.2, EY - 2.2, LX + 2.2, EY + 2.2, 1.4), capsule(LX - 2.2, EY + 2.2, LX + 2.2, EY - 2.2, 1.4),
+                  capsule(RX - 2.2, EY - 2.2, RX + 2.2, EY + 2.2, 1.4), capsule(RX - 2.2, EY + 2.2, RX + 2.2, EY - 2.2, 1.4)))
+face('mute', hidden(), C['mute'], safety=True,
+     symbol=union(capsule(LX - 3, EY + 1, LX + 3, EY + 1, 1.3), capsule(RX - 3, EY + 1, RX + 3, EY + 1, 1.3)))
+# 说话（固件里说话时是连续变化的嘴，这三个是给设计稿看的三档）
+face('talk_a', pair('calm', dy=-2.2), C['talk'], mouth=talk(0.5))
+face('talk_b', pair('calm', dy=-2.2), C['talk'], mouth=talk(0.9))
+face('talk_c', pair('calm', dy=-2.2), C['talk'], mouth=talk(1.3))
+face('laugh', pair('joy', dy=-2.6), C['joy'], mouth=LAUGH)
+face('wow', pair('wide', dy=-2.4), C['surprised'], mouth=SMALL_O)
+# 带符号的
+face('love', hidden(), C['love'], symbol=union(heart(LX, EY, 3.6), heart(RX, EY, 3.6)))
+face('starry', hidden(), C['starry'], symbol=union(star(LX, EY, 4.4), star(RX, EY, 4.4)))
+face('dizzy', hidden(), C['dizzy'], symbol=union(spiral(LX, EY), spiral(RX, EY, mirror=True)))
+face('wink', (eye_params('closed', LX, EY), eye_params('calm', RX, EY, mirror=True)), C['happy'])
+face('kiss', pair('closed'), C['happy'], overlays=[(KISS_HEART, HEART_COLOR, 1.0)])
+face('cry', pair('sad', dy=UP), C['cry'], overlays=[(STREAMS, TEAR_COLOR, 0.9)])
+face('moved', pair('shine', dy=UP), C['cute'], overlays=[(TEARS, TEAR_COLOR, 0.9)])
+face('lol', pair('joy', dy=-2.6), C['joy'], mouth=LAUGH,
+     overlays=[(union(drop(LX - 3.6, EY - 0.4, 0.8), drop(RX + 3.6, EY - 0.4, 0.8)), TEAR_COLOR, 0.9)])
+face('awkward', pair('squint', dx=1.6), C['calm'], overlays=[(SWEAT, SWEAT_COLOR, 0.95)])
+face('speechless', pair('focus', dx=-1.6, dy=UP), C['speechless'], overlays=[(DOTS, C['speechless'], 1.0)])
+face('thinking', pair('calm', dx=-1.8, dy=-1.6), C['puzzled'], overlays=[(THINK_DOTS, C['puzzled'], 0.9)])
+face('question', pair('squint', 'calm', dy_r=-0.5), C['puzzled'], overlays=[(QUESTION, C['puzzled'], 1.0)])
+face('exclaim', pair('wide'), C['surprised'], overlays=[(EXCLAIM, C['surprised'], 1.0)])
+face('sleeping', pair('closed', dy=0.8), C['sleepy'], overlays=[(ZZZ, C['sleepy'], 0.85)])
+face('yawn', pair('sleepy', dy=-2.6), C['sleepy'], mouth=YAWN)
+face('cute', pair('shine'), C['cute'], overlays=[(BLUSH, BLUSH_COLOR, 0.45)])
+face('scared', pair('small', s_l=0.8, s_r=0.8), C['scared'], overlays=[(SWEAT, SWEAT_COLOR, 0.9)])
+face('cool', hidden(), C['cool'], symbol=SUNGLASSES)
+face('proud', pair('closed', dy=-0.6), C['proud'], overlays=[(SHINE, '#FFFFFF', 0.8)])
+face('smug', (eye_params('squint', LX, EY + UP), eye_params('happy', RX, EY + UP, mirror=True)), C['happy'],
+     overlays=[(SMIRK, C['happy'], 1.0)])
+face('pout', pair('sad', dy=UP, s_l=0.85, s_r=0.85), C['pout'], mouth=POUT, overlays=[(BLUSH, BLUSH_COLOR, 0.5)])
+face('listening', pair('big', dy=-0.6), C['calm'])
+face('working', pair('focus', dy=UP), C['focus'], overlays=[(DOTS, C['focus'], 1.0)])
+
+
+def main_shape(sp):
+    """眼睛 + 嘴 + 符号合起来的主形状（用主色画）。"""
+    l, r, m, sym = sp['l'], sp['r'], sp['mouth'], sp['symbol']
+    return lambda x, y: eye_inside(l, x, y) or eye_inside(r, x, y) or mouth_inside(m, x, y) or bool(sym and sym(x, y))
+
+
+def glow_shape(sp):
+    return lambda x, y: glow_inside(sp['l'], x, y) or glow_inside(sp['r'], x, y)
+
+
+def _compat(sp):
+    extras = list(sp['overlays'])
+    if sp['l'].glow > 0 or sp['r'].glow > 0:
+        extras.insert(0, (glow_shape(sp), sp['color'], max(sp['l'].glow, sp['r'].glow)))
+    return main_shape(sp), sp['color'], extras
+
+
+# 兼容旧代码：名字 → (主形状, 颜色, 额外形状[(形状, 颜色, 亮度)])
+FACES = {name: _compat(sp) for name, sp in SPEC.items()}
 
 # 中文名（展示用）
 NAMES = {'calm': '平静', 'happy': '开心', 'joy': '大笑', 'curious': '好奇', 'puzzled': '疑惑', 'surprised': '惊讶', 'sad': '难过',

@@ -49,6 +49,19 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 0.8rem; }
 .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+.library { display: grid; gap: 14px; }
+.lib-head { display: grid; gap: 8px; }
+.lib-head h2 { margin: 0; font-size: 1.15rem; }
+.lib-head p { margin: 0; color: var(--muted); line-height: 1.6; max-width: 70ch; }
+.lib-head b { color: var(--fg); font-weight: 500; }
+.live { display: flex; flex-wrap: wrap; gap: 8px; }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+.grid button { width: 100%; display: grid; gap: 4px; justify-items: center; padding: 6px 4px 8px; }
+.grid canvas { width: 100%; max-width: 116px; aspect-ratio: 1; height: auto; border-radius: 4px; }
+.grid span { font-size: 0.8rem; color: var(--muted); }
+.grid button.now { border-color: var(--eye); }
+.grid button.now span { color: var(--eye); }
+.grid button.safety span::after { content: ' · 安全'; color: var(--amber); }
 </style>
 
 <div class="wrap">
@@ -84,8 +97,26 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       <p class="note">功耗按 WS2812B-2020 每个颜色通道全亮约 12 mA 估算，只算发光，不含灯珠自身的静态电流。只亮眼睛时上限 3 W，整球氛围灯和音乐上限 11 W，超了程序会整体调暗。</p>
     </aside>
   </div>
+  <section class="library" aria-labelledby="lib-h">
+    <div class="lib-head">
+      <h2 id="lib-h">表情库</h2>
+      <p>点任意一个表情，上面的球会从现在的表情<b>连续变形</b>过去：眼睛的形状、位置、眼皮一起慢慢变，不是两张图切换。可以一个接一个点，看任意两个之间怎么变。</p>
+      <div class="live" role="group" aria-label="实时">
+        <button type="button" id="l-blink">眨眼</button>
+        <button type="button" id="l-talk" aria-pressed="false">说话</button>
+        <button type="button" id="l-left">往左看</button>
+        <button type="button" id="l-right">往右看</button>
+        <button type="button" id="l-center">看正前方</button>
+        <button type="button" id="l-tour" aria-pressed="false">自动轮播</button>
+        <button type="button" id="l-back">回到演示</button>
+      </div>
+    </div>
+    <ul class="grid" id="lib"></ul>
+  </section>
 </div>
 
+<script>/*FACE_ENGINE*/</script>
+<script>window.FACE_DATA = /*FACE_DATA*/;</script>
 <script>/*GLOBE_DATA*/</script>
 <script>
 (() => {
@@ -99,49 +130,19 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   for (let i = 0; i < N * 3; i++) pos[i] = G.pos[i] / 1000;
   const camDir = [0, Math.cos(G.cam * Math.PI / 180), Math.sin(G.cam * Math.PI / 180)];
 
-  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-  const glow = document.createElement('canvas'), gx = glow.getContext('2d');
-  const ball = document.getElementById('ball');
-  let W = 0, dpr = 1;
-  function size() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = Math.round(ball.clientWidth * dpr);
-    cv.width = cv.height = glow.width = glow.height = W;
-  }
-  size();
-  window.addEventListener('resize', size);
-
-  let yaw = 0, pitch = -8, showDots = false, showCam = false, playing = true, f = 0, acc = 0, last = performance.now();
-  const scrub = document.getElementById('scrub');
-  scrub.max = NF - 1;
-
-  // 时间线
-  const cueList = document.getElementById('cues');
-  const cueBtns = G.cues.map(([t, label], i) => {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.id = 'cue-' + i;
-    if (label.includes('琥珀')) b.classList.add('safety');
-    b.innerHTML = `<span class="t">${t.toFixed(1)}s</span><span></span>`;
-    b.lastChild.textContent = label;
-    b.addEventListener('click', () => { f = Math.round(t * FPS); draw(); });
-    li.appendChild(b);
-    cueList.appendChild(li);
-    return b;
-  });
-
-  function rot(x, y, z) {
-    const cy = Math.cos(yaw * Math.PI / 180), sy = Math.sin(yaw * Math.PI / 180);
-    const cp = Math.cos(pitch * Math.PI / 180), sp = Math.sin(-pitch * Math.PI / 180);
-    let X = x * cy - z * sy, Z = x * sy + z * cy, Y = y;
-    const Y2 = Y * cp - Z * sp, Z2 = Y * sp + Z * cp;   // pitch 为负 = 站着从上往下看
-    return [X, Y2, Z2];
-  }
-
-  function draw() {
-    const R = W * 0.44, cx = W / 2, cy = W / 2;
-    const base = f * FRAME;
+  // ---------- 画一个球（主画面和表情库的小图共用） ----------
+  // src：每颗灯的 RGB（0–255），full：多少算「满亮」
+  function drawBall(c, glowC, W, src, full, view, opts) {
+    const ctx = c.getContext('2d'), gx = glowC.getContext('2d');
+    const zoom = opts.zoom || 1;                    // 表情库的小图：放大并对准眼睛
+    const R = W * 0.44 * zoom, cx = W / 2, cy = W / 2 + (zoom - 1) * W * 0.12;
+    const yaw = view.yaw, pitch = view.pitch;
+    const rot = (x, y, z) => {
+      const cY = Math.cos(yaw * Math.PI / 180), sY = Math.sin(yaw * Math.PI / 180);
+      const cp = Math.cos(pitch * Math.PI / 180), sp = Math.sin(-pitch * Math.PI / 180);
+      const X = x * cY - z * sY, Z = x * sY + z * cY, Y = y;
+      return [X, Y * cp - Z * sp, Y * sp + Z * cp];       // pitch 为负 = 站着从上往下看
+    };
     // 熏黑球壳
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, W, W);
@@ -156,33 +157,32 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     let lit = 0, sum = 0;
     const dot = R * 0.034;
     for (let k = 0; k < N; k++) {
-      const r = bytes[base + k * 3], g = bytes[base + k * 3 + 1], b = bytes[base + k * 3 + 2];
+      const r = src[k * 3], g = src[k * 3 + 1], b = src[k * 3 + 2];
       sum += r + g + b;
       if (r | g | b) lit++;
-      const [X, Y, Z] = rot(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]);
+      const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2];
+      const [X, Y, Z] = rot(x, y, z);
       if (Z <= 0.02) continue;                       // 背面的灯被球挡住
-      const px = cx + X * R, py = cy - Y * R;
       if (r | g | b) {
         // 每颗灯画成一个小方块（像效果图里那样一格一格），方块沿经纬线摆
-        const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2];
         let ex = z, ez = -x;
         const el = Math.hypot(ex, ez) || 1; ex /= el; ez /= el;
         let nx = y * ez, ny = z * ex - x * ez, nz = -y * ex;      // 北 = 位置 × 东
         if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
         const h = 0.027;                             // 方块边长约占间距的 3/4，中间留一条暗缝
         gx.beginPath();
-        [[1, 1], [1, -1], [-1, -1], [-1, 1]].forEach(([a, c], i) => {
-          const [qX, qY] = rot(x + h * (a * ex + c * nx), y + h * c * ny, z + h * (a * ez + c * nz));
+        [[1, 1], [1, -1], [-1, -1], [-1, 1]].forEach(([a, cc], i) => {
+          const [qX, qY] = rot(x + h * (a * ex + cc * nx), y + h * cc * ny, z + h * (a * ez + cc * nz));
           i ? gx.lineTo(cx + qX * R, cy - qY * R) : gx.moveTo(cx + qX * R, cy - qY * R);
         });
         gx.closePath();
         const k2 = Math.min(1, 0.45 + Z);            // 越斜看越暗
-        // 灯珠占空比 → 屏幕颜色。按效果图量出来：满亮的眼睛透过熏黑球壳是 (67,130,145) ≈ 0.57 × 眼睛颜色。
-        // 「满亮」= 平静的眼睛在功耗上限下最亮那颗灯的数值（G.full），真灯在这个亮度下已经很亮
-        const disp = v => Math.round(255 * Math.min(1, 0.5 * v / G.full) * k2);
+        // 灯珠占空比 → 屏幕颜色。按效果图量出来：满亮的眼睛透过熏黑球壳是 (67,130,145) ≈ 0.57 × 眼睛颜色
+        const disp = v => Math.round(255 * Math.min(1, 0.5 * v / full) * k2);
         gx.fillStyle = `rgb(${disp(r)},${disp(g)},${disp(b)})`;
         gx.fill();
-      } else if (showDots) {
+      } else if (opts.dots) {
+        const px = cx + X * R, py = cy - Y * R;
         gx.fillStyle = 'rgba(140,150,165,0.35)';
         gx.fillRect(px - dot * 0.25, py - dot * 0.25, dot * 0.5, dot * 0.5);
       }
@@ -191,20 +191,20 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.globalCompositeOperation = 'lighter';
     ctx.filter = `blur(${Math.max(1, Math.round(dot * 2.2))}px)`;
     ctx.globalAlpha = 0.35;
-    ctx.drawImage(glow, 0, 0);
+    ctx.drawImage(glowC, 0, 0);
     ctx.filter = `blur(${Math.max(1, Math.round(dot * 0.28))}px)`;
     ctx.globalAlpha = 1;
-    ctx.drawImage(glow, 0, 0);
+    ctx.drawImage(glowC, 0, 0);
     ctx.filter = 'none';
     // 底座的碗：碗沿在灯珠最下面一圈稍下（极角 104°），半径比球大一点；碗沿以下都被挡住
     ctx.globalCompositeOperation = 'source-over';
     const rim = [];
     for (let i = 0; i <= 96; i++) {
-      const a = i / 96 * Math.PI * 2, s = Math.sin(104 * Math.PI / 180) * 1.1, c = Math.cos(104 * Math.PI / 180);
-      const [X, Y] = rot(s * Math.sin(a), c, s * Math.cos(a));
+      const a = i / 96 * Math.PI * 2, s = Math.sin(104 * Math.PI / 180) * 1.1, cc = Math.cos(104 * Math.PI / 180);
+      const [X, Y] = rot(s * Math.sin(a), cc, s * Math.cos(a));
       rim.push([cx + X * R, cy - Y * R]);
     }
-    const ys = rim.map(p => p[1]), top = Math.min(...ys);
+    const top = Math.min(...rim.map(p => p[1]));
     const bowl = ctx.createLinearGradient(0, top, 0, W);
     bowl.addColorStop(0, '#2a2e35');
     bowl.addColorStop(1, '#0f1114');
@@ -227,28 +227,166 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.stroke();
     // 摄像头
     const [cX, cY, cZ] = rot(...camDir);
-    if (showCam && cZ > 0.05) {
-      ctx.globalCompositeOperation = 'source-over';
+    if (opts.cam && cZ > 0.05) {
       ctx.strokeStyle = 'rgba(255,255,255,0.7)';
       ctx.lineWidth = Math.max(1, W / 400);
       ctx.beginPath(); ctx.arc(cx + cX * R, cy - cY * R, dot * 1.1, 0, Math.PI * 2); ctx.stroke();
     }
-    // 读数
-    const mw = sum * 12 * 5 / 255;
-    const t = f / FPS;
-    document.getElementById('r-lit').textContent = lit;
-    document.getElementById('r-w').textContent = (mw / 1000).toFixed(1) + ' W';
-    let cur = 0;
-    G.cues.forEach(([ct], i) => { if (t >= ct) cur = i; });
-    document.getElementById('r-cap').textContent = (cur >= 3 ? '11' : '3') + ' W';
-    cueBtns.forEach((b, i) => b.classList.toggle('now', i === cur));
-    scrub.value = f;
-    document.getElementById('time').textContent = t.toFixed(1) + ' s';
+    return { lit, sum };
   }
 
+  // ---------- 表情网格 → 每颗灯（和 globe.c 的 sample_face 一样） ----------
+  function gridToLeds(grid, out) {
+    out.fill(0);
+    for (let k = 0; k < N; k++) {
+      if (!G.front[k]) continue;
+      const u = G.gu[k] / 1000, row = G.gv[k];
+      if (row < 0 || row >= 32 || u < -0.5 || u > 31.5) continue;
+      let u0 = Math.floor(u), fu = u - u0;
+      if (fu < 0.02) fu = 0;
+      if (fu > 0.98) { fu = 0; u0++; }
+      for (let du = 0; du < 2; du++) {
+        const cu = u0 + du, w = du ? fu : 1 - fu;
+        if (cu < 0 || cu >= 32 || w <= 0) continue;
+        for (let i = 0; i < 3; i++) out[k * 3 + i] += w * grid[(row * 32 + cu) * 3 + i];
+      }
+    }
+    return out;
+  }
+
+  // ---------- 主画面 ----------
+  const cv = document.getElementById('cv');
+  const glowMain = document.createElement('canvas');
+  const ball = document.getElementById('ball');
+  let W = 0;
+  function size() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.round(ball.clientWidth * dpr);
+    cv.width = cv.height = glowMain.width = glowMain.height = W;
+  }
+  size();
+  window.addEventListener('resize', () => { size(); draw(); });
+
+  const view = { yaw: 0, pitch: -8 };
+  let showDots = false, showCam = false, playing = true, f = 0, acc = 0, last = performance.now();
+  let live = false;                                   // true：表情库里点了表情，球由网页里的表情引擎实时算
+  const engine = EveFace.create(window.FACE_DATA);
+  const liveLeds = new Float32Array(N * 3);
+  const scrub = document.getElementById('scrub');
+  scrub.max = NF - 1;
+
+  // 时间线
+  const cueList = document.getElementById('cues');
+  const cueBtns = G.cues.map(([t, label], i) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'cue-' + i;
+    if (label.includes('琥珀')) b.classList.add('safety');
+    b.innerHTML = `<span class="t">${t.toFixed(1)}s</span><span></span>`;
+    b.lastChild.textContent = label;
+    b.addEventListener('click', () => { stopLive(); f = Math.round(t * FPS); draw(); });
+    li.appendChild(b);
+    cueList.appendChild(li);
+    return b;
+  });
+
+  function draw() {
+    let res;
+    if (live) {
+      res = drawBall(cv, glowMain, W, gridToLeds(engine.render(), liveLeds), 255, view, { dots: showDots, cam: showCam });
+    } else {
+      res = drawBall(cv, glowMain, W, bytes.subarray(f * FRAME, (f + 1) * FRAME), G.full, view, { dots: showDots, cam: showCam });
+    }
+    // 读数（实时模式下按 3 W 上限折算）
+    const mw = live ? Math.min(3000, res.sum * 12 * 5 / 255) : res.sum * 12 * 5 / 255;
+    document.getElementById('r-lit').textContent = res.lit;
+    document.getElementById('r-w').textContent = (mw / 1000).toFixed(1) + ' W';
+    const t = f / FPS;
+    let cur = 0;
+    G.cues.forEach(([ct], i) => { if (t >= ct) cur = i; });
+    document.getElementById('r-cap').textContent = (live || cur < 3 ? '3' : '11') + ' W';
+    cueBtns.forEach((b, i) => b.classList.toggle('now', !live && i === cur));
+    scrub.value = f;
+    document.getElementById('time').textContent = live ? '表情库' : t.toFixed(1) + ' s';
+  }
+
+  // ---------- 表情库 ----------
+  const lib = document.getElementById('lib');
+  const thumbGlow = document.createElement('canvas');
+  const libBtns = {};
+  const thumbLeds = new Float32Array(N * 3);
+  window.FACE_DATA.faces.forEach(face => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'face-' + face.name;
+    if (face.safety) b.classList.add('safety');
+    const c = document.createElement('canvas');
+    c.width = c.height = 192;
+    thumbGlow.width = thumbGlow.height = 192;
+    const one = EveFace.create(window.FACE_DATA);
+    one.state.blinkIn = 1e9;
+    one.set(face.name);
+    for (let i = 0; i < 40; i++) one.tick(10);
+    drawBall(c, thumbGlow, 192, gridToLeds(one.render(), thumbLeds), 255, { yaw: 0, pitch: -8 }, { zoom: 1.45 });
+    const label = document.createElement('span');
+    label.textContent = face.cn;
+    b.append(c, label);
+    b.setAttribute('aria-label', '变成「' + face.cn + '」');
+    b.addEventListener('click', () => { startLive(); engine.set(face.name); markFace(); });
+    li.appendChild(b);
+    lib.appendChild(li);
+    libBtns[face.name] = b;
+  });
+  const markFace = () => {
+    const cur = window.FACE_DATA.faces[engine.state.current].name;
+    Object.entries(libBtns).forEach(([n, b]) => b.classList.toggle('now', live && n === cur));
+  };
+
+  let talkOn = false, tour = false, tourNext = 0, talkT = 0;
+  function startLive() {
+    if (!live) { live = true; playing = false; playBtn.textContent = '播放'; }
+  }
+  function stopLive() {
+    live = false; talkOn = false; tour = false;
+    engine.talk(0);
+    document.getElementById('l-talk').setAttribute('aria-pressed', 'false');
+    document.getElementById('l-tour').setAttribute('aria-pressed', 'false');
+    markFace();
+  }
+  document.getElementById('l-blink').addEventListener('click', () => { startLive(); engine.blink(); });
+  document.getElementById('l-talk').addEventListener('click', e => {
+    startLive(); talkOn = !talkOn; e.currentTarget.setAttribute('aria-pressed', talkOn); if (!talkOn) engine.talk(0);
+  });
+  document.getElementById('l-left').addEventListener('click', () => { startLive(); engine.gazeTo(-3, 0); });
+  document.getElementById('l-right').addEventListener('click', () => { startLive(); engine.gazeTo(3, 0); });
+  document.getElementById('l-center').addEventListener('click', () => { startLive(); engine.gazeTo(0, 0); });
+  document.getElementById('l-tour').addEventListener('click', e => {
+    startLive(); tour = !tour; tourNext = 0; e.currentTarget.setAttribute('aria-pressed', tour);
+  });
+  document.getElementById('l-back').addEventListener('click', () => { stopLive(); playing = true; playBtn.textContent = '暂停'; draw(); });
+
   function loop(now) {
-    const dt = now - last; last = now;
-    if (playing) {
+    const dt = Math.min(100, now - last); last = now;
+    if (live) {
+      if (talkOn) {                                  // 模拟说话：音量一会儿大一会儿小
+        talkT += dt;
+        const v = 0.5 + 0.35 * Math.sin(talkT * 0.019) + 0.25 * Math.sin(talkT * 0.047);
+        engine.talk(Math.max(0, Math.min(255, Math.round(v * 255 * (Math.sin(talkT * 0.004) > -0.6 ? 1 : 0)))));
+      }
+      if (tour) {
+        tourNext -= dt;
+        if (tourNext <= 0) {
+          const fs = window.FACE_DATA.faces;
+          engine.set((engine.state.current + 1) % fs.length);
+          markFace();
+          tourNext = 1400;
+        }
+      }
+      engine.tick(dt);
+      draw();
+    } else if (playing) {
       acc += dt;
       const step = 1000 / FPS;
       if (acc >= step) { f = (f + Math.floor(acc / step)) % NF; acc %= step; draw(); }
@@ -258,15 +396,16 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 
   const playBtn = document.getElementById('play');
   playBtn.addEventListener('click', () => {
+    if (live) stopLive();
     playing = !playing;
     playBtn.textContent = playing ? '暂停' : '播放';
     playBtn.setAttribute('aria-label', playBtn.textContent);
   });
-  scrub.addEventListener('input', () => { f = +scrub.value; draw(); });
+  scrub.addEventListener('input', () => { stopLive(); f = +scrub.value; draw(); });
 
   const viewBtns = [...document.querySelectorAll('.views button[data-yaw]')];
   viewBtns.forEach(b => b.addEventListener('click', () => {
-    yaw = +b.dataset.yaw; pitch = +b.dataset.pitch;
+    view.yaw = +b.dataset.yaw; view.pitch = +b.dataset.pitch;
     viewBtns.forEach(o => o.setAttribute('aria-pressed', o === b));
     draw();
   }));
@@ -276,11 +415,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   camBtn.addEventListener('click', () => { showCam = !showCam; camBtn.setAttribute('aria-pressed', showCam); draw(); });
 
   let drag = null;
-  ball.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, yaw, pitch]; ball.setPointerCapture(e.pointerId); });
+  ball.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, view.yaw, view.pitch]; ball.setPointerCapture(e.pointerId); });
   ball.addEventListener('pointermove', e => {
     if (!drag) return;
-    yaw = drag[2] - (e.clientX - drag[0]) * 0.5;
-    pitch = Math.max(-85, Math.min(60, drag[3] - (e.clientY - drag[1]) * 0.5));
+    view.yaw = drag[2] - (e.clientX - drag[0]) * 0.5;
+    view.pitch = Math.max(-85, Math.min(60, drag[3] - (e.clientY - drag[1]) * 0.5));
     viewBtns.forEach(o => o.setAttribute('aria-pressed', false));
     draw();
   });

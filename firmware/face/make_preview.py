@@ -8,6 +8,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 page = (HERE / 'globe_preview.html').read_text(encoding='utf-8')
 data = (HERE / 'preview' / 'globe_data.js').read_text(encoding='utf-8')
 page = page.replace('/*GLOBE_DATA*/', data)
+page = page.replace('/*FACE_ENGINE*/', (HERE / 'face_engine.js').read_text(encoding='utf-8'))
+page = page.replace('/*FACE_DATA*/', (HERE / 'face_data.json').read_text(encoding='utf-8'))
 (HERE / 'preview' / 'globe_body.html').write_text(page, encoding='utf-8')          # 不带外壳（发布成网页用）
 (HERE / 'preview' / 'globe.html').write_text(
     '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'
