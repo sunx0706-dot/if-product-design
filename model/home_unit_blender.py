@@ -32,6 +32,10 @@ WALL_T = 0.6            # 底座壁厚
 FLOOR_T = 0.6           # 底座底板厚
 LIP_DEPTH = 0.6         # 碗沿唇边厚度
 SLOT = 0.15             # 碗口与球之间的窄缝
+RIM_BOARD_R = (7.7, 8.15)   # 碗沿板（环形电路板）内外半径：内圈离球 1.3 mm，外圈留 2 mm 壁厚（见 hardware/rim-board）
+RIM_BOARD_T = 0.1       # 碗沿板厚度（1.0 mm）
+MIC_ANGLES = (45, 135, 225, 315)   # 4 颗麦克风的方位（0° = 右，90° = 背面），碗沿顶上各开一个 Ø1.4 mm 进声孔，正对板上的麦克风
+MIC_HOLE_R = 8.0        # 进声孔离中心的距离（和碗沿板上麦克风进声孔的位置一致）
 FLAT_BELOW_CENTER = 5.2 # 球底切平的位置：球心以下多少（藏在底座里，多切一点给底座腾出 2.4 cm 净高）
 
 LED_PITCH = 0.5         # 像素间距
@@ -393,9 +397,11 @@ def base_profile():
     prof = [(0.0, 0.0), (FOOT_R, 0.0), (FOOT_R, FOOT_H)]    # 底脚：底面、侧面
     prof += [(r, z) for r, z in reversed(OUTER)]            # 主体外壁：从下沿到口
     prof += [(opening, BASE_H), (opening, lip_bottom)]      # 口沿上表面、唇边内侧
+    rim_bottom = lip_bottom - RIM_BOARD_T - 0.02
+    prof += [(RIM_BOARD_R[1] + 0.05, lip_bottom), (RIM_BOARD_R[1] + 0.05, rim_bottom)]   # 唇边下面一圈浅槽：碗沿板卡在这里
     steps = 40
     for i in range(steps + 1):                               # 内壁：从唇边下面到主体底板
-        z = lip_bottom - (lip_bottom - shelf) * i / steps
+        z = rim_bottom - (rim_bottom - shelf) * i / steps
         prof.append((inner_r(z), z))
     prof += [(FOOT_R - WALL_T, shelf), (FOOT_R - WALL_T, FLOOR_T), (0.0, FLOOR_T)]   # 底脚内腔（电机放在这里）
     return prof, opening
@@ -628,10 +634,9 @@ def build():
     # 状态光在碗沿外侧边缘、比顶面低一点：朝外打，球面照不到它，不会在亮面球壳上留下倒影
     rim_z = BASE_H - 0.12
     to_object('碗沿状态光', ring(outer_r(rim_z) + 0.01, rim_z, 0.05), body, [M['rim_light']])
-    for i in range(6):
-        a = 2 * math.pi * i / 6 + math.pi / 2
-        rr = (opening + BASE_TOP_R) / 2
-        to_object(f'麦克风孔 {i + 1}', cylinder(0.07, 0.04, Matrix.Translation((rr * math.cos(a), rr * math.sin(a), BASE_H + 0.01)), 16),
+    for i, deg in enumerate(MIC_ANGLES):
+        a = math.radians(deg)
+        to_object(f'麦克风孔 {i + 1}', cylinder(0.07, 0.04, Matrix.Translation((MIC_HOLE_R * math.cos(a), MIC_HOLE_R * math.sin(a), BASE_H + 0.01)), 16),
                   body, [M['mic_hole']], smooth=False)
 
     # 挂坠（半嵌在槽里）
@@ -693,11 +698,13 @@ def build():
     psu = (2.5, 5.0, 1.5)                                          # 内置电源模块（15–20 W 薄款）
     to_object('电源模块 5×2.5×1.5', box(psu, Matrix.Translation((4.2, 0, shelf + psu[2] / 2))), inner, [M['psu']], smooth=False)
     to_object('充电线圈', cylinder(pocket_r - 0.4, 0.2, align_z(normal, floor_pt - normal * (POCKET_FLOOR_T / 2))), inner, [M['metal']])
-    mic_z = BASE_H - LIP_DEPTH - 0.3
-    mic_r = inner_r(mic_z) - 0.13
-    to_object('环形麦克风板', ring(mic_r, mic_z, 0.12), inner, [M['board']])
+    z1 = BASE_H - LIP_DEPTH - 0.005
+    z0 = z1 - RIM_BOARD_T
+    r0, r1 = RIM_BOARD_R
+    to_object('碗沿板（4 麦克风 + 24 状态灯）', revolve([(r0, z0), (r1, z0), (r1, z1), (r0, z1)], 128), inner, [M['board']], smooth=False)
+    gap = min(r0 - sphere_r_at(z) for z in (z0, z1))
     report.append(f'扬声器与球底板间隙 {(plate_z - shelf - spk_h) * 10:.0f} mm；电源模块与球底板间隙 {(plate_z - shelf - psu[2]) * 10:.0f} mm；'
-                  f'麦克风板与球面间隙 {(mic_r - 0.12 - sphere_r_at(mic_z)) * 10:.1f} mm')
+                  f'碗沿板与球面间隙 {gap * 10:.1f} mm，外圈壁厚 {(outer_r(z0) - r1 - 0.05) * 10:.1f} mm')
     spk_out = 4.0 + spk_r
     psu_corner = math.hypot(4.2 + psu[0] / 2, psu[1] / 2)
     wall = inner_r(shelf)
