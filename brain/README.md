@@ -66,6 +66,21 @@ uvicorn eve.server:create_app --factory --host 0.0.0.0 --port 8000
 
 小智服务端的具体配置项要等设备到手后按它的版本核对，这一步我会再写一份图文步骤。
 
+### 表情怎么传到球上（38 个表情都能用）
+
+小智服务端只看回答里的**第一个 emoji** 决定表情，它自己只认 21 个，不认识的一律当「开心」。所以：
+
+- 大脑每句回答最前面放一个 emoji（每个表情一个，表在 `eve/faces.py`）。emoji 不会被念出来。
+- 和小智标准表情对得上的（开心、难过、亲亲……21 个）用小智认识的 emoji，没打补丁也能对上。
+- 伊芙特有的（问号、星星眼、晕乎乎、委屈……）要给小智服务端打一个小补丁才认识：
+
+```bash
+python3 brain/xiaozhi-server/patch_emotions.py /path/to/xiaozhi-esp32-server
+```
+
+补丁只改它的 `core/utils/textUtils.py`：在 emoji 对照表后面加上伊芙的 38 个 emoji → 伊芙的表情名；球里的程序直接认这些名字。
+小智服务端更新后重新跑一次就行（重复运行不会加两份）。
+
 ## 设置项（环境变量）
 
 `EVE_MODEL`（默认 claude-opus-5-5）、`EVE_EFFORT`（默认 low，语音对话要快）、`EVE_DB`（数据库文件）、`EVE_MARKUP`（服务费倍率，默认 1.2）、`EVE_MONTHLY_CAP_FEN`（默认月上限 8000 分）、`EVE_TZ`（默认 Asia/Shanghai）。完整列表见 `eve/config.py`。

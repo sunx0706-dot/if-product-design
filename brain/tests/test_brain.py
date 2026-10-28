@@ -175,4 +175,53 @@ def test_http_api_and_xiaozhi_compat(tmp_path, monkeypatch):
     assert r.status_code == 400
     assert c.post(f'/v1/users/{uid}/pending/{pid}/confirm', json={'method': 'face_id'}, headers=h).json()['ok']
     r = c.post('/v1/chat/completions', json={'user': uid, 'messages': [{'role': 'user', 'content': '晚上好'}]}, headers=h).json()
-    assert r['choices'][0]['message']['content'] == '晚上好' and r['eve']['face'] == 'happy'
+    assert r['choices'][0]['message']['content'] == '🙂晚上好' and r['eve']['face'] == 'happy'
+
+
+# ---------- 表情传到球上 ----------
+import json as _json
+import pathlib as _pl
+import re as _re
+import shutil as _sh
+
+from eve import faces as _faces
+
+ROOT = _pl.Path(__file__).resolve().parents[2]
+XZ_RANGES = [(0x1F600, 0x1F64F), (0x1F300, 0x1F5FF), (0x1F680, 0x1F6FF), (0x1F900, 0x1F9FF), (0x1FA70, 0x1FAFF),
+             (0x2600, 0x26FF), (0x2700, 0x27BF)]          # 小智服务端认作 emoji（念之前会去掉）的范围
+XZ_STD = {'😂': 'funny', '😭': 'crying', '😠': 'angry', '😔': 'sad', '😍': 'loving', '😲': 'surprised', '😱': 'shocked',
+          '🤔': 'thinking', '😌': 'relaxed', '😴': 'sleepy', '😜': 'silly', '🙄': 'confused', '😶': 'neutral', '🙂': 'happy',
+          '😆': 'laughing', '😳': 'embarrassed', '😉': 'winking', '😎': 'cool', '🤤': 'delicious', '😘': 'kissy', '😏': 'confident'}
+
+
+def test_face_emoji_table():
+    ball = {f['name'] for f in _json.loads((ROOT / 'firmware/face/face_data.json').read_text())['faces']}
+    assert set(_faces.FACES) <= ball                               # 每个表情球上都有
+    emojis = list(_faces.EMOJI.values())
+    assert len(set(emojis)) == len(emojis)                         # 一个 emoji 只对应一个表情
+    for e in emojis:
+        assert len(e) == 1 and any(a <= ord(e) <= b for a, b in XZ_RANGES)   # 单个字符，小智会把它从念的话里去掉
+    # 用了小智标准 emoji 的，没打补丁时经过球里的对照表也要回到同一个表情
+    src = (ROOT / 'firmware/sphere/sphere_logic.c').read_text()
+    table = dict(_re.findall(r'\{"(\w+)", "(\w+)"\}', src))
+    for name, e in _faces.EMOJI.items():
+        if e in XZ_STD:
+            assert table[XZ_STD[e]] == name, (name, e)
+
+
+def test_patch_xiaozhi_server(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('pe', ROOT / 'brain/xiaozhi-server/patch_emotions.py')
+    pe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pe)
+    d = tmp_path / 'xz' / 'main' / 'xiaozhi-server' / 'core' / 'utils'
+    d.mkdir(parents=True)
+    std = ''.join(f'    "{e}": "{n}",\n' for e, n in XZ_STD.items())
+    (d / 'textUtils.py').write_text(f'import json\n\nEMOJI_MAP = {{\n{std}}}\nEMOJI_RANGES = []\n', encoding='utf-8')
+    pe.patch(tmp_path / 'xz')
+    pe.patch(tmp_path / 'xz')                                      # 重复运行只留一份
+    s = (d / 'textUtils.py').read_text(encoding='utf-8')
+    assert s.count('EMOJI_MAP.update') == 1
+    ns = {}
+    exec(s, ns)
+    assert ns['EMOJI_MAP']['❓'] == 'question' and ns['EMOJI_MAP']['🤩'] == 'starry' and ns['EMOJI_MAP']['🙂'] == 'happy'

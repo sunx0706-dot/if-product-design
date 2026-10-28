@@ -11,6 +11,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from . import faces as _faces
 from . import tools
 from .agent import Agent
 from .config import Settings
@@ -164,7 +165,8 @@ def create_app(settings=None, llm=None, store=None):
         text = last['content'] if isinstance(last['content'], str) else ' '.join(
             p.get('text', '') for p in last['content'] if isinstance(p, dict))
         out = agent.handle(uid, text)
-        reply = out['reply']
+        # 最前面放这个表情的 emoji：小智服务端靠它知道表情（不会念出来），见 faces.py
+        reply = _faces.EMOJI.get(out['face'], '') + out['reply']
         base = {'id': 'eve-' + str(int(time.time() * 1000)), 'created': int(time.time()), 'model': 'eve'}
         if body.get('stream'):
             def gen():
