@@ -32,6 +32,7 @@
 | C34 |  | 1→+5V，2→GND |
 | C35 |  | 1→+5V，2→GND |
 | C36 |  | 1→+5V，2→GND |
+| C37 |  | 1→+5V，2→GND |
 | C101 |  | 1→+3V3，2→GND |
 | C102 |  | 1→+3V3，2→GND |
 | C103 |  | 1→VDD_HP，2→GND |
@@ -55,8 +56,9 @@
 | J2 | 滑环信号（声音、底座串口） | 1→I2S_BCLK，2→I2S_WS，3→MIC_D0，4→MIC_D1，5→SPK_DATA，6→FROM_BASE，7→TO_BASE，8→SYNC |
 | J3 | USB-C：下载程序 | A1→GND，A12→GND，A4→VBUS，A5→CC1，A6→USB_DP，A7→USB_DM，A9→VBUS，B1→GND，B12→GND，B4→VBUS，B5→CC2，B6→USB_DP，B7→USB_DM，B9→VBUS，S1→GND |
 | J4 | 摄像头（树莓派 15 针排线） | 1→GND，10→GND，11→CAM_EN，13→CAM_SCL，14→CAM_SDA，15→+3V3，2→CSI_D0N，3→CSI_D0P，4→GND，5→CSI_D1N，6→CSI_D1P，7→GND，8→CSI_CKN，9→CSI_CKP |
-| J5 | 灯珠数据 8 路 | 1→LED_O0，10→GND，2→LED_O1，3→LED_O2，4→LED_O3，5→LED_O4，6→LED_O5，7→LED_O6，8→LED_O7，9→GND |
-| J6 | 灯珠电源 | 1→+5V，2→+5V，3→GND，4→GND |
+| J5 | 灯珠数据 8 路 | 1→GND，2→LED_O1，3→LED_O0，4→+5V，5→+5V，6→GND |
+| J6 | 灯珠电源 | 1→GND，2→LED_O3，3→LED_O2，4→+5V，5→+5V，6→GND |
+| J7 |  | 1→GND，2→LED_O5，3→LED_O4，4→+5V，5→+5V，6→GND |
 | L1 | 3.3V 降压电感 | 1→SW33，2→+3V3 |
 | L2 | 内核降压电感 | 1→SW_HP，2→VDD_HP |
 | R1 |  | 1→CC1，2→GND |
@@ -85,8 +87,6 @@
 | R33 |  | 1→LED_Y3，2→LED_O3 |
 | R34 |  | 1→LED_Y4，2→LED_O4 |
 | R35 |  | 1→LED_Y5，2→LED_O5 |
-| R36 |  | 1→LED_Y6，2→LED_O6 |
-| R37 |  | 1→LED_Y7，2→LED_O7 |
 | SW1 | RESET | 1→CHIP_PU，2→GND |
 | SW2 | BOOT（按住上电 = 下载模式） | 1→BOOT，2→GND |
 | U1 | 5V → 3.3V（2A） | 1→+5V，2→GND，3→SW33，4→+5V，5→FB33 |

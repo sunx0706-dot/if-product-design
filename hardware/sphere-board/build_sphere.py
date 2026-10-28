@@ -338,20 +338,22 @@ def camera(B):
 
 
 def leds(B):
-    """8 路灯珠数据：3.3V → 5V（74HCT245），每路串 33Ω，接到球面灯珠板。"""
+    """灯珠数据：3.3V → 5V（74HCT245），每路串 33Ω，接到 3 片球面灯珠软板（每片 A、B 两路）。"""
     B.place('Package_SO', 'TSSOP-20_4.4x6.5mm_P0.65mm', 'U6', '74HCT245', -20.0, -2.0, 0,
             {'1': '+5V', '2': 'LED_D0', '3': 'LED_D1', '4': 'LED_D2', '5': 'LED_D3', '6': 'LED_D4', '7': 'LED_D5',
              '8': 'LED_D6', '9': 'LED_D7', '10': 'GND', '18': 'LED_Y0', '17': 'LED_Y1', '16': 'LED_Y2', '15': 'LED_Y3',
              '14': 'LED_Y4', '13': 'LED_Y5', '12': 'LED_Y6', '11': 'LED_Y7', '19': 'GND', '20': '+5V'}, '', '74HCT245PW')
     B.place(*C0402, 'C34', '100nF', -20.0, -6.2, 0, {'1': '+5V', '2': 'GND'}, 'C1525', '0402 100nF 16V')
-    for i in range(8):
+    for i in range(6):                             # 用前 6 路（3 片软板 × A、B 两路），后 2 路备用
         res(B, f'R{30 + i}', '33', -25.5 - (i % 2) * 2.2, -4.0 + (i // 2) * 1.6, 0, f'LED_Y{i}', f'LED_O{i}', 'C25105')
-    B.place(JST, 'JST_SH_SM10B-SRSS-TB_1x10-1MP_P1.00mm_Horizontal', 'J5', 'LED DATA', -36.0, 0.0, 270,
-            {**{str(i + 1): f'LED_O{i}' for i in range(8)}, '9': 'GND', '10': 'GND'}, '', 'SH1.0 10P 卧贴')
-    B.place(JST, 'JST_PH_S4B-PH-SM4-TB_1x04-1MP_P2.00mm_Horizontal', 'J6', 'LED PWR', -30.0, -17.0, 0,
-            {'1': '+5V', '2': '+5V', '3': 'GND', '4': 'GND'}, '', 'PH2.0 4P 卧贴')
+    # 3 片球面灯珠软板的尾巴插在这里（FPC 1.0 mm 6P，下接触）：地、B、A、5V、5V、地
+    for k, (ref, x, y, rot) in enumerate((('J5', -37.5, 0.0, 270), ('J6', 37.5, -8.0, 90), ('J7', 37.5, 8.0, 90))):
+        B.place('Connector_FFC-FPC', 'TE_84953-6_1x06-1MP_P1.0mm_Horizontal', ref, f'LED FLEX {k + 1}', x, y, rot,
+                {'1': 'GND', '2': f'LED_O{2 * k + 1}', '3': f'LED_O{2 * k}', '4': '+5V', '5': '+5V', '6': 'GND'}, '',
+                'FPC 1.0mm 6P 卧贴下接')
     cap(B, 'C35', '22uF', -29.0, -9.0, 0, '+5V')
     cap(B, 'C36', '22uF', -25.0, -9.0, 0, '+5V')
+    cap(B, 'C37', '22uF', 32.0, 14.0, 90, '+5V')
 
 
 def fanout(B):

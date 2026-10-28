@@ -31,7 +31,7 @@ _spec.loader.exec_module(eye)
 Builder, V, MM = eye.Builder, eye.V, eye.MM
 
 SPINE_W = 7.0
-TAIL_Y = 162.0             # 尾巴末端
+TAIL_Y = 192.0             # 尾巴末端（从球面第 27 圈往下约 55 mm，够得着球里主板边上的插座）
 LANE_A, LANE_HOP, LANE_B = -0.8, 0.85, -2.5
 RAIL = 1.6                 # 5V 轨、地过孔离这一圈中线的距离
 A_BANDS = range(8, -1, -1) # A 路：第 8 条带往上到第 0 条（第 18 圈 → 第 1 圈）
