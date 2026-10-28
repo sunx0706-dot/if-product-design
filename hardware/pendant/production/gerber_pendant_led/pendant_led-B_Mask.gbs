@@ -1,0 +1,57 @@
+G04 #@! TF.GenerationSoftware,KiCad,Pcbnew,7.0.11+dfsg-1build4*
+G04 #@! TF.CreationDate,2026-10-28T14:57:36+00:00*
+G04 #@! TF.ProjectId,pendant_led,70656e64-616e-4745-9f6c-65642e6b6963,rev?*
+G04 #@! TF.SameCoordinates,Original*
+G04 #@! TF.FileFunction,Soldermask,Bot*
+G04 #@! TF.FilePolarity,Negative*
+%FSLAX46Y46*%
+G04 Gerber Fmt 4.6, Leading zero omitted, Abs format (unit mm)*
+G04 Created by KiCad (PCBNEW 7.0.11+dfsg-1build4) date 2026-10-28 14:57:36*
+%MOMM*%
+%LPD*%
+G01*
+G04 APERTURE LIST*
+G04 Aperture macros list*
+%AMHorizOval*
+0 Thick line with rounded ends*
+0 $1 width*
+0 $2 $3 position (X,Y) of the first rounded end (center of the circle)*
+0 $4 $5 position (X,Y) of the second rounded end (center of the circle)*
+0 Add line between two ends*
+20,1,$1,$2,$3,$4,$5,0*
+0 Add two circle primitives to create the rounded ends*
+1,1,$1,$2,$3*
+1,1,$1,$4,$5*%
+G04 Aperture macros list end*
+%ADD10HorizOval,1.000000X0.092388X0.038268X-0.092388X-0.038268X0*%
+%ADD11HorizOval,1.000000X0.038268X0.092388X-0.038268X-0.092388X0*%
+%ADD12HorizOval,1.000000X-0.092388X-0.038268X0.092388X0.038268X0*%
+%ADD13HorizOval,1.000000X-0.079335X0.060876X0.079335X-0.060876X0*%
+%ADD14HorizOval,1.000000X0.079335X-0.060876X-0.079335X0.060876X0*%
+%ADD15HorizOval,1.000000X-0.013053X0.099144X0.013053X-0.099144X0*%
+G04 APERTURE END LIST*
+D10*
+G04 #@! TO.C,P1*
+X15244012Y6314276D03*
+G04 #@! TD*
+D11*
+G04 #@! TO.C,P2*
+X6314276Y15244012D03*
+G04 #@! TD*
+D12*
+G04 #@! TO.C,P5*
+X-15244012Y-6314276D03*
+G04 #@! TD*
+D13*
+G04 #@! TO.C,P4*
+X-13090330Y10044563D03*
+G04 #@! TD*
+D14*
+G04 #@! TO.C,P6*
+X13090330Y-10044563D03*
+G04 #@! TD*
+D15*
+G04 #@! TO.C,P3*
+X-2153682Y16358840D03*
+G04 #@! TD*
+M02*
