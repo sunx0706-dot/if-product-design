@@ -139,9 +139,9 @@ SMALL_O = minus(oval(MX, MY, 1.4, 1.5), oval(MX, MY, 0.55, 0.6))           # 惊
 C = {
     'anxious': '#9AD9FF', 'bored': '#9CA3AF', 'content': '#86EFAC',
     'confirm': '#FFC233', 'error': '#FF3D8B', 'mute': '#FF4D4D',
-    'calm': '#7FE8FF', 'happy': '#FFB38A', 'joy': '#C6F68D', 'shy': '#FFC4A8', 'curious': '#6FD0FF',
+    'calm': '#2ED3FF', 'happy': '#FFB38A', 'joy': '#C6F68D', 'shy': '#FFC4A8', 'curious': '#6FD0FF',
     'puzzled': '#C9A7FF', 'surprised': '#E6FBFF', 'sad': '#8FA2FF', 'angry': '#FF9A5C', 'focus': '#B5F2FF',
-    'sleepy': '#7E86E8', 'blink': '#7FE8FF', 'look': '#7FE8FF', 'talk': '#7FE8FF',
+    'sleepy': '#7E86E8', 'blink': '#2ED3FF', 'look': '#2ED3FF', 'talk': '#2ED3FF',   # 平时的眼睛：饱和一点的青蓝，透过熏黑球壳不发白
 }
 
 # 情绪：名字 → (主形状, 颜色, 额外形状[(形状, 颜色, 亮度)])
@@ -257,7 +257,7 @@ SHINE = union(capsule(SX, SY, SX, SY + 2.6, 0.6), capsule(SX - 1.3, SY + 1.3, SX
 TEAR_COLOR, SWEAT_COLOR, HEART_COLOR, STAR_COLOR = '#8FD3FF', '#A8E6FF', '#FF9EB8', '#FFF0B8'
 
 C.update({'love': HEART_COLOR, 'starry': STAR_COLOR, 'dizzy': '#C9A7FF', 'cry': '#8FA2FF', 'speechless': '#A7B0C0',
-          'cool': '#7FE8FF', 'cute': '#9BE7FF', 'scared': '#B8C4FF', 'proud': '#B9F5C8', 'pout': '#FFC4A8'})
+          'cool': '#2ED3FF', 'cute': '#9BE7FF', 'scared': '#B8C4FF', 'proud': '#B9F5C8', 'pout': '#FFC4A8'})
 
 FACES.update({
     'love': (union(heart(LX, EY, 3.6), heart(RX, EY, 3.6)), C['love'], []),                                   # 爱心眼

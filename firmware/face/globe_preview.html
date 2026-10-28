@@ -9,7 +9,7 @@
   --line: #252a31;
   --fg: #e4e7ec;
   --muted: #8b929d;
-  --eye: #7fe8ff;
+  --eye: #2ed3ff;
   --amber: #ffc233;
   --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -179,7 +179,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         const k2 = Math.min(1, 0.45 + Z);            // 越斜看越暗
         // 灯珠占空比 → 屏幕颜色。按效果图量出来：满亮的眼睛透过熏黑球壳是 (67,130,145) ≈ 0.57 × 眼睛颜色。
         // 「满亮」= 平静的眼睛在功耗上限下最亮那颗灯的数值（G.full），真灯在这个亮度下已经很亮
-        const disp = v => Math.round(255 * Math.min(1, 0.57 * Math.pow(v / G.full, 0.9)) * k2);
+        const disp = v => Math.round(255 * Math.min(1, 0.5 * v / G.full) * k2);
         gx.fillStyle = `rgb(${disp(r)},${disp(g)},${disp(b)})`;
         gx.fill();
       } else if (showDots) {
