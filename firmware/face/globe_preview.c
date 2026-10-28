@@ -1,0 +1,82 @@
+/* 生成网页预览的数据：跑一段剧本，把每一帧 1800 颗灯的颜色写进 preview/globe_data.js。
+ * 网页（globe_preview.html）只负责把这些颜色画在 3D 球上，灯效全部来自真正的固件代码。 */
+#include <math.h>
+#include <stdio.h>
+#include "globe.h"
+
+#define FPS 15
+
+static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+static void b64(FILE *f, const uint8_t *p, int n) {
+    for (int i = 0; i < n; i += 3) {
+        uint32_t v = p[i] << 16 | (i + 1 < n ? p[i + 1] << 8 : 0) | (i + 2 < n ? p[i + 2] : 0);
+        fputc(B64[v >> 18 & 63], f);
+        fputc(B64[v >> 12 & 63], f);
+        fputc(i + 1 < n ? B64[v >> 6 & 63] : '=', f);
+        fputc(i + 2 < n ? B64[v & 63] : '=', f);
+    }
+}
+
+/* 假的音乐：每分钟 120 拍，低音每拍一下，其他频段随便起伏 */
+static void fake_music(uint32_t t, uint8_t lv[GLOBE_BANDS]) {
+    float beat = expf(-(float)(t % 500) / 120.0f);
+    for (int i = 0; i < GLOBE_BANDS; i++) {
+        float v = i < 2 ? 0.35f + 0.65f * beat
+                        : 0.35f + 0.3f * sinf(t * 0.0021f * (i + 1) + i) + 0.2f * sinf(t * 0.0057f + i * 2.1f);
+        lv[i] = (uint8_t)(fmaxf(0, fminf(1, v)) * 255);
+    }
+}
+
+typedef struct { float t; const char *label; } cue_t;
+
+int main(void) {
+    static globe_t g;
+    static uint8_t out[GLOBE_TOTAL * 3];
+    globe_init(&g, 3);
+    FILE *f = fopen("preview/globe_data.js", "w");
+    if (!f) return 1;
+    fprintf(f, "window.GLOBE={n:%d,fps:%d,pos:[", GLOBE_TOTAL, FPS);
+    for (int k = 0; k < GLOBE_TOTAL; k++)
+        fprintf(f, "%s%d,%d,%d", k ? "," : "", (int)(GLOBE_LEDS[k].x * 1000), (int)(GLOBE_LEDS[k].y * 1000),
+                (int)(GLOBE_LEDS[k].z * 1000));
+    fprintf(f, "],cam:%.1f,cues:[", GLOBE_CAMERA_POLAR_DEG);
+    const cue_t cues[] = {
+        {0, "醒着：只有摄像头下面那一块亮眼睛，其他地方全黑"},
+        {4, "说话：嘴巴跟着声音动"},
+        {7, "睡着：整个球全黑"},
+        {8.5f, "氛围灯：整球亮（极光）"},
+        {14, "放歌：整球按纬度一圈圈往下流，跟着节拍闪"},
+        {21, "放歌时叫它：正前方开一个黑窗口，眼睛用音乐的颜色睁开"},
+        {27, "需要确认时：琥珀色是安全颜色，不会被音乐借走"},
+        {30, "说完了：窗口合上，音乐继续"},
+    };
+    int nc = sizeof(cues) / sizeof(cues[0]);
+    for (int i = 0; i < nc; i++) fprintf(f, "%s[%.1f,\"%s\"]", i ? "," : "", cues[i].t, cues[i].label);
+    fprintf(f, "],frames:\"");
+    const float END = 34;
+    uint8_t lv[GLOBE_BANDS];
+    int frames = 0;
+    for (uint32_t t = 0; t < END * 1000; t += 1000 / FPS) {
+        float s = t / 1000.0f;
+        /* 剧本 */
+        if (s < 4) { face_set(&g.face, FACE_CALM); }
+        else if (s < 7) { face_set(&g.face, FACE_HAPPY); face_set_talk(&g.face, (uint8_t)(120 + 120 * sinf(t * 0.017f))); }
+        else if (s < 8.5f) { face_set_talk(&g.face, 0); globe_wake(&g, 0); }
+        else if (s < 14) { globe_set_ambient(&g, 120, 90, 255, AMBIENT_AURORA); globe_set_mode(&g, GLOBE_AMBIENT); }
+        else if (s < 21) { globe_set_mode(&g, GLOBE_MUSIC); }
+        else if (s < 27) { globe_wake(&g, 1); face_set(&g.face, s < 24 ? FACE_LISTENING : FACE_HAPPY);
+                           face_set_talk(&g.face, s >= 24 && s < 26 ? (uint8_t)(120 + 120 * sinf(t * 0.017f)) : 0); }
+        else if (s < 30) { face_set_talk(&g.face, 0); face_set(&g.face, FACE_CONFIRM); }
+        else { globe_wake(&g, 0); face_set(&g.face, FACE_CALM); }
+        if (g.mode == GLOBE_MUSIC || g.prev_mode == GLOBE_MUSIC) { fake_music(t, lv); globe_music_levels(&g, lv); }
+        globe_tick(&g, 1000 / FPS);
+        globe_render(&g, out);
+        b64(f, out, sizeof(out));
+        frames++;
+    }
+    fprintf(f, "\"};\n");
+    fclose(f);
+    printf("预览：%d 帧 → preview/globe_data.js\n", frames);
+    return 0;
+}

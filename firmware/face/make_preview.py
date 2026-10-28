@@ -1,0 +1,16 @@
+"""把 globe_preview 跑出来的数据塞进网页，得到一个单文件预览：preview/globe.html（双击就能在浏览器里打开）。
+
+用法：make preview && python3 make_preview.py
+"""
+import pathlib
+
+HERE = pathlib.Path(__file__).resolve().parent
+page = (HERE / 'globe_preview.html').read_text(encoding='utf-8')
+data = (HERE / 'preview' / 'globe_data.js').read_text(encoding='utf-8')
+page = page.replace('/*GLOBE_DATA*/', data)
+(HERE / 'preview' / 'globe_body.html').write_text(page, encoding='utf-8')          # 不带外壳（发布成网页用）
+(HERE / 'preview' / 'globe.html').write_text(
+    '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>\n'
+    + page + '\n</body></html>\n', encoding='utf-8')
+print('preview/globe.html', round(len(page) / 1e6, 1), 'MB')
