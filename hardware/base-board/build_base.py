@@ -71,10 +71,10 @@ def power(B):
     B.place(*C0402, 'C4', '100nF', 10.0, 22.0, 0, {'1': 'BST', '2': 'SW'}, 'C1525', '0402 100nF 16V')
     B.place('Inductor_SMD', 'L_Bourns_SRP7028A_7.3x6.6mm', 'L1', '4.7uH', 17.0, 20.0, 0, {'1': 'SW', '2': '+5V'}, '',
             '4.7µH 7×7mm 饱和电流 ≥6A')
-    res(B, 'R1', '56k', 6.0, 23.5, 0, '+5V', 'FB5', 'C25796')
+    res(B, 'R1', '56k', 6.0, 23.5, 0, '+5V', 'FB5', '')
     res(B, 'R2', '10k', 6.0, 25.5, 0, 'FB5', 'GND', 'C25744')
     res(B, 'R3', '100k', 15.5, 12.0, 0, '+12V', 'EN5', 'C25741')
-    res(B, 'R4', '33k', 18.5, 12.0, 0, 'EN5', 'GND', 'C25779')
+    res(B, 'R4', '33k', 18.5, 12.0, 0, 'EN5', 'GND', '')
     for i, y in enumerate((15.0, 18.0, 21.0)):
         cap(B, f'C{5 + i}', '22uF', 24.5, y, 0, '+5V')
     # USB 插座只用来下载程序；没插 12V 时也能从 USB 取一点电（经过二极管，不会倒灌回电脑）
@@ -140,7 +140,7 @@ def audio(B):
     B.place('Package_DFN_QFN', 'TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm', 'U5', 'MAX98357A', 24.0, 6.0, 0,
             {'1': 'SPK_DATA', '3': 'GND', '4': 'AMP_SDM', '7': '+5V', '8': '+5V', '9': 'SPK_P', '10': 'SPK_N',
              '11': 'GND', '14': 'I2S_WS', '15': 'GND', '16': 'I2S_BCLK', '17': 'GND'}, '', 'MAX98357AETE+T')
-    res(B, 'R11', '470k', 20.0, 9.0, 0, 'AMP_SD', 'AMP_SDM', 'C25790')   # 470k + 芯片内部 100k → 左右声道混合
+    res(B, 'R11', '470k', 20.0, 9.0, 0, 'AMP_SD', 'AMP_SDM', '')   # 470k + 芯片内部 100k → 左右声道混合
     cap(B, 'C14', '10uF', 24.0, 1.5, 0, '+5V')
     cap(B, 'C15', '100nF', 20.5, 3.0, 0, '+5V')
     B.place(JST, 'JST_PH_S2B-PH-SM4-TB_1x02-1MP_P2.00mm_Horizontal', 'J5', 'SPEAKER', 36.0, 4.0, 90,
@@ -169,20 +169,20 @@ def motor(B):
 def periph(B):
     """碗沿灯电平转换、指纹、挂坠无线充开关。"""
     B.place('Package_TO_SOT_SMD', 'SOT-23-5', 'U4', '74AHCT1G125', 28.0, -6.0, 0,
-            {'1': 'GND', '2': 'LED_DATA', '3': 'GND', '4': 'LED_Y', '5': '+5V'}, 'C52140', 'SN74AHCT1G125DBVR')
+            {'1': 'GND', '2': 'LED_DATA', '3': 'GND', '4': 'LED_Y', '5': '+5V'}, '', 'SN74AHCT1G125DBVR')
     cap(B, 'C18', '100nF', 28.0, -9.0, 0, '+5V')
     res(B, 'R14', '33', 32.0, -5.05, 0, 'LED_Y', 'RIM_LED', 'C25105')
     B.place(JST, 'JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal', 'J8', 'FINGERPRINT', 2.0, -34.0, 180,
             {'1': '+3V3', '2': 'GND', '3': 'FP_RXD', '4': 'FP_TXD', '5': 'FP_IRQ', '6': '+3V3'}, '', 'SH1.0 6P 卧贴')
     res(B, 'R15', '100k', 2.0, -29.0, 0, 'FP_IRQ', 'GND', 'C25741')
     # 挂坠无线充：P 沟道 MOS 管做开关，ESP32 打开 / 关掉（大电流时可以先关掉无线充，给电机和喇叭让电）
-    B.place('Package_TO_SOT_SMD', 'SOT-23', 'Q1', 'AO3401A', -22.0, -23.5, 0, {'1': 'QI_G', '2': '+5V', '3': 'QI_5V'}, 'C15127', 'AO3401A')
-    B.place('Package_TO_SOT_SMD', 'SOT-23', 'Q2', '2N7002', -16.0, -23.5, 0, {'1': 'QI_EN', '2': 'GND', '3': 'QI_G'}, 'C8545', '2N7002')
+    B.place('Package_TO_SOT_SMD', 'SOT-23', 'Q1', 'AO3401A', -22.0, -23.5, 0, {'1': 'QI_G', '2': '+5V', '3': 'QI_5V'}, '', 'AO3401A')
+    B.place('Package_TO_SOT_SMD', 'SOT-23', 'Q2', '2N7002', -16.0, -23.5, 0, {'1': 'QI_EN', '2': 'GND', '3': 'QI_G'}, '', '2N7002')
     res(B, 'R16', '100k', -22.0, -20.0, 0, 'QI_G', '+5V', 'C25741')
     res(B, 'R17', '100k', -16.0, -20.0, 0, 'QI_EN', 'GND', 'C25741')
     cap(B, 'C19', '10uF', -26.5, -26.0, 90, 'QI_5V')
     res(B, 'R18', '10k', -10.0, -24.0, 0, 'QI_ST_RAW', 'QI_STAT', 'C25744')   # 状态线分压：5V 也能安全进 ESP32
-    res(B, 'R19', '22k', -10.0, -26.0, 0, 'QI_STAT', 'GND', 'C25768')
+    res(B, 'R19', '22k', -10.0, -26.0, 0, 'QI_STAT', 'GND', '')
     B.place(JST, 'JST_PH_S3B-PH-SM4-TB_1x03-1MP_P2.00mm_Horizontal', 'J9', 'QI', -12.0, -33.5, 180,
             {'1': 'QI_5V', '2': 'GND', '3': 'QI_ST_RAW'}, '', 'PH2.0 3P 卧贴')
 

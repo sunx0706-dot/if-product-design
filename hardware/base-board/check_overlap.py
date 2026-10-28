@@ -15,4 +15,4 @@ import math
 for r,B in boxes:
     for x in (B[0],B[2]):
         for y in (B[1],B[3]):
-            if math.hypot(x,y)>43.3 and r not in ('J1','J2','SW1','U3'): print('edge',r,round(math.hypot(x,y),1))
+            if math.hypot(x,y)>(float(sys.argv[2]) if len(sys.argv)>2 else 43.0)+0.3 and not r.startswith('H') and r not in (sys.argv[3].split(',') if len(sys.argv)>3 else ('J1','J2','SW1','U3')): print('edge',r,round(math.hypot(x,y),1))
