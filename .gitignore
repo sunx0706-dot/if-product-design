@@ -10,3 +10,5 @@ hardware/**/mcu_only.*
 !hardware/**/mcu_only.ses
 firmware/**/build/
 hardware/**/logs/
+firmware/link/test_link
+firmware/base/test_base
