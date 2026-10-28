@@ -188,6 +188,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 <script>/*GLOBE_DATA*/</script>
 <script>
 (() => {
+  // 「渲染核心」从这里到「主画面」之前：宣传视频（video/promo）也直接用这一段，两边画出来一模一样
+  /*CORE{*/
   const G = window.GLOBE, MINI = window.MINI;
   const N = G.n, FPS = G.fps;
   const raw = atob(G.frames);
@@ -585,6 +587,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     return out;
   }
 
+  /*}CORE*/
   // ---------- 主画面 ----------
   const cv = document.getElementById('cv');
   const glowMain = document.createElement('canvas');

@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>伊芙 IF 宣传片</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+/* 宣传片：一块 1920×1080 的画布，每一帧都由代码画（球和表情用的是和网页预览同一套渲染代码、同一份固件数据），
+   配乐也是代码合成的。下面一排是播放控制；导出 MP4 时只录画布。 */
+:root { --bg: #000; --fg: #f5f5f7; --muted: #8b929d; --line: #2a2d33; --accent: #56deff; color-scheme: dark; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: "Noto Sans SC", "PingFang SC", system-ui, sans-serif; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 12px; }
+canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; background: #000; border-radius: 6px; }
+.ctl { display: flex; gap: 10px; align-items: center; }
+.ctl input { flex: 1; min-width: 0; accent-color: var(--accent); }
+button { font: inherit; color: var(--fg); background: #15171b; border: 1px solid var(--line); border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tc { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.85rem; min-width: 5.5em; text-align: right; }
+.note { color: var(--muted); font-size: 0.85rem; line-height: 1.6; margin: 0; }
+</style></head>
+<body>
+<div class="wrap">
+  <canvas id="film" width="1920" height="1080" aria-label="伊芙 IF 宣传片"></canvas>
+  <div class="ctl">
+    <button type="button" id="play">播放（有声音）</button>
+    <input type="range" id="scrub" min="0" max="60" step="0.05" value="0" aria-label="时间">
+    <span class="tc" id="tc">0.0 / 60 s</span>
+  </div>
+  <p class="note">整段 60 秒全部由代码生成：球上每颗灯的颜色来自真正的固件（开机、氛围灯、音乐那几段），表情由同一个表情引擎实时算，配乐也是代码合成的。</p>
+</div>
+<script>/*FACE_ENGINE*/</script>
+<script>window.FACE_DATA = /*FACE_DATA*/;</script>
+<script>window.MINI = /*MINI_DATA*/;</script>
+<script>/*GLOBE_DATA*/</script>
+<script>
+(() => {
+/*RENDER_CORE*/
+
+  // ================= 宣传片 =================
+  const VFPS = 30, DUR = 60, SQ = 1080;            // 成片每秒 30 帧（渲染核心里的 FPS 是固件演示帧的 15 帧）
+  const EYE = [86, 222, 255];
+  const film = document.getElementById('film'), fx = film.getContext('2d');
+  const sq = document.createElement('canvas'), sqGlow = document.createElement('canvas');
+  sq.width = sq.height = sqGlow.width = sqGlow.height = SQ;
+  const FACE_Y = SQ * 0.45 - SQ * 0.4 * 0.052;       // 画面里两眼中心的高度（球心往上一点）
+  const ease = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const fade = (t, a, b, inn = 0.5, out = 0.5) => Math.min(ease((t - a) / inn), 1 - ease((t - (b - out)) / out));
+  const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
+
+  // ---------- 状态：按时间顺序往前推（表情引擎、电机都是有记忆的） ----------
+  let S;
+  function reset() {
+    S = { t: -1, engine: EveFace.create(window.FACE_DATA), ball: 0, ref: 0, vel: 0, ov: 0, target: 0, talkT: 0,
+          face: '', rim: { mode: 'off', rgb: EYE, b: 0, since: 0 }, leds: new Float32Array(N * 3) };
+  }
+  function setFace(name) { if (S.face !== name) { S.face = name; S.engine.set(name); } }
+  function setRim(mode, b, rgb = EYE) { const r = S.rim; if (r.mode !== mode || r.b !== b || r.rgb !== rgb) Object.assign(r, { mode, b, rgb, since: S.t }); }
+  function motor(dt) {                                // 和底座 base_logic.c 一样：梯形规划 + 临界阻尼柔化
+    const s = dt, err = S.target - S.ref, stop = S.vel * S.vel / 720;
+    const want = Math.abs(err) <= stop + Math.abs(S.vel) * s ? 0 : Math.sign(err) * 180;
+    const dv = 360 * s;
+    S.vel = S.vel < want ? Math.min(S.vel + dv, want) : Math.max(S.vel - dv, want);
+    let step = S.vel * s;
+    if ((err > 0 && step > err) || (err < 0 && step < err)) step = err;
+    S.ref += step;
+    if (Math.abs(S.target - S.ref) < 0.05 && Math.abs(S.vel) < dv * 1.5) { S.ref = S.target; S.vel = 0; }
+    for (let left = s; left > 0; left -= 0.004) {
+      const h = Math.min(left, 0.004), a = 196 * (S.ref - S.ball) - 28 * S.ov;
+      S.ov += a * h; S.ball += S.ov * h;
+    }
+  }
+  function talk(dt, on) {
+    if (!on) { S.engine.talk(0); return; }
+    S.talkT += dt * 1000;
+    const k = S.talkT, v = 0.5 + 0.35 * Math.sin(k * 0.019) + 0.25 * Math.sin(k * 0.047);
+    S.engine.talk(Math.max(0, Math.min(255, Math.round(v * 255 * (Math.sin(k * 0.004) > -0.6 ? 1 : 0)))));
+  }
+
+  // ---------- 分镜 ----------
+  // 每一段：[开始, 结束, 名字]。字幕：[开始, 结束, 中文, 英文]
+  const MONTAGE = ['happy', 'curious', 'love', 'starry', 'surprised', 'shy', 'laugh', 'sleepy'];
+  const CAPTIONS = [
+    [6.4, 8.0, '伊芙 IF', 'An AI companion'],
+    [8.6, 12.8, '白陶瓷底座，熏黑球面', 'Ceramic white. Smoked black.'],
+    [14.3, 17.2, '叫它一声，它会转过来看你', 'Call its name. It turns to you.'],
+    [17.6, 22.6, '听你说，想一想，再回答', 'It listens, thinks, and answers.'],
+    [23.4, 30.8, '38 种表情，连续变形', '38 expressions, morphing smoothly.'],
+    [31.4, 34.8, '氛围灯', 'Ambient light.'],
+    [35.2, 38.8, '跟着音乐流动', 'It moves with your music.'],
+    [39.5, 43.4, '付款，要你亲自确认', 'Payments wait for your touch.'],
+    [43.7, 45.9, '按一下指纹，完成', 'One touch. Done.'],
+    [46.6, 49.4, '小伊芙挂坠，Ø38 mm', 'Little Eve. 38 mm.'],
+    [49.8, 54.2, '戴在身上，随时说话', 'Wear it. Talk anytime.'],
+  ];
+
+  // 这一帧球上的灯：C 固件算好的帧（开机、氛围灯、音乐），或者表情引擎实时算
+  const blend = new Float32Array(N * 3);
+  function cFrame(sec) {                              // 固件帧是每秒 15 帧，视频是 30 帧：相邻两帧之间按比例混合，动起来更顺
+    const x = Math.max(0, Math.min(NF - 1.001, sec * G.fps)), k = Math.floor(x), u = x - k;
+    const a = k * FRAME, b = (k + 1) * FRAME;
+    for (let i = 0; i < FRAME; i++) blend[i] = bytes[a + i] * (1 - u) + bytes[b + i] * u;
+    return blend;
+  }
+  // 底座上指纹区中心在成片里的位置（和渲染核心 drawFingerprint 同一个算法）
+  function fingerprintAt(yaw, scale, py) {
+    const y = (3.3 - 8.2) / 8, a = 40 * Math.PI / 180, r = BASE.wallR(y), cY = Math.cos(yaw * Math.PI / 180), sY = Math.sin(yaw * Math.PI / 180);
+    const x0 = Math.sin(a) * r, z0 = Math.cos(a) * r, X = x0 * cY - z0 * sY, Z = x0 * sY + z0 * cY;
+    const cp = Math.cos(8 * Math.PI / 180), sp = Math.sin(8 * Math.PI / 180), Yv = y * cp - Z * sp;
+    const R = SQ * 0.4, sx = SQ / 2 + X * R, sy = SQ * 0.45 - Yv * R;
+    return [960 + (sx - SQ / 2) * scale * FIT, MID_Y + (sy - py) * scale * FIT];
+  }
+  function liveLeds() { return gridToLeds(S.engine.render(), S.leds); }
+
+  // 每一帧：先推进状态，再画
+  function step(t) {
+    if (!S || t < S.t) reset();
+    const dt = S.t < 0 ? 0 : t - S.t;
+    S.t = t;
+    const E = S.engine;
+    // 剧情（只动状态）
+    if (t < 13) {
+      setFace('calm');
+      setRim(t < 8 ? 'boot' : 'breathe', t < 8 ? 200 : 60);
+      if (t < 8) S.rim.since = 2.7;
+      E.gazeTo(t >= 8 ? Math.max(-3, Math.min(3, orbitYaw(t) / 3.75)) : 0, 0);   // 镜头绕过去，眼睛跟着镜头
+      S.ball = S.ref = S.target = 0;
+    } else if (t < 23) {
+      if (t < 14.0) { S.ball = S.ref = S.target = -115; S.vel = S.ov = 0; setFace('calm'); setRim('breathe', 60); E.gazeTo(0, 0); }
+      else if (S.target !== 0) { S.target = 0; setRim('listen', 200); }
+      const rel = wrap(0 - S.ball);
+      if (t >= 14.0) E.gazeTo(Math.abs(rel) > 25 ? Math.sign(rel) * 3 : rel / 3.75, 0);
+      if (t >= 15.6 && t < 17.6) setFace('listening');
+      if (t >= 17.6 && t < 18.8) { setFace('thinking'); setRim('think', 180); }
+      if (t >= 18.8 && t < 22.4) { setFace('happy'); setRim('solid', 140); }
+      if (t >= 22.4) { setFace('calm'); setRim('breathe', 60); }
+      talk(dt, t >= 18.8 && t < 22.2);
+      motor(dt);
+    } else if (t < 31) {
+      talk(dt, false);
+      S.ball = S.ref = S.target = 0;
+      E.gazeTo(0, 0);
+      setFace(MONTAGE[Math.min(MONTAGE.length - 1, Math.floor((t - 23) / 1.0))]);
+      setRim('breathe', 60);
+    } else if (t < 39) {
+      setRim('off', 0);
+    } else if (t < 46.3) {
+      setFace(t < 43.5 ? 'confirm' : 'happy');
+      setRim(t < 43.5 ? 'confirm' : 'breathe', t < 43.5 ? 255 : 60);
+    }
+    if (dt > 0) E.tick(dt * 1000);
+  }
+  function orbitYaw(t) { return t < 8 ? 0 : -30 * Math.sin(Math.PI * Math.min(1, (t - 8) / 5)); }
+
+  function rimNow(t) { return { mode: S.rim.mode, rgb: S.rim.rgb, b: S.rim.b, t: (t - S.rim.since) * 1000 }; }
+
+  // 背景：和球那张图同一个摄影棚渐变，只是拉宽到 16:9
+  function studio() {
+    const g = fx.createLinearGradient(0, 0, 0, 1080);
+    g.addColorStop(0, '#e9ebee'); g.addColorStop(0.62, '#f4f5f6'); g.addColorStop(1, '#d9dce0');
+    fx.fillStyle = g; fx.fillRect(0, 0, 1920, 1080);
+  }
+  // 把正方形的球画面放到 16:9 里：scale > 1 = 镜头推近，推的中心是 (px, py)（正方形里的坐标）
+  const feather = document.createElement('canvas');
+  feather.width = feather.height = SQ;
+  const featherMask = feather.getContext('2d').createRadialGradient(SQ / 2, SQ * 0.52, SQ * 0.43, SQ / 2, SQ * 0.52, SQ * 0.5);
+  featherMask.addColorStop(0, 'rgba(0,0,0,1)'); featherMask.addColorStop(1, 'rgba(0,0,0,0)');
+  const FIT = 0.8, MID_Y = 452;                      // 产品整体缩到 0.8、往上放一点，下面留给字幕
+  function place(scale, px = SQ / 2, py = SQ / 2) {
+    const s = scale * FIT, x = 960 - px * s, y = MID_Y - py * s;
+    // 球那张图的四边往外渐渐透明，融进 16:9 的背景里，看不出方框
+    const mc = feather.getContext('2d');
+    mc.globalCompositeOperation = 'copy'; mc.drawImage(sq, 0, 0);
+    mc.globalCompositeOperation = 'destination-in'; mc.fillStyle = featherMask; mc.fillRect(0, 0, SQ, SQ);
+    fx.drawImage(feather, x, y, SQ * s, SQ * s);
+  }
+  function ball(src, full, opts, scale, py) {
+    drawBall(sq, sqGlow, SQ, src, full, { yaw: opts.yaw || 0, pitch: -8 }, opts);
+    studio();
+    place(scale, SQ / 2, py === undefined ? SQ / 2 : py);
+  }
+
+  function caption(t, dark) {
+    for (const [a, b, zh, en] of CAPTIONS) {
+      const k = fade(t, a, b, 0.45, 0.45);
+      if (k <= 0) continue;
+      fx.save();
+      if (!dark) {                                    // 字幕底下一层很淡的渐变，推近镜头时字也看得清
+        const g = fx.createLinearGradient(0, 850, 0, 1080);
+        g.addColorStop(0, 'rgba(238,240,242,0)'); g.addColorStop(0.45, 'rgba(238,240,242,0.85)'); g.addColorStop(1, 'rgba(238,240,242,0.95)');
+        fx.globalAlpha = k; fx.fillStyle = g; fx.fillRect(0, 850, 1920, 230);
+      }
+      fx.globalAlpha = k;
+      fx.textAlign = 'center';
+      fx.fillStyle = dark ? '#f5f5f7' : '#1d1d1f';
+      fx.font = '500 52px "Noto Sans SC", "PingFang SC", sans-serif';
+      fx.fillText(zh, 960, 940 + (1 - k) * 10);
+      fx.fillStyle = dark ? '#a1a1a6' : '#6e6e73';
+      fx.font = '300 26px "Noto Sans SC", "Helvetica Neue", sans-serif';
+      fx.fillText(en, 960, 990 + (1 - k) * 10);
+      fx.restore();
+    }
+  }
+
+  // 挂坠正面特写（和网页预览里的挂坠同一套尺寸：17×17 小灯、23 颗状态灯、Ø28 圆顶）
+  function pendant(t, face, ring, cx, cy, Rpx, lift) {
+    const k = Rpx / 19;                               // 1 mm = k 像素
+    fx.save();
+    const sh = fx.createRadialGradient(cx, cy + k * (2 + lift * 6), 16 * k, cx, cy + k * (3 + lift * 8), (22 + lift * 4) * k);
+    sh.addColorStop(0, `rgba(0,0,0,${0.28 - lift * 0.12})`); sh.addColorStop(1, 'rgba(0,0,0,0)');
+    fx.fillStyle = sh; fx.beginPath(); fx.arc(cx, cy + k * (2 + lift * 6), (24 + lift * 4) * k, 0, Math.PI * 2); fx.fill();
+    const body = fx.createLinearGradient(cx - 19 * k, cy - 19 * k, cx + 19 * k, cy + 19 * k);
+    body.addColorStop(0, '#ffffff'); body.addColorStop(0.6, '#f3f3f1'); body.addColorStop(1, '#c9c9c6');
+    fx.fillStyle = body; fx.beginPath(); fx.arc(cx, cy, 19 * k, 0, Math.PI * 2); fx.fill();
+    fx.fillStyle = '#dcdedc'; fx.beginPath(); fx.arc(cx, cy, 16 * k, 0, Math.PI * 2); fx.fill();
+    if (ring && ring.mode !== 'off') {
+      for (let i = 1; i < 24; i++) {                  // 右边天线那一格没有灯
+        const az = i * 15, col = rimColor(ring, az), m = Math.max(...col) / 255;
+        if (m < 0.01) continue;
+        const a = (90 - az) * Math.PI / 180, x = cx + Math.cos(a) * 15 * k, y = cy - Math.sin(a) * 15 * k;
+        const g = fx.createRadialGradient(x, y, 0, x, y, 2.6 * k);
+        g.addColorStop(0, `rgba(${col.map(v => Math.round(Math.min(255, v / m))).join(',')},${Math.min(1, m * 1.2)})`);
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        fx.fillStyle = g; fx.beginPath(); fx.arc(x, y, 2.6 * k, 0, Math.PI * 2); fx.fill();
+      }
+    }
+    fx.beginPath(); fx.arc(cx, cy, 14.06 * k, 0, Math.PI * 2); fx.clip();
+    const dome = fx.createRadialGradient(cx - 4 * k, cy - 5 * k, 0, cx, cy, 14 * k);
+    dome.addColorStop(0, '#1f2226'); dome.addColorStop(0.6, '#08090b'); dome.addColorStop(1, '#010102');
+    fx.fillStyle = dome; fx.fillRect(cx - 15 * k, cy - 15 * k, 30 * k, 30 * k);
+    if (face) {
+      const m = MINI[face.name], pitch = 1.6 * k, sz = pitch * 0.8;
+      fx.globalCompositeOperation = 'lighter';
+      fx.fillStyle = m.color;
+      for (const [c0, r0, v] of m.cells) {
+        const open = Math.max(0, Math.min(1, face.open * 9 - Math.abs(r0 - 8) + 0.5));   // 从中线睁开
+        fx.globalAlpha = v * open * (face.name === 'charging' && r0 === 6 ? 0.55 + 0.45 * Math.sin(t * 2.5) : 1) * 0.92;
+        fx.fillRect(cx + (c0 - 8) * pitch - sz / 2, cy + (r0 - 8) * pitch - sz / 2, sz, sz);
+      }
+      fx.globalAlpha = 1;
+      fx.globalCompositeOperation = 'source-over';
+    }
+    fx.globalCompositeOperation = 'screen';
+    fx.fillStyle = 'rgba(255,255,255,0.45)';
+    fx.beginPath(); fx.ellipse(cx - 5 * k, cy - 7 * k, 4 * k, 1.4 * k, -0.6, 0, Math.PI * 2); fx.fill();
+    fx.restore();
+  }
+
+  function black(a) { if (a > 0) { fx.fillStyle = `rgba(0,0,0,${a})`; fx.fillRect(0, 0, 1920, 1080); } }
+  function white(a) { if (a > 0) { fx.fillStyle = `rgba(244,245,246,${a})`; fx.fillRect(0, 0, 1920, 1080); } }
+
+  function frame(t) {
+    step(t);
+    if (t < 2.5) {                                   // 片头：黑底一句话
+      fx.fillStyle = '#000'; fx.fillRect(0, 0, 1920, 1080);
+      const k = fade(t, 0.3, 2.4, 0.6, 0.5);
+      fx.save(); fx.globalAlpha = k; fx.textAlign = 'center';
+      fx.fillStyle = '#f5f5f7'; fx.font = '300 60px "Noto Sans SC", sans-serif';
+      fx.fillText('有一种陪伴，会看着你。', 960, 530);
+      fx.fillStyle = '#86868b'; fx.font = '300 28px "Noto Sans SC", sans-serif';
+      fx.fillText('Some company looks back at you.', 960, 590);
+      fx.restore();
+      return;
+    }
+    if (t < 13) {                                    // 开机 + 绕一圈看
+      const src = t < 8.0 ? cFrame(t - 2.7) : liveLeds(), full = t < 8.0 ? G.full : 255;
+      const push = 1 + 0.06 * ease((t - 2.5) / 10.5);
+      ball(src, full, { rim: rimNow(t), pend: 'charge', yaw: orbitYaw(t) }, push, SQ * 0.5);
+      black(1 - ease((t - 2.5) / 0.9));
+      white(fade(t, 12.7, 13.3, 0.3, 0.3));
+      caption(t);
+      return;
+    }
+    if (t < 23) {                                    // 叫它 → 转身 → 听、想、答
+      ball(liveLeds(), 255, { rim: rimNow(t), pend: 'charge', spin: S.ball }, 1.0);
+      if (t >= 13.5 && t < 14.7) {                    // 画外有人叫了一声
+        const k = fade(t, 13.5, 14.7, 0.2, 0.3);
+        fx.save(); fx.globalAlpha = k; fx.textAlign = 'left'; fx.fillStyle = '#1d1d1f';
+        fx.font = '500 64px "Noto Sans SC", sans-serif'; fx.fillText('「伊芙」', 1380, 430); fx.restore();
+      }
+      white(Math.max(1 - ease((t - 13) / 0.3), fade(t, 22.8, 23.3, 0.25, 0.25)));
+      caption(t);
+      return;
+    }
+    if (t < 31) {                                    // 表情：推近到眼睛
+      ball(liveLeds(), 255, { pend: 'charge' }, 1.6, FACE_Y + 40);
+      white(Math.max(1 - ease((t - 23) / 0.3), fade(t, 30.7, 31.3, 0.3, 0.3)));
+      caption(t);
+      return;
+    }
+    if (t < 39) {                                    // 氛围灯 → 音乐（固件算好的帧）
+      const ct = t < 35 ? 14.0 + (t - 31) : 19.8 + (t - 35);       // 演示时间线里氛围灯从 13.5 秒、音乐从 19 秒开始
+      ball(cFrame(ct), G.full, { pend: 'charge' }, 1.04);
+      white(Math.max(1 - ease((t - 31) / 0.3), fade(t, 38.7, 39.3, 0.3, 0.3)));
+      caption(t);
+      return;
+    }
+    if (t < 46.3) {                                  // 付款确认：琥珀色 → 按指纹 → 开心
+      ball(liveLeds(), 255, { rim: rimNow(t), pend: 'charge', yaw: -18 }, 1.08, SQ * 0.52);
+      white(Math.max(1 - ease((t - 39) / 0.3), fade(t, 46.0, 46.6, 0.3, 0.3)));
+      if (t >= 43.3 && t < 44.2) {                    // 按下去那一下：指纹区闪一圈白光（指纹模块自带的灯）
+        const k = fade(t, 43.3, 44.2, 0.1, 0.6);
+        fx.save(); fx.globalAlpha = k * 0.6; fx.strokeStyle = '#ffffff'; fx.lineWidth = 6;
+        const [px, py] = fingerprintAt(-18, 1.08, SQ * 0.52);
+        fx.beginPath(); fx.arc(px, py, 30 + 40 * ease((t - 43.3) / 0.9), 0, Math.PI * 2); fx.stroke(); fx.restore();
+      }
+      caption(t);
+      return;
+    }
+    if (t < 54.5) {                                  // 挂坠
+      studio();
+      const lift = ease((t - 48.2) / 1.0);
+      let face, ring;
+      if (t < 48.2) { face = { name: 'charging', open: 1 }; ring = null; }
+      else {
+        face = { name: t < 51.5 ? 'calm' : 'happy', open: ease((t - 48.9) / 0.5) };
+        ring = t < 49.2 ? { mode: 'boot', rgb: EYE, b: 220, t: (t - 48.2) * 1000 + 300 }
+             : t < 51.5 ? { mode: 'breathe', rgb: EYE, b: 160, t: (t - 49.2) * 1000 + 1500 }
+             : { mode: 'listen', rgb: EYE, b: 200, t: (t - 51.5) * 1000 };
+      }
+      pendant(t, face, ring, 960, 470 - lift * 20, 300 + lift * 30, lift);
+      white(Math.max(1 - ease((t - 46.3) / 0.3), 0));
+      black(ease((t - 54.0) / 0.5));
+      caption(t);
+      return;
+    }
+    // 片尾
+    fx.fillStyle = '#000'; fx.fillRect(0, 0, 1920, 1080);
+    const k = fade(t, 54.9, 60.0, 0.8, 0.6);
+    fx.save(); fx.globalAlpha = k; fx.textAlign = 'center';
+    fx.fillStyle = '#f5f5f7'; fx.font = '700 132px "Noto Sans SC", sans-serif';
+    fx.fillText('伊芙 IF', 960, 500);
+    fx.globalAlpha = k * fade(t, 55.7, 60.0, 0.8, 0.6);
+    fx.font = '300 46px "Noto Sans SC", sans-serif';
+    fx.fillText('看得见的陪伴', 960, 600);
+    fx.fillStyle = '#86868b'; fx.font = '300 26px "Noto Sans SC", sans-serif';
+    fx.fillText('A companion you can see.', 960, 650);
+    fx.restore();
+    // 一双小眼睛在字上面睁开（片尾的标志）
+    const o = ease((t - 56.4) / 0.5) * (1 - ease((t - 59.4) / 0.6));
+    if (o > 0) {
+      fx.save(); fx.fillStyle = '#56deff'; fx.shadowColor = '#56deff'; fx.shadowBlur = 18;
+      for (const x of [925, 995]) { fx.beginPath(); fx.ellipse(x, 340, 16, 20 * o, 0, 0, Math.PI * 2); fx.fill(); }
+      fx.restore();
+    }
+  }
+
+  // ---------- 配乐：代码合成（柔和的和弦铺底 + 开机一声「叮」+ 表情段的拨弦 + 音乐段的鼓点 + 片尾长和弦） ----------
+  async function soundtrack(sampleRate = 44100) {
+    const ctx = new OfflineAudioContext(2, sampleRate * DUR, sampleRate);
+    const master = ctx.createGain(); master.gain.value = 1.0; master.connect(ctx.destination);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.connect(master);
+    const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+    function tone(t0, dur, note, vol, type = 'sine', attack = 0.8, release = 1.5, dest = lp, detune = 0) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = hz(note); o.detune.value = detune;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + attack);
+      g.gain.setValueAtTime(vol, t0 + Math.max(attack, dur - release));
+      g.gain.linearRampToValueAtTime(0, t0 + dur);
+      o.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+    // 和弦铺底：Cmaj9 → Am9 → Fmaj9 → G6，每个 3.3 秒，从开机开始，片尾停在 Cmaj9
+    const chords = [[48, 55, 62, 64, 71], [45, 52, 59, 60, 67], [41, 48, 55, 57, 64], [43, 50, 57, 59, 64]];
+    for (let t0 = 2.6, i = 0; t0 < 54.5; t0 += 3.3, i++) {
+      const c = chords[i % 4], v = t0 < 8 ? 0.035 : 0.05;
+      c.forEach((n, j) => { tone(t0, 3.9, n, v * (j ? 0.7 : 1), 'triangle', 1.0, 1.4, lp, -6); tone(t0, 3.9, n, v * 0.5, 'sine', 1.0, 1.4, lp, 7); });
+    }
+    // 开机睁眼时「叮」一声（眼睛在 2.7 + 2.8 = 5.5 秒睁开）
+    [[84, 0.12], [91, 0.06], [96, 0.03]].forEach(([n, v]) => tone(5.5, 2.6, n, v, 'sine', 0.005, 2.5, master));
+    // 转身那一下：一个往上滑的轻音
+    { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(hz(67), 14.0); o.frequency.exponentialRampToValueAtTime(hz(79), 15.3);
+      g.gain.setValueAtTime(0, 14.0); g.gain.linearRampToValueAtTime(0.05, 14.4); g.gain.linearRampToValueAtTime(0, 15.6);
+      o.connect(g); g.connect(lp); o.start(14.0); o.stop(15.7); }
+    // 表情段：每换一个表情拨一下
+    const pl = [76, 79, 83, 86, 84, 81, 79, 88];
+    pl.forEach((n, i) => tone(23 + i, 0.9, n, 0.07, 'sine', 0.005, 0.85, lp));
+    // 音乐段：每分钟 120 拍的轻鼓点，和球上灯效的节拍对上（固件演示也是 120 拍）
+    for (let t0 = 35; t0 < 39; t0 += 0.5) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(110, t0); o.frequency.exponentialRampToValueAtTime(45, t0 + 0.18);
+      g.gain.setValueAtTime(0.35, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
+      o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 0.32);
+    }
+    // 指纹确认：两声轻的上行
+    tone(43.5, 0.5, 81, 0.07, 'sine', 0.005, 0.45, master);
+    tone(43.62, 0.7, 88, 0.06, 'sine', 0.005, 0.65, master);
+    // 片尾长和弦
+    [48, 55, 64, 71, 74].forEach((n, j) => tone(55.0, 5.0, n, j ? 0.04 : 0.06, 'triangle', 1.2, 3.0, lp));
+    [84, 91].forEach(n => tone(56.4, 3.4, n, 0.05, 'sine', 0.005, 3.3, master));
+    return ctx.startRendering();
+  }
+  function wav(buf) {                                 // AudioBuffer → 16 位 WAV
+    const n = buf.length, ch = buf.numberOfChannels, out = new DataView(new ArrayBuffer(44 + n * ch * 2));
+    const w = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); out.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true);
+    out.setUint32(24, buf.sampleRate, true); out.setUint32(28, buf.sampleRate * ch * 2, true);
+    out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true); w(36, 'data'); out.setUint32(40, n * ch * 2, true);
+    const data = [...Array(ch)].map((_, c) => buf.getChannelData(c));
+    for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += 2) out.setInt16(o, Math.max(-1, Math.min(1, data[c][i])) * 32767, true);
+    return out.buffer;
+  }
+
+  // ---------- 播放（网页里看） ----------
+  const playBtn = document.getElementById('play'), scrub = document.getElementById('scrub'), tc = document.getElementById('tc');
+  let playing = false, t0 = 0, startAt = 0, audio = null, actx = null, srcNode = null, cur = 0;
+  function show(t) {
+    // 往回拖：从头推到 t（表情引擎、电机有记忆）
+    if (!S || t < S.t) { reset(); for (let k = 0; k < t; k += 1 / VFPS) step(k); }
+    frame(t);
+    cur = t;
+    scrub.value = t;
+    tc.textContent = `${t.toFixed(1)} / ${DUR} s`;
+  }
+  async function play() {
+    if (!actx) { actx = new AudioContext(); audio = await soundtrack(actx.sampleRate); }
+    if (actx.state === 'suspended') await actx.resume();
+    if (cur >= DUR - 0.05) { cur = 0; reset(); }
+    srcNode = actx.createBufferSource(); srcNode.buffer = audio; srcNode.connect(actx.destination);
+    srcNode.start(0, cur);
+    t0 = cur; startAt = actx.currentTime; playing = true; playBtn.textContent = '暂停';
+    const tick = () => {
+      if (!playing) return;
+      const t = Math.min(DUR, t0 + actx.currentTime - startAt);
+      show(t);
+      if (t >= DUR) { stop(); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  function stop() { playing = false; playBtn.textContent = '播放（有声音）'; if (srcNode) { try { srcNode.stop(); } catch (e) { /* 已经停了 */ } srcNode = null; } }
+  playBtn.addEventListener('click', () => (playing ? stop() : play()));
+  scrub.addEventListener('input', () => { stop(); show(+scrub.value); });
+
+  window.PROMO = { FPS: VFPS, DUR, frame: t => { if (!S || t < S.t) reset(); frame(t); return film; }, soundtrack, wav };
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => show(6.6));
+})();
+</script>
+</body></html>
