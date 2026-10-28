@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 #define RIM_LEDS 24
-#define BASE_BUDGET_MW 28000      /* 内置 12V 36W 电源模块经降压后，5V 侧能放心用的总功率 */
+#define BASE_BUDGET_MW 28000      /* 内置 5V 6A（30 W）电源模块，留 2 W 余量后能放心用的总功率 */
 #define BASE_IDLE_MW 800          /* 底座自己：ESP32、指纹、编码器、碗沿灯平时 */
 #define QI_MW 7000                /* 挂坠无线充满功率 */
 #define MOTOR_MOVING_MW 2500
