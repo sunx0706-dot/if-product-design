@@ -105,22 +105,27 @@ int main(void) {
     t = run(&b, t, 100, 0, 0);
     assert(b.muted == 0);
 
-    /* 6. 用电调度：挂坠在槽里时无线充开；球里灯很亮 + 大声说话时先关无线充，降下来 3 秒后再开 */
+    /* 6. 挂坠充电：在槽里就一直充，灯再亮、声音再大也不停，只有挂坠说「充满了」才停；
+     *    球这边能用的电 = 总预算 − 底座自己 − 电机 − 喇叭 − 无线充 */
     t = run(&b, t, 100, 0, 1);
     assert(b.out.qi_on == 1);
     link_msg_init(&m, MSG_POWER, seq++);
-    link_put_u16(&m, 9000);                          /* 9 W 灯 + 3 W 喇叭 + 底座 1.1 W + 无线充 7 W > 20 W */
+    link_put_u16(&m, 11000);                         /* 整球氛围灯 11 W + 喇叭 3 W */
     link_put_u16(&m, 3000);
+    send_to(&b, &m);
+    t = run(&b, t, 600, 0, 1);
+    assert(b.out.qi_on == 1);                        /* 不暂停 */
+    assert(drain(&b, MSG_STATUS, &m) >= 1);
+    assert(link_get_u16(&m, 4) == BASE_BUDGET_MW - BASE_IDLE_MW - MOTOR_HOLD_MW - 3000 - QI_MW);
+    link_msg_init(&m, MSG_QI, seq++);
+    link_put_u8(&m, 1);                              /* 挂坠：充满了 */
     send_to(&b, &m);
     t = run(&b, t, 20, 0, 1);
     assert(b.out.qi_on == 0);
-    link_msg_init(&m, MSG_POWER, seq++);
-    link_put_u16(&m, 1500);
-    link_put_u16(&m, 300);
+    link_msg_init(&m, MSG_QI, seq++);
+    link_put_u8(&m, 0);                              /* 用了一阵，电量掉下来 */
     send_to(&b, &m);
-    t = run(&b, t, 2000, 0, 1);
-    assert(b.out.qi_on == 0);                        /* 还没满 3 秒 */
-    t = run(&b, t, 1200, 0, 1);
+    t = run(&b, t, 20, 0, 1);
     assert(b.out.qi_on == 1);
 
     /* 7. 指纹：请求 → 交给模块 → 结果回报；忙的时候再请求会被拒绝 */

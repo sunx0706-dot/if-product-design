@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 #define RIM_LEDS 24
-#define BASE_BUDGET_MW 20000      /* 12V 2A 适配器经降压后，5V 侧能放心用的总功率 */
+#define BASE_BUDGET_MW 28000      /* 内置 12V 36W 电源模块经降压后，5V 侧能放心用的总功率 */
 #define BASE_IDLE_MW 800          /* 底座自己：ESP32、指纹、编码器、碗沿灯平时 */
 #define QI_MW 7000                /* 挂坠无线充满功率 */
 #define MOTOR_MOVING_MW 2500
@@ -70,8 +70,8 @@ typedef struct {
 
     /* 用电 */
     uint16_t sphere_mw, speaker_mw;
-    uint8_t qi_forced_off, qi_allowed, pendant;
-    uint32_t qi_ok_since;
+    uint8_t pendant_full, pendant;
+    uint16_t sphere_budget_mw;   /* 算出来的：球这边最多能用多少（每次状态报给球） */
 
     uint8_t amp_on;
     uint8_t fp_busy;

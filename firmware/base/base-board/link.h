@@ -31,16 +31,17 @@ enum {
     MSG_TURN_STOP = 0x11,   /* 原地停下 */
     MSG_RIM = 0x20,         /* 碗沿灯：uint8 模式 + RGB + uint8 亮度 */
     MSG_AMP = 0x21,         /* 喇叭功放：uint8 开 / 关 */
-    MSG_POWER = 0x22,       /* 球里现在的用电：uint16 灯珠毫瓦 + uint16 喇叭毫瓦（底座据此调度无线充） */
+    MSG_POWER = 0x22,       /* 球里现在的用电：uint16 灯珠毫瓦 + uint16 喇叭毫瓦（底座据此算还能给球多少电） */
     MSG_FP_VERIFY = 0x30,   /* 请底座等一次指纹（付款确认用）：uint8 超时秒数 */
     MSG_FP_ENROLL = 0x31,   /* 录入指纹：uint8 编号 */
     MSG_FP_DELETE = 0x32,   /* 删除指纹：uint8 编号（0xFF = 全部删除） */
-    MSG_QI = 0x33,          /* 挂坠无线充：uint8 0 = 自动、1 = 强制关 */
+    MSG_QI = 0x33,          /* 挂坠电量：uint8 1 = 已充满（停止充电）、0 = 没满（在槽里就一直充） */
 };
 
 /* ---- 底座 → 球 ---- */
 enum {
-    MSG_STATUS = 0x81,      /* 状态，每 500 ms 一次：uint8 标志位 + int16 当前角度（0.1°）+ uint8 故障码 */
+    MSG_STATUS = 0x81,      /* 状态，每 500 ms 一次：uint8 标志位 + int16 当前角度（0.1°）+ uint8 故障码
+                               + uint16 球这边最多能用多少毫瓦（灯珠 + 主板，底座扣掉自己、电机、喇叭、无线充后剩下的） */
     MSG_MUTE = 0x82,        /* 静音开关变了：uint8 1 = 静音（麦克风已断电）、0 = 正常 */
     MSG_ARRIVED = 0x83,     /* 转到位了：int16 角度 */
     MSG_FP_RESULT = 0x84,   /* 指纹结果：uint8 结果 + uint8 编号 + uint16 分数 */

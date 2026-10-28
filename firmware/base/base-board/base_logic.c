@@ -46,7 +46,6 @@ void base_init(base_t *b, float start_angle_deg) {
     b->pos = b->target = b->measured = start_angle_deg;
     b->speed = 0.5f;
     b->rim_bright = 160;
-    b->qi_allowed = 1;
 }
 
 /* 目标角度（-180–180）换成离现在最近的那个连续角度：滑环能一直转，所以永远走近路 */
@@ -94,7 +93,7 @@ static void handle(base_t *b, const link_msg_t *m) {
         b->speaker_mw = link_get_u16(m, 2);
         return;
     case MSG_QI:
-        b->qi_forced_off = link_get_u8(m, 0) ? 1 : 0;
+        b->pendant_full = link_get_u8(m, 0) ? 1 : 0;
         break;
     case MSG_FP_VERIFY:
     case MSG_FP_ENROLL:
@@ -160,19 +159,11 @@ static void plan(base_t *b, float dt) {
 }
 
 static void power(base_t *b) {
-    /* 估算现在的总用电；装上无线充会超预算就先关掉它，宽裕 1.5 W 持续 3 秒再打开（免得来回跳） */
-    uint32_t used = (uint32_t)b->sphere_mw + b->speaker_mw + BASE_IDLE_MW + (b->moving ? MOTOR_MOVING_MW : MOTOR_HOLD_MW);
-    if (used + QI_MW > BASE_BUDGET_MW) {
-        b->qi_allowed = 0;
-        b->qi_ok_since = 0;
-    } else if (!b->qi_allowed) {
-        if (used + QI_MW + 1500 <= BASE_BUDGET_MW) {
-            if (!b->qi_ok_since) b->qi_ok_since = b->now ? b->now : 1;
-            else if (b->now - b->qi_ok_since >= 3000) b->qi_allowed = 1;
-        } else {
-            b->qi_ok_since = 0;
-        }
-    }
+    /* 挂坠无线充优先：在槽里、没充满就一直充（不因为开氛围灯、放歌而暂停）。
+     * 总预算扣掉底座自己、电机、喇叭、无线充，剩下的告诉球——球里的灯据此调亮度上限。 */
+    uint32_t used = (uint32_t)b->speaker_mw + BASE_IDLE_MW + (b->moving ? MOTOR_MOVING_MW : MOTOR_HOLD_MW) +
+                    (b->pendant && !b->pendant_full ? QI_MW : 0);
+    b->sphere_budget_mw = (uint16_t)(used < BASE_BUDGET_MW ? BASE_BUDGET_MW - used : 0);
 }
 
 void base_tick(base_t *b, uint32_t now, float measured_deg, int mute_switch_on, int pendant_present) {
@@ -221,7 +212,7 @@ void base_tick(base_t *b, uint32_t now, float measured_deg, int mute_switch_on, 
 
     if (now - b->last_status >= STATUS_EVERY_MS || !b->last_status) {
         b->last_status = now ? now : 1;
-        uint8_t qi = b->pendant && b->qi_allowed && !b->qi_forced_off;
+        uint8_t qi = b->pendant && !b->pendant_full;
         link_msg_t m;
         link_msg_init(&m, MSG_STATUS, b->seq++);
         link_put_u8(&m, (uint8_t)((b->muted ? ST_MUTED : 0) | (b->moving ? ST_MOVING : 0) | (qi ? ST_QI_ON : 0) |
@@ -231,13 +222,14 @@ void base_tick(base_t *b, uint32_t now, float measured_deg, int mute_switch_on, 
         if (a < -180.0f) a += 360.0f;
         link_put_i16(&m, (int16_t)lroundf(a * 10.0f));
         link_put_u8(&m, b->motor_fault ? FAULT_MOTOR : FAULT_NONE);
+        link_put_u16(&m, b->sphere_budget_mw);
         send(b, &m);
     }
 
     b->out.motor_target_deg = b->pos;
     b->out.motor_on = (uint8_t)(b->online && !b->motor_fault);
     b->out.amp_on = b->amp_on;
-    b->out.qi_on = (uint8_t)(b->pendant && b->qi_allowed && !b->qi_forced_off);
+    b->out.qi_on = (uint8_t)(b->pendant && !b->pendant_full);
     rim_render(b->rim_mode, b->rim_rgb, b->rim_bright, now - b->rim_since, b->out.rim);
 }
 
