@@ -283,6 +283,28 @@ STREAMS = union(capsule(LX + 1.8, EY + UP + 2.6, LX + 1.8, EY + UP + 6.6, 1.1), 
 SWEAT = drop(SX, SY + 2.8, 0.9)
 SMIRK = stroke([(MX - 1.2, MY + 0.3), (MX + 0.6, MY + 0.3), (MX + 1.6, MY - 0.5)], 0.8)
 KISS_HEART = heart(RX + 3.4, EY + 3.6, 1.4)
+def big_question(cx, cy):
+    """眼睛那么大的问号：高约 8 格。"""
+    return union(stroke([(cx - 2.0, cy - 1.9), (cx - 1.4, cy - 3.3), (cx, cy - 3.8), (cx + 1.5, cy - 3.3), (cx + 2.0, cy - 2.0),
+                         (cx + 1.4, cy - 0.8), (cx, cy - 0.1), (cx, cy + 0.8)], 1.5), oval(cx, cy + 3.3, 0.9, 0.9))
+
+
+def big_exclaim(cx, cy):
+    """眼睛那么大的感叹号：一竖 + 一点。"""
+    return union(capsule(cx, cy - 3.6, cx, cy + 0.4, 2.0), oval(cx, cy + 3.4, 1.0, 1.0))
+
+
+def pixels(cells):
+    """按格子画（一格一颗灯）：cells 里每个 (列, 行) 整格点亮。"""
+    return lambda x, y: (round(x), round(y)) in cells
+
+
+def pucker(c0, r0):
+    """嘟起来的嘴：3 列 × 5 行的「3」，左上角在 (c0, r0)。"""
+    return pixels({(c0, r0), (c0 + 1, r0), (c0 + 2, r0 + 1), (c0, r0 + 2), (c0 + 1, r0 + 2), (c0 + 2, r0 + 3),
+                   (c0, r0 + 4), (c0 + 1, r0 + 4)})
+
+
 SUNGLASSES = union(polygon([(LX - 4.6, EY - 2.6), (LX + 4.0, EY - 2.6), (LX + 3.2, EY + 2.4), (LX - 3.6, EY + 2.4)]),
                    polygon([(RX - 4.0, EY - 2.6), (RX + 4.6, EY - 2.6), (RX + 3.6, EY + 2.4), (RX - 3.2, EY + 2.4)]),
                    capsule(LX + 3.8, EY - 2.0, RX - 3.8, EY - 2.0, 0.9))
@@ -292,6 +314,12 @@ TEAR_COLOR, SWEAT_COLOR, HEART_COLOR, STAR_COLOR = '#8FD3FF', '#A8E6FF', '#FF9EB
 C.update({'love': HEART_COLOR, 'starry': STAR_COLOR, 'dizzy': '#C9A7FF', 'cry': '#8FA2FF', 'speechless': '#A7B0C0',
           'cool': '#56DEFF', 'cute': '#9BE7FF', 'scared': '#B8C4FF', 'proud': '#B9F5C8', 'pout': '#FFC4A8'})
 
+
+
+# 大墨镜：两片镜片各盖住一只眼睛还多一圈，中间一道鼻梁
+BIG_SUNGLASSES = union(polygon([(LX - 5.6, EY - 3.4), (LX + 4.6, EY - 3.4), (LX + 3.8, EY + 3.0), (LX - 4.6, EY + 3.0)]),
+                       polygon([(RX - 4.6, EY - 3.4), (RX + 5.6, EY - 3.4), (RX + 4.6, EY + 3.0), (RX - 3.8, EY + 3.0)]),
+                       capsule(LX + 4.4, EY - 2.6, RX - 4.4, EY - 2.6, 1.1))
 
 
 # ---------- 所有表情 ----------
@@ -345,7 +373,7 @@ face('love', hidden(), C['love'], symbol=union(heart(LX, EY, 3.6), heart(RX, EY,
 face('starry', hidden(), C['starry'], symbol=union(star(LX, EY, 4.4), star(RX, EY, 4.4)))
 face('dizzy', hidden(), C['dizzy'], symbol=union(spiral(LX, EY), spiral(RX, EY, mirror=True)))
 face('wink', (eye_params('closed', LX, EY), eye_params('calm', RX, EY, mirror=True)), C['happy'])
-face('kiss', pair('closed'), C['happy'], overlays=[(KISS_HEART, HEART_COLOR, 1.0)])
+face('kiss', pair('closed', dy=UP), C['happy'], overlays=[(pucker(14, 14), HEART_COLOR, 1.0)])   # 闭眼、嘴嘟出来
 face('cry', pair('sad', dy=UP), C['cry'], overlays=[(STREAMS, TEAR_COLOR, 0.9)])
 face('moved', pair('shine', dy=UP), C['cute'], overlays=[(TEARS, TEAR_COLOR, 0.9)])
 face('lol', pair('joy', dy=-2.6), C['joy'], mouth=LAUGH,
@@ -353,13 +381,13 @@ face('lol', pair('joy', dy=-2.6), C['joy'], mouth=LAUGH,
 face('awkward', pair('squint', dx=1.6), C['calm'], overlays=[(SWEAT, SWEAT_COLOR, 0.95)])
 face('speechless', pair('focus', dx=-1.6, dy=UP), C['speechless'], overlays=[(DOTS, C['speechless'], 1.0)])
 face('thinking', pair('calm', dx=-1.8, dy=-1.6), C['puzzled'], overlays=[(THINK_DOTS, C['puzzled'], 0.9)])
-face('question', pair('squint', 'calm', dy_r=-0.5), C['puzzled'], overlays=[(QUESTION, C['puzzled'], 1.0)])
-face('exclaim', pair('wide'), C['surprised'], overlays=[(EXCLAIM, C['surprised'], 1.0)])
+face('question', hidden(), C['puzzled'], symbol=union(big_question(LX, EY), big_question(RX, EY)))      # 两只眼睛变成两个问号
+face('exclaim', hidden(), C['surprised'], symbol=union(big_exclaim(LX, EY), big_exclaim(RX, EY)))       # 两只眼睛变成两个感叹号
 face('sleeping', pair('closed', dy=0.8), C['sleepy'], overlays=[(ZZZ, C['sleepy'], 0.85)])
 face('yawn', pair('sleepy', dy=-2.6), C['sleepy'], mouth=YAWN)
 face('cute', pair('shine'), C['cute'], overlays=[(BLUSH, BLUSH_COLOR, 0.45)])
 face('scared', pair('small', s_l=0.8, s_r=0.8), C['scared'], overlays=[(SWEAT, SWEAT_COLOR, 0.9)])
-face('cool', hidden(), C['cool'], symbol=SUNGLASSES)
+face('cool', hidden(), C['cool'], symbol=BIG_SUNGLASSES)                                                 # 大墨镜
 face('proud', pair('closed', dy=-0.6), C['proud'], overlays=[(SHINE, '#FFFFFF', 0.8)])
 face('smug', (eye_params('squint', LX, EY + UP), eye_params('happy', RX, EY + UP, mirror=True)), C['happy'],
      overlays=[(SMIRK, C['happy'], 1.0)])
