@@ -219,7 +219,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       const nx = gr / gl * X / rho, ny = gy / gl, nz = gr / gl * wz / rho;
       const vx = nx, vy = ny * cp - nz * sp, vz = ny * sp + nz * cp;  // 法线转到视线坐标
       const dot = L => Math.max(0, vx * L[0] + vy * L[1] + vz * L[2]);
-      let alb = [236, 230, 220], gloss = 1;                          // 暖白陶瓷 #ECE6DC
+      let alb = [244, 243, 240], gloss = 1;                          // 白陶瓷 #F4F3F0（只带一点点暖）
       if (rho < BASE.open + 0.012 && wy > BASE.top - 0.1) { alb = [34, 34, 36]; gloss = 0.3; }        // 碗口和球之间的缝
       else if (wy < BASE.bodyBot - 0.004 && rho < BASE.footR + 0.012) { alb = [120, 118, 116]; gloss = 0.2; }   // 内缩的底脚，在阴影里
       let lum = 0.7 + 0.3 * dot(KEY) + 0.12 * dot(WIN) + 0.08 * (0.5 + 0.5 * vy);
@@ -239,7 +239,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     return c;
   }
 
-  // 挂坠：半嵌在底座正面、槽口朝下 30°（模型 POCKET_Z / POCKET_TILT），Ø38 暖白机身 + 黑色亮面圆顶。
+  // 挂坠：半嵌在底座正面、槽口朝下 30°（模型 POCKET_Z / POCKET_TILT），Ø38 白色机身 + 黑色亮面圆顶。
   // 放在底座上时灯圈不亮（模型 PENDANT_RING = 0）
   function drawPendant(ctx, rot, R, cx, cy) {
     const t = 30 * Math.PI / 180, y = (2.6 - 8.2) / 8, r = BASE.wallR(y);
@@ -252,10 +252,10 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.scale(1, -1);                                 // 局部坐标：x 向右、y 向下（和画布一样），上面 = 底座上方
     const circ = (rr, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.fill(); };
     const sh = ctx.createRadialGradient(0, 0.03, P * 0.9, 0, 0.03, P * 1.12);   // 槽口边上的一圈影子
-    sh.addColorStop(0, 'rgba(60,54,46,0.5)'); sh.addColorStop(1, 'rgba(60,54,46,0)');
+    sh.addColorStop(0, 'rgba(52,52,54,0.5)'); sh.addColorStop(1, 'rgba(52,52,54,0)');
     circ(P * 1.12, sh);
     const body = ctx.createLinearGradient(-P, -P, P * 0.6, P);
-    body.addColorStop(0, '#fbf8f3'); body.addColorStop(0.55, '#e3ddd3'); body.addColorStop(1, '#a9a399');
+    body.addColorStop(0, '#fdfdfc'); body.addColorStop(0.55, '#e8e7e4'); body.addColorStop(1, '#abaaa7');
     circ(P, body);
     const ring = ctx.createLinearGradient(0, -P, 0, P);                         // 灯圈（不亮：浅灰磨砂）
     ring.addColorStop(0, '#dcdedc'); ring.addColorStop(1, '#a3a6a4');
@@ -380,7 +380,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.fillStyle = hl;
     ctx.fillRect(-R * 0.07, -R * 0.045, R * 0.14, R * 0.09);
     ctx.restore();
-    // 底座：暖白陶瓷的碗（外形和 3D 模型一样，逐像素算光影）+ 正面的挂坠
+    // 底座：白陶瓷的碗（外形和 3D 模型一样，逐像素算光影）+ 正面的挂坠
     ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(baseImage(W, R, cx, cy, pitch, opts.fast ? 0.5 : 1), 0, 0, W, W);
     if (zoom === 1) drawPendant(ctx, rot, R, cx, cy);          // 表情库的小图只看眼睛，挂坠在画面外
