@@ -1,12 +1,11 @@
-"""把自动布线结果并回碗沿板，再出嘉立创下单要的生产文件（和灯珠测试板同一套流程）。
+"""碗沿板出嘉立创下单要的生产文件（和灯珠测试板同一套流程）。线已经由 build_rim.py 全部画好。
 
-用法：python3 finish_rim.py rim_board.ses
+用法：python3 finish_rim.py
 输出 production/：rim_board_gerber.zip、rim_board_bom.csv、rim_board_cpl.csv、预览图
 """
 import collections
 import importlib.util
 import pathlib
-import sys
 
 import pcbnew
 
@@ -21,14 +20,14 @@ def load(name, path):
     return m
 
 
-route = load('route_mcu', EYE / 'route_mcu.py')
 fin = load('finish_board', EYE / 'finish_board.py')
-route.FULL = fin.PCB = HERE / 'rim_board.kicad_pcb'
+fin.PCB = HERE / 'rim_board.kicad_pcb'
 fin.HERE, fin.OUT = HERE, HERE / 'production'
 
 NOTES = {
-    'J1': '排线插座：接底座主板 J10', 'U1': '麦克风时钟缓冲（由 MIC_VDD 供电，静音时一起断电）', 'C1': '5V 储能',
-    'MK1': '麦克风 1（左，数据线 0）', 'MK2': '麦克风 2（右，数据线 0）', 'MK3': '麦克风 3（左，数据线 1）', 'MK4': '麦克风 4（右，数据线 1）',
+    'J1': '排线插座：接底座主板 J10', 'C1': '5V 储能',
+    'MK1': '麦克风 1（45°，左声道，数据线 0）', 'MK2': '麦克风 2（135°，右声道，数据线 1）',
+    'MK3': '麦克风 3（225°，左声道，数据线 1）', 'MK4': '麦克风 4（315°，右声道，数据线 0）',
     'D1': '状态灯第 1 颗（共 24 颗，串在一起）', 'D25': '静音红灯：电直接来自静音开关', 'R3': '红灯限流', 'R1': '数据线下拉', 'R2': '数据线下拉',
 }
 
@@ -49,8 +48,6 @@ def schematic(board):
 
 
 def main():
-    if len(sys.argv) > 1:
-        route.merge(sys.argv[1])
     board = pcbnew.LoadBoard(str(fin.PCB))
     fin.OUT.mkdir(exist_ok=True)
     z = fin.gerbers()

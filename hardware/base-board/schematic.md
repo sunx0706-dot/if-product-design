@@ -23,6 +23,7 @@
 | C17 |  | 1→+5V，2→GND |
 | C18 |  | 1→+5V，2→GND |
 | C19 |  | 1→QI_5V，2→GND |
+| C20 |  | 1→MIC_VDD，2→GND |
 | D1 | TVS：插反 / 过压保护 | 1→+12V，2→GND |
 | D2 | USB 供电二极管（防倒灌） | 1→+5V，2→VBUS |
 | F1 | 自恢复保险丝 | 1→VIN_RAW，2→+12V |
@@ -33,7 +34,7 @@
 | J7 | 磁编码器（测转角） | 1→+3V3，2→GND，3→ENC_CS，4→ENC_CLK，5→ENC_DO |
 | J8 | 指纹模块（R502 类） | 1→+3V3，2→GND，3→FP_RXD，4→FP_TXD，5→FP_IRQ，6→+3V3 |
 | J9 | 挂坠无线充发射模块 | 1→QI_5V，2→GND，3→QI_ST_RAW |
-| J10 | 碗沿板：4 颗麦克风 + 状态灯 + 静音红灯 | 1→+5V，10→GND，2→GND，3→MIC_VDD，4→MUTE_LED，5→I2S_BCLK，6→I2S_WS，7→MIC_D0，8→MIC_D1，9→RIM_LED |
+| J10 | 碗沿板：4 颗麦克风 + 状态灯 + 静音红灯 | 1→+5V，10→GND，2→GND，3→MIC_VDD，4→MUTE_LED，5→M_BCLK，6→M_WS，7→MIC_D0，8→MIC_D1，9→RIM_LED |
 | J11 | 滑环：5V / 地（去球里） | 1→+5V，2→+5V，3→GND，4→GND |
 | J12 | 滑环：声音、串口（去球里） | 1→I2S_BCLK，2→I2S_WS，3→MIC_D0，4→MIC_D1，5→SPK_DATA，6→P4_TX，7→P4_RX，8→P4_SYNC |
 | L1 | 降压电感 | 1→SW，2→+5V |
@@ -67,3 +68,4 @@
 | U4 | 碗沿灯数据 3.3V → 5V | 1→GND，2→LED_DATA，3→GND，4→LED_Y，5→+5V |
 | U5 | I2S 功放 3W | 1→SPK_DATA，10→SPK_N，11→GND，14→I2S_WS，15→GND，16→I2S_BCLK，17→GND，3→GND，4→AMP_SDM，7→+5V，8→+5V，9→SPK_P |
 | U6 | 云台电机三相驱动 | 1→MOT_U，10→PH_W，11→MOT_W，12→MOT_EN，13→MOT_FAULT，14→MOT_STBY，15→MOT_V，16→MOT_EN，17→GND，2→MOT_EN，3→PH_U，4→GND，5→+5V，6→GND，7→PH_V，8→GND，9→GND |
+| U7 | 麦克风时钟缓冲：由 MIC_VDD 供电，静音时一起断电 | 1→I2S_BCLK，2→GND，3→I2S_WS，4→M_WS，5→MIC_VDD，6→M_BCLK |

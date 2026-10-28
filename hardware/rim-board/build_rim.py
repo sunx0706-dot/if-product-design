@@ -2,17 +2,17 @@
 
 一圈环形板（内径 154 mm、外径 163 mm），卡在底座碗沿口唇的下面，4 层板：
   正面（朝上）：24 颗 WS2812B-2020 状态灯（照进碗沿外侧的导光圈）+ 正前方一颗静音红灯
-  背面（朝下）：4 颗 I2S 数字麦克风（ICS-43434，声音从碗沿顶上的小孔 → 板上的孔 → 麦克风）+ 时钟缓冲
-  内层 1：整层地    内层 2：一圈圈同心的环线（麦克风电源、时钟、数据，5V），各元件打孔接上来
+  背面（朝下）：4 颗 I2S 数字麦克风（ICS-43434，声音从碗沿顶上的小孔 → 板上的孔 → 麦克风）
+  内层 1：整层地    内层 2：一圈圈同心的环线（麦克风电源、时钟、数据、静音灯、5V），各元件打孔接上来
 后面伸出一个小舌头放排线插座，排线接底座主板的 J10。
 
-硬件静音：麦克风和它的时钟缓冲都由 MIC_VDD 供电，MIC_VDD 直接来自底座上的静音拨动开关；
-拨到静音，麦克风断电，时钟也送不进去（缓冲芯片断电时输入端不倒灌）。红灯也直接接在开关上，软件改不了。
+硬件静音：麦克风由 MIC_VDD 供电，MIC_VDD 直接来自底座上的静音拨动开关；麦克风的时钟先经过底座主板上的缓冲芯片
+（也由 MIC_VDD 供电），拨到静音时麦克风断电、时钟也送不进来。红灯也直接接在开关上，软件改不了。
+所有线都由脚本按固定规律画（环太细，自动布线绕不过来）。
 
 用法（需要 KiCad 7 自带的 python3）：
-  python3 build_rim.py             # 生成 rim_board.kicad_pcb 和 rim_board.dsn
-  （用 freerouting 布 rim_board.dsn，得到 rim_board.ses）
-  python3 finish_rim.py rim_board.ses
+  python3 build_rim.py             # 生成 rim_board.kicad_pcb（放元件 + 画好全部的线）
+  python3 finish_rim.py            # 出生产文件
 """
 import importlib.util
 import math
@@ -31,8 +31,6 @@ TAB_R, TAB_HALF = 84.6, 7.5       # 后面插座的小舌头：外半径、半�
 R_LED, R_MIC = 80.0, 79.3         # 灯珠中心、麦克风中心（麦克风的进声孔在中心外 0.71 mm，正好对着碗沿上的小孔 r = 80 mm）
 # 方向：y 正 = 背面（插座），y 负 = 正面（红灯）
 MIC_ANGLES = (45, 135, 225, 315)
-BUSES = [(77.6, 'MIC_VDD', 0.3), (78.05, 'M_BCLK', 0.2), (78.5, 'M_WS', 0.2), (78.95, 'MIC_D0', 0.2), (79.4, 'MIC_D1', 0.2),
-         (80.85, '+5V', 0.4)]          # 让开 r = 80 mm 那一圈：麦克风的进声孔在那里
 N_LED = 24
 
 
@@ -108,6 +106,135 @@ def route_leds(B, leds):
             B.track(arc(r1, a1, mid) + arc(rn, mid, an), net, 0.2)
 
 
+# 内层 2 上的环线半径。间距 0.43 mm：任何一根环线半径上打的小过孔（0.35 mm）都和相邻环线保持安全距离，
+# 所以每个焊盘只要「背面拉一小段线 → 在自己那根环线的半径上打孔」就接上了，线和线永远不交叉。
+LANE = {'MIC_VDD': 77.55, 'M_BCLK': 77.98, 'M_WS': 78.41, 'DATA': 78.84, 'MUTE_LED': 79.27}
+LANE_W = 0.15
+R_5V = 80.85           # 5V 环线（0.4 mm 宽）
+GAP_R = 79.95          # 静音线和 5V 环线中间的空当：地过孔、跳到正面的过孔放在这个半径上
+D0_MICS = (45, 315)    # MIC_D0 往插座右边（角度减小）走，接这两颗；MIC_D1 往左边走，接 135° 和 225°
+
+
+def lane_r(net):
+    return LANE['DATA'] if net in ('MIC_D0', 'MIC_D1') else LANE[net]
+
+
+def pad_polar(B, ref, num, near=None):
+    fp = B.b.FindFootprintByReference(ref)
+    for p in fp.Pads():
+        if p.GetNumber() == num:
+            r, a = to_polar(p)
+            if near is not None:
+                a = near + ((a - near + 180) % 360 - 180)
+            return r, a
+    raise KeyError((ref, num))
+
+
+def pad_net(B, ref, num):
+    return B.b.FindFootprintByReference(ref).FindPadByNumber(num).GetNetname()
+
+
+def lanes(B):
+    """内层 2 的环线。时钟、麦克风电源整圈；两根数据线共用一圈，在插座处断开各走一边；静音线从插座往左绕半圈到正前方。"""
+    def arc_lane(r, a0, a1, net, w=LANE_W):
+        n = max(2, int(abs(a1 - a0) / 0.5))
+        B.track([polar(r, a0 + (a1 - a0) * i / n) for i in range(n + 1)], net, w, pcbnew.In2_Cu)
+    for net in ('MIC_VDD', 'M_BCLK', 'M_WS'):
+        arc_lane(LANE[net], 0, 360, net)
+    arc_lane(R_5V, 0, 360, '+5V', 0.4)
+    a0 = pad_polar(B, 'J1', '7')[1]
+    a1 = pad_polar(B, 'J1', '8')[1]
+    assert a0 < a1
+    arc_lane(LANE['DATA'], a0, -45, 'MIC_D0')
+    arc_lane(LANE['DATA'], a1, 225, 'MIC_D1')
+    arc_lane(LANE['MUTE_LED'], pad_polar(B, 'J1', '4')[1], MUTE_END, 'MUTE_LED')
+
+
+MUTE_END = 274.0       # 静音线在内层 2 上的终点（正前方偏右一点），从这里打孔上到正面接电阻
+
+
+def route_rest(B):
+    """插座、麦克风、电阻电容到环线的连接。"""
+    def T(pts, net, layer=pcbnew.B_Cu, w=0.15):
+        B.track([polar(r, a) for r, a in pts], net, w, layer)
+
+    def via(r, a, net, size=0.35, drill=0.2):
+        B.via(*polar(r, a), net, drill=drill, size=size)
+
+    # 插座 J1（背面舌头上）：每根脚沿径向往里拉到自己的环线，在那个半径上打孔
+    for num in map(str, range(1, 11)):
+        r, a = pad_polar(B, 'J1', num)
+        net = pad_net(B, 'J1', num)
+        if net == 'RIM_LED':                       # 灯的数据：打孔到正面，沿舌头外侧绕到第一颗灯的「数据进」
+            T([(r, a), (83.55, a)], net)
+            via(83.55, a, net, 0.5, 0.3)
+            d_r, d_a = pad_polar(B, 'D1', '3')
+            pts = [(82.7, a - (a - 86.0) * i / 30) for i in range(31)]
+            T([(83.55, a)] + pts + [(80.95, 84.75), (d_r, 84.35), (d_r, d_a)], net, pcbnew.F_Cu)
+            continue
+        if net == 'GND':
+            T([(r, a), (GAP_R, a)], net, w=0.3)
+            via(GAP_R, a, net, 0.5, 0.3)
+            continue
+        if net == '+5V':
+            T([(r, a), (R_5V, a)], net, w=0.3)
+            via(R_5V, a, net, 0.5, 0.3)
+            continue
+        T([(r, a), (lane_r(net), a)], net)
+        via(lane_r(net), a, net)
+    # 5V 储能电容：5V 焊盘外侧打孔到 5V 环线；地焊盘靠背面铺地
+    (r1, a1), (r2, a2) = pad_polar(B, 'C1', '1'), pad_polar(B, 'C1', '2')
+    av = a1 + math.copysign(1.1, a1 - a2)
+    T([(r1, a1), (R_5V, av)], '+5V', w=0.3)
+    via(R_5V, av, '+5V', 0.5, 0.3)
+    # 数据线下拉电阻：一端往里打孔到数据环线，另一端靠铺地
+    for ref in ('R1', 'R2'):
+        r, a = pad_polar(B, ref, '1')
+        T([(r, a), (LANE['DATA'], a)], pad_net(B, ref, '1'))
+        via(LANE['DATA'], a, pad_net(B, ref, '1'))
+    # 4 颗麦克风。焊盘：内排 1 WS / 6 数据 / 5 电源，外排 2 左右声道 / 4 BCLK，外面一圈 3 是进声孔周围的地
+    for i, m in enumerate(MIC_ANGLES):
+        ref = f'MK{i + 1}'
+        P = {n: pad_polar(B, ref, n, m) for n in '123456'}
+        s = math.copysign(1, P['1'][1] - m)       # WS、左右声道在这一边（s），BCLK、电源在另一边
+        # 6 数据：从两排焊盘正中间往外拉，正好落在数据环线上
+        r, a = P['6']
+        T([(r, a), (LANE['DATA'], m)], pad_net(B, ref, '6'))
+        via(LANE['DATA'], m, pad_net(B, ref, '6'))
+        # 1 WS：沿内排往外侧走出麦克风，再斜上到 WS 环线
+        r, a = P['1']
+        T([(r, a), (r, m + s * 1.6), (LANE['M_WS'], m + s * 1.95)], 'M_WS')
+        via(LANE['M_WS'], m + s * 1.95, 'M_WS')
+        # 5 电源：往里斜下到电源环线
+        r, a = P['5']
+        T([(r, a), (LANE['MIC_VDD'], m - s * 1.6)], 'MIC_VDD')
+        via(LANE['MIC_VDD'], m - s * 1.6, 'MIC_VDD')
+        # 4 BCLK：沿外排往外侧走出麦克风，再斜下到 BCLK 环线
+        r, a = P['4']
+        T([(r, a), (r, m - s * 1.5), (LANE['M_BCLK'], m - s * 2.4)], 'M_BCLK')
+        via(LANE['M_BCLK'], m - s * 2.4, 'M_BCLK')
+        # 去耦电容（WS 那一边）：电源焊盘往里打孔到电源环线，地焊盘靠铺地
+        c = f'C{3 + i}'
+        cv = [n for n in '12' if pad_net(B, c, n) == 'MIC_VDD'][0]
+        cr, ca = pad_polar(B, c, cv, m)
+        T([(cr, ca), (LANE['MIC_VDD'], ca)], 'MIC_VDD')
+        via(LANE['MIC_VDD'], ca, 'MIC_VDD')
+        # 2 左右声道：接地的直接连到进声孔那圈地上；接电源的往外打孔到正面，斜着下来接电容的电源过孔
+        r, a = P['2']
+        lr = pad_net(B, ref, '2')
+        if lr == 'GND':
+            T([(r, a), (80.01 - 0.47, m + s * math.degrees(0.47 / 79.54))], lr)
+        else:
+            T([(r, a), (r, m + s * 1.0), (GAP_R, m + s * 1.6)], lr)
+            via(GAP_R, m + s * 1.6, lr)
+            T([(GAP_R, m + s * 1.6), (LANE['MIC_VDD'], ca)], lr, pcbnew.F_Cu)
+    # 静音红灯：环线终点打孔上来 → 电阻 → 灯 → 地（正面铺地）
+    via(LANE['MUTE_LED'], MUTE_END, 'MUTE_LED')
+    rr = sorted((pad_polar(B, 'R3', n, 270) + (n,) for n in '12'), key=lambda t: -t[1])
+    T([(LANE['MUTE_LED'], MUTE_END), rr[0][:2]], 'MUTE_LED', pcbnew.F_Cu, 0.2)
+    T([rr[1][:2], pad_polar(B, 'D25', '2', 270)], 'MUTE_LED_K', pcbnew.F_Cu, 0.2)
+
+
 def place_on(B, lib, name, ref, value, x, y, rot, pads, lcsc='', mpn='', bottom=False):
     fp = B.place(lib, name, ref, value, x, y, rot, pads, lcsc, mpn)
     if bottom:
@@ -123,40 +250,39 @@ def tangent_rot(deg):
 
 def build():
     B = Builder()
+    ds = B.b.GetDesignSettings()
+    ds.m_ViasMinSize = MM(0.35)          # 环线之间的小过孔 0.35 / 0.2 mm（嘉立创 4 层板可做）
+    ds.m_ViasMinAnnularWidth = MM(0.075)
     outer, inner = edge(B)
     # 内层 2：同心环线（环太细，自动布线绕不过来，所以这些长线由脚本直接画成圆）
-    for r, net, w in BUSES:
-        pts = [polar(r, i) for i in range(0, 361)]
-        B.track(pts, net, w, pcbnew.In2_Cu)
 
     # 背面舌头上的排线插座（立式，排线从下面插，接底座主板 J10）
     cx, cy = 0.0, 81.0
     place_on(B, 'Connector_JST', 'JST_SH_BM10B-SRSS-TB_1x10-1MP_P1.00mm_Vertical', 'J1', 'TO BASE', cx, cy, 180,
-             {'1': '+5V', '2': 'GND', '3': 'MIC_VDD', '4': 'MUTE_LED', '5': 'I2S_BCLK', '6': 'I2S_WS', '7': 'MIC_D0',
+             {'1': '+5V', '2': 'GND', '3': 'MIC_VDD', '4': 'MUTE_LED', '5': 'M_BCLK', '6': 'M_WS', '7': 'MIC_D0',
               '8': 'MIC_D1', '9': 'RIM_LED', '10': 'GND'}, '', 'SH1.0 10P 立贴', bottom=True)
-    base.cap(B, 'C1', '10uF', *polar(79.0, 90), tangent_rot(90), '+5V')
-
-    # 时钟缓冲（背面）：由 MIC_VDD 供电，静音时一起断电
-    x, y = polar(79.3, 76)
-    place_on(B, 'Package_TO_SOT_SMD', 'SOT-363_SC-70-6', 'U1', '74LVC2G34', x, y, tangent_rot(76),
-             {'1': 'I2S_BCLK', '2': 'GND', '3': 'I2S_WS', '4': 'M_WS', '5': 'MIC_VDD', '6': 'M_BCLK'}, '', 'SN74LVC2G34DCKR', bottom=True)
-    x, y = polar(79.3, 72.5)
-    place_on(B, 'Capacitor_SMD', 'C_0402_1005Metric', 'C2', '100nF', x, y, tangent_rot(72.5), {'1': 'MIC_VDD', '2': 'GND'},
-             'C1525', '0402 100nF 16V', bottom=True)
-    for i, (net, deg) in enumerate((('MIC_D0', 107), ('MIC_D1', 110.5))):
-        x, y = polar(79.3, deg)
+    # 5V 储能电容（背面，插座左边）
+    place_on(B, 'Capacitor_SMD', 'C_0805_2012Metric', 'C1', '10uF', *polar(80.3, 102.5), tangent_rot(102.5),
+             {'1': '+5V', '2': 'GND'}, 'C15850', '0805 10µF 25V', bottom=True)
+    # 数据线下拉电阻：各放在自己那一半数据环线上（MIC_D0 在插座右边，MIC_D1 在左边）
+    for i, (net, deg) in enumerate((('MIC_D0', 77.0), ('MIC_D1', 106.5))):
+        x, y = polar(79.75, deg)
         place_on(B, 'Resistor_SMD', 'R_0402_1005Metric', f'R{i + 1}', '100k', x, y, tangent_rot(deg), {'1': net, '2': 'GND'},
                  'C25741', '0402 100kΩ 1%', bottom=True)
 
     # 4 颗麦克风（背面）：两两一组共用一根数据线，一颗设成左声道、一颗右声道
     for i, deg in enumerate(MIC_ANGLES):
-        data = 'MIC_D0' if i < 2 else 'MIC_D1'
-        lr = 'GND' if i % 2 == 0 else 'MIC_VDD'
+        data = 'MIC_D0' if deg in D0_MICS else 'MIC_D1'
+        lr = 'GND' if i % 2 == 0 else 'MIC_VDD'          # 每根数据线上一颗左声道（接地）、一颗右声道（接电源）
         x, y = polar(R_MIC, deg)
-        place_on(B, 'Sensor_Audio', 'InvenSense_ICS-43434-6_3.5x2.65mm', f'MK{i + 1}', 'ICS-43434', x, y, tangent_rot(deg) + 180,
-                 {'1': 'M_WS', '2': lr, '3': 'GND', '4': 'M_BCLK', '5': 'MIC_VDD', '6': data}, '', 'ICS-43434', bottom=True)
-        x, y = polar(R_MIC, deg + 3.2)
-        place_on(B, 'Capacitor_SMD', 'C_0402_1005Metric', f'C{3 + i}', '100nF', x, y, tangent_rot(deg + 3.2),
+        fp = place_on(B, 'Sensor_Audio', 'InvenSense_ICS-43434-6_3.5x2.65mm', f'MK{i + 1}', 'ICS-43434', x, y,
+                      tangent_rot(deg) + 180, {'1': 'M_WS', '2': lr, '3': 'GND', '4': 'M_BCLK', '5': 'MIC_VDD', '6': data},
+                      '', 'ICS-43434', bottom=True)
+        for pad in fp.Pads():                  # 地焊盘挤在别的焊盘中间，直接整块连到铺地（不用十字花）
+            if pad.GetNetname() == 'GND':
+                pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+        x, y = polar(R_MIC, deg - 4.2)
+        place_on(B, 'Capacitor_SMD', 'C_0402_1005Metric', f'C{3 + i}', '100nF', x, y, tangent_rot(deg - 4.2),
                  {'1': 'MIC_VDD', '2': 'GND'}, 'C1525', '0402 100nF 16V', bottom=True)
 
     # 24 颗状态灯（正面），从插座右边开始顺时针串起来。
@@ -176,13 +302,20 @@ def build():
         leds.append((deg, pads))
     route_leds(B, leds)
 
-    # 静音红灯（正面、正前方，内圈）：电直接来自静音开关。它的线沿正面最内圈从插座那边绕过来
-    x, y = polar(78.2, -90)
-    B.place('LED_SMD', 'LED_0603_1608Metric', 'D25', 'RED', x, y, tangent_rot(-90), {'1': 'GND', '2': 'MUTE_LED_K'}, '', '0603 红色 LED')
-    x, y = polar(78.2, -93.5)
-    B.place('Resistor_SMD', 'R_0402_1005Metric', 'R3', '330', x, y, tangent_rot(-93.5), {'1': 'MUTE_LED_K', '2': 'MUTE_LED'},
-            '', '0402 330Ω 1%')
-    B.track([polar(77.55, a) for a in range(96, 264)], 'MUTE_LED', 0.2)
+    # 静音红灯（正面、正前方，内圈）：电直接来自静音开关，经内层 2 的静音线从插座那边绕过来
+    def front(ref, lib, name, val, deg, pads, mpn, first):
+        # 让 first 这个焊盘朝角度大的一边（朝电阻 / 静音线来的方向）
+        for flip in (0, 180):
+            fp = B.place(lib, name, ref, val, *polar(78.2, deg), tangent_rot(deg) + flip, pads, '', mpn)
+            if pad_polar(B, ref, first, 270)[1] > deg:
+                return
+            B.b.Remove(fp)
+            B.parts.pop()
+        raise RuntimeError(ref)
+    front('D25', 'LED_SMD', 'LED_0603_1608Metric', 'RED', 270.0, {'1': 'GND', '2': 'MUTE_LED_K'}, '0603 红色 LED', '2')
+    front('R3', 'Resistor_SMD', 'R_0402_1005Metric', '330', 272.8, {'1': 'MUTE_LED_K', '2': 'MUTE_LED'}, '0402 330Ω 1%', '2')
+    lanes(B)
+    route_rest(B)
 
     # 板子内外边缘各留 0.35 mm 不许走线（自动布线会贴着板边走）
     for ring_pts in (outer, inner):
@@ -228,18 +361,16 @@ def build():
         z.SetThermalReliefGap(MM(0.25))
         z.SetThermalReliefSpokeWidth(MM(0.35))
         B.b.Add(z)
-    B.text('IF RIM v0.1', *polar(79.25, -60), 1.0)
+    B.text('IF RIM v0.1', *polar(79.25, 0), 1.0)
+    for d in B.b.Drawings():
+        if isinstance(d, pcbnew.PCB_TEXT) and d.GetText().startswith('IF RIM'):
+            d.SetTextAngleDegrees(90)
     out = HERE / 'rim_board.kicad_pcb'
     B.b.Save(str(out))
     board = pcbnew.LoadBoard(str(out))
     board.BuildConnectivity()
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     board.Save(str(out))
-    dsn = out.with_suffix('.dsn')
-    pcbnew.ExportSpecctraDSN(board, str(dsn))
-    text = dsn.read_text(encoding='utf-8')
-    text = text.replace('(layer In1.Cu\n      (type signal)', '(layer In1.Cu\n      (type power)')
-    dsn.write_text(text, encoding='utf-8')
     (HERE / 'parts.tsv').write_text('\n'.join('\t'.join(p) for p in B.parts), encoding='utf-8')
     print('saved', out.name, len(B.parts), 'parts')
 

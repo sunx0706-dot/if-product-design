@@ -195,8 +195,13 @@ def links(B):
             {'1': 'I2S_BCLK', '2': 'I2S_WS', '3': 'MIC_D0', '4': 'MIC_D1', '5': 'SPK_DATA', '6': 'P4_TX', '7': 'P4_RX', '8': 'P4_SYNC'},
             '', 'SH1.0 8P 卧贴')
     B.place(JST, 'JST_SH_SM10B-SRSS-TB_1x10-1MP_P1.00mm_Horizontal', 'J10', 'RIM', 29.0, -17.0, 90,
-            {'1': '+5V', '2': 'GND', '3': 'MIC_VDD', '4': 'MUTE_LED', '5': 'I2S_BCLK', '6': 'I2S_WS',
+            {'1': '+5V', '2': 'GND', '3': 'MIC_VDD', '4': 'MUTE_LED', '5': 'M_BCLK', '6': 'M_WS',
              '7': 'MIC_D0', '8': 'MIC_D1', '9': 'RIM_LED', '10': 'GND'}, '', 'SH1.0 10P 卧贴')
+    # 麦克风时钟缓冲：由 MIC_VDD 供电。拨到静音时它和麦克风一起断电，球里送来的时钟到这里就停了，
+    # 麦克风不会经过时钟线被「偷偷」供上电（74LVC 断电时输入端不倒灌）
+    B.place('Package_TO_SOT_SMD', 'SOT-363_SC-70-6', 'U7', '74LVC2G34', 23.5, -21.5, 0,
+            {'1': 'I2S_BCLK', '2': 'GND', '3': 'I2S_WS', '4': 'M_WS', '5': 'MIC_VDD', '6': 'M_BCLK'}, '', '74LVC2G34GW')
+    cap(B, 'C20', '100nF', 23.5, -24.5, 0, 'MIC_VDD')
 
 
 HOLES = [(37.5 * math.cos(math.radians(a)), 37.5 * math.sin(math.radians(a))) for a in (-125, 35, 145)]

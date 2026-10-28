@@ -5,7 +5,6 @@
 | 元件 | 作用 | 引脚 → 网络 |
 | --- | --- | --- |
 | C1 | 5V 储能 | 1→+5V，2→GND |
-| C2 |  | 1→MIC_VDD，2→GND |
 | C3 |  | 1→MIC_VDD，2→GND |
 | C4 |  | 1→MIC_VDD，2→GND |
 | C5 |  | 1→MIC_VDD，2→GND |
@@ -35,12 +34,11 @@
 | D23 |  | 1→RL23，2→GND，3→RL22，4→+5V |
 | D24 |  | 2→GND，3→RL23，4→+5V |
 | D25 | 静音红灯：电直接来自静音开关 | 1→GND，2→MUTE_LED_K |
-| J1 | 排线插座：接底座主板 J10 | 1→+5V，10→GND，2→GND，3→MIC_VDD，4→MUTE_LED，5→I2S_BCLK，6→I2S_WS，7→MIC_D0，8→MIC_D1，9→RIM_LED |
-| MK1 | 麦克风 1（左，数据线 0） | 1→M_WS，2→GND，3→GND，4→M_BCLK，5→MIC_VDD，6→MIC_D0 |
-| MK2 | 麦克风 2（右，数据线 0） | 1→M_WS，2→MIC_VDD，3→GND，4→M_BCLK，5→MIC_VDD，6→MIC_D0 |
-| MK3 | 麦克风 3（左，数据线 1） | 1→M_WS，2→GND，3→GND，4→M_BCLK，5→MIC_VDD，6→MIC_D1 |
-| MK4 | 麦克风 4（右，数据线 1） | 1→M_WS，2→MIC_VDD，3→GND，4→M_BCLK，5→MIC_VDD，6→MIC_D1 |
+| J1 | 排线插座：接底座主板 J10 | 1→+5V，10→GND，2→GND，3→MIC_VDD，4→MUTE_LED，5→M_BCLK，6→M_WS，7→MIC_D0，8→MIC_D1，9→RIM_LED |
+| MK1 | 麦克风 1（45°，左声道，数据线 0） | 1→M_WS，2→GND，3→GND，4→M_BCLK，5→MIC_VDD，6→MIC_D0 |
+| MK2 | 麦克风 2（135°，右声道，数据线 1） | 1→M_WS，2→MIC_VDD，3→GND，4→M_BCLK，5→MIC_VDD，6→MIC_D1 |
+| MK3 | 麦克风 3（225°，左声道，数据线 1） | 1→M_WS，2→GND，3→GND，4→M_BCLK，5→MIC_VDD，6→MIC_D1 |
+| MK4 | 麦克风 4（315°，右声道，数据线 0） | 1→M_WS，2→MIC_VDD，3→GND，4→M_BCLK，5→MIC_VDD，6→MIC_D0 |
 | R1 | 数据线下拉 | 1→MIC_D0，2→GND |
 | R2 | 数据线下拉 | 1→MIC_D1，2→GND |
 | R3 | 红灯限流 | 1→MUTE_LED_K，2→MUTE_LED |
-| U1 | 麦克风时钟缓冲（由 MIC_VDD 供电，静音时一起断电） | 1→I2S_BCLK，2→GND，3→I2S_WS，4→M_WS，5→MIC_VDD，6→M_BCLK |
