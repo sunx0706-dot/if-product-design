@@ -116,90 +116,177 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     return h < dens ? 120 + 135 * hash(gx, gy, seed + 1) : 0;
   }
 
-  // ---- 十五个镜头：bg = 弧线上面的背景，disk = 圆里面（d = 离弧线多深，a = 绕圆心的角度），deco = 叠上去的线条 ----
-  const R5 = rng(5), CRATERS = [...Array(26)].map(() => [AX + (R5() - 0.5) * 1800, ATOP + R5() * 420, 12 + R5() * 60]);
-  const R6 = rng(9), SPOTS = [[820, 760, 16], [1110, 700, 9], [1180, 735, 6], [690, 820, 11]];
+  // ---- 十五个镜头的「材质」：每个都按真的打光来算 ----
+  // h = 表面高低（凹凸），alb = 本身的颜色，emit = 自己发的光，mat = 材质（凹凸多深、高光多亮多尖、是不是金属），
+  // bg = 弧线上面的背景。整个圆当成一个很大的球面：越靠近弧线，表面越往上翻，背光在边上亮出一道光边（参考片里每个镜头都有）。
+  const R5 = rng(5), CRATERS = [...Array(34)].map(() => [AX + (R5() - 0.5) * 1900, ATOP + R5() * 440, 10 + R5() * 70]);
+  const SPOTS = [[820, 760, 16], [1110, 700, 9], [1180, 735, 6], [690, 820, 11]];
   const R7 = rng(21), CELLS = [...Array(300)].map(() => [R7() * 1920, ATOP - 40 + R7() * 460]);
   const R8 = rng(33), NODES = [...Array(70)].map(() => [R8() * 1920, ATOP + 30 + R8() * 400]);
+  const R9 = rng(55), TRACES = [...Array(40)].map(() => {               // 电路板走线：横竖折线 + 末端焊盘
+    let x = R9() * 1920, y = ATOP + 20 + R9() * 420; const p = [[x, y]];
+    for (let s = 0; s < 3; s++) { if (s % 2) y += (R9() - 0.3) * 160; else x += (R9() - 0.5) * 360; p.push([x, y]); }
+    return p;
+  });
+  const MKEY = [[-28, 26], [-28, -26], [22, -26], [22, 14], [-12, 14], [-12, -10], [8, -10]];   // 回纹的一个单元
+  function segDist(px, py, ax, ay, bx, by) {
+    const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1)));
+    return Math.hypot(px - ax - t * vx, py - ay - t * vy);
+  }
+  const CG = 90, CGRID = new Map();                   // 细胞中心按 90 px 的格子分好，找最近的只看附近 9 格
+  CELLS.forEach(p => { const k = Math.floor(p[0] / CG) + ',' + Math.floor(p[1] / CG); (CGRID.get(k) || CGRID.set(k, []).get(k)).push(p); });
+  function cellDist(x, y) {                          // 离最近的细胞中心、第二近的细胞中心多远（细胞壁 = 两者差很小的地方）
+    let d1 = 1e9, d2 = 1e9;
+    const gx = Math.floor(x / CG), gy = Math.floor(y / CG);
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      const list = CGRID.get((gx + ox) + ',' + (gy + oy));
+      if (list) for (const [cx, cy] of list) { const q = (x - cx) * (x - cx) + (y - cy) * (y - cy); if (q < d1) { d2 = d1; d1 = q; } else if (q < d2) d2 = q; }
+    }
+    return [Math.sqrt(d1), Math.sqrt(d2)];
+  }
+  function maskFromDraw(draw) {                      // 先用画线的方式画一张黑白图，算材质时直接查
+    const c = document.createElement('canvas'); c.width = 1920; c.height = 1080;
+    const g = c.getContext('2d'); g.fillStyle = g.strokeStyle = '#fff'; draw(g);
+    const data = g.getImageData(0, 0, 1920, 1080).data;
+    return (x, y) => data[((Math.max(0, Math.min(1079, y | 0))) * 1920 + Math.max(0, Math.min(1919, x | 0))) * 4] / 255;
+  }
+  let traceLookup = null;
+  const LIGHT = (() => { const v = [-0.5, -0.62, 0.6], l = Math.hypot(...v); return v.map(c => c / l); })();
+
   const SHOTS = [
-    { // 太阳：橙色的米粒组织、边缘变暗、几个黑子
-      bg: (x, y, d) => { const g = Math.exp(Math.min(0, d) / 26); return [8 + 230 * g, 5 + 90 * g, 8 + 20 * g]; },
-      disk: (x, y, d) => {
-        const limb = clamp01(d / 260), gr = fbm(x / 9, y / 9, 2, 3);
-        let c = mix([150, 45, 8], [255, 175, 50], 0.35 + 0.45 * limb + 0.25 * (gr - 0.5));
-        for (const [sx, sy, r] of SPOTS) { const q = Math.hypot(x - sx, y - sy) / r; if (q < 2.2) c = mix(c, [40, 12, 4], clamp01(1.3 - q * 0.6)); }
-        return c;
+    { // 太阳：自己发光的米粒组织，边缘变暗，几个黑子，边上一圈日冕
+      mat: { bump: 0, emitOnly: true, bloom: 0.55, dof: 0.6 },
+      bg: (x, y, d) => { const g = Math.exp(Math.min(0, d) / 30), f = Math.exp(Math.min(0, d) / 120); return [6 + 255 * g + 60 * f, 4 + 110 * g + 20 * f, 6 + 30 * g]; },
+      emit: (x, y, d) => {
+        const limb = Math.pow(clamp01(d / 320), 0.45), gr = fbm(x / 7, y / 7, 2, 4), cellv = Math.pow(1 - Math.abs(2 * fbm(x / 14, y / 14, 3, 3) - 1), 3);
+        let c = mix([96, 20, 2], [255, 138, 28], clamp01(0.2 + 0.62 * limb + 0.3 * (gr - 0.5) + 0.18 * cellv));
+        for (const [sx, sy, r] of SPOTS) { const q = Math.hypot(x - sx, y - sy) / r; if (q < 2.4) c = mix(c, q < 1 ? [25, 8, 2] : [120, 40, 8], clamp01(1.4 - q * 0.6)); }
+        return c.map(v => v * 0.92);
       } },
-    { // 月亮：灰色的月面和环形山
+    { // 月亮：灰色月面，环形山（碗形凹下去、边上一圈凸起），光从左边斜着打，阴影很长
+      mat: { bump: 200, spec: 0.03, shin: 8, amb: 0.1, light: [-0.86, -0.3, 0.42], rim: 0.15, dof: 0.8 },
       bg: (x, y) => { const s = stars(x, y, 3); return [s * 0.8, s * 0.8, s]; },
-      disk: (x, y, d) => {
-        let g = 70 + 110 * (0.6 * fbm(x / 70, y / 70, 3) + 0.4 * fbm(x / 12, y / 12, 4, 3)) * (0.75 + 0.25 * clamp01(d / 200));
-        for (const [cx, cy, r] of CRATERS) { const q = Math.hypot(x - cx, y - cy) / r; if (q < 1.15) g += q < 0.92 ? -26 * (1 - q) : 34 * (1 - Math.abs(q - 1) * 7); }
-        return [g, g, g * 1.04];
-      } },
-    { // 火：烧黑的木炭，裂缝里透出火光
-      bg: (x, y, d) => { const g = Math.exp(Math.min(0, d) / 40) * (0.6 + 0.4 * fbm(x / 40, y / 30, 8)); return [20 + 160 * g, 8 + 50 * g, 6]; },
-      disk: (x, y) => { const rid = 1 - Math.abs(2 * fbm(x / 34, y / 34, 5) - 1), k = Math.pow(rid, 7); return mix([18, 13, 12], [255, 120, 30], k * 1.3); } },
-    { // 陶器：赤陶的口沿，一圈回纹
-      bg: () => [14, 11, 10],
-      disk: (x, y) => { const n = fbm(x / 16, y / 16, 6); const c = mix([150, 70, 44], [205, 112, 76], n); return hash(x >> 1, y >> 1, 7) < 0.02 ? mix(c, [60, 30, 20], 0.6) : c; },
-      deco: () => meander() },
-    { // 车轮：木纹、辐条、铁箍
+      h: (x, y) => {
+        let h = 0.5 * fbm(x / 90, y / 90, 3) + 0.06 * fbm(x / 14, y / 14, 4, 3);
+        for (const [cx, cy, r] of CRATERS) { const q = Math.hypot(x - cx, y - cy) / r; if (q < 1.6) h += q < 1 ? -0.3 * (1 - q * q) : 0.14 * Math.exp(-Math.pow((q - 1) / 0.25, 2)); }
+        return h;
+      },
+      alb: (x, y) => { const g = 120 + 70 * fbm(x / 160, y / 160, 6) - 30 * fbm(x / 20, y / 20, 7, 2); return [g, g * 0.99, g * 0.97]; } },
+    { // 火：烧黑开裂的木炭，裂缝里透出橙红的火光
+      mat: { bump: 90, spec: 0.25, shin: 30, amb: 0.06, rim: 0.4, rimCol: [255, 120, 40], bloom: 0.5, dof: 0.9 },
+      bg: (x, y, d) => { const g = Math.exp(Math.min(0, d) / 60) * (0.5 + 0.5 * fbm(x / 60, y / 40, 8)); return [14 + 180 * g, 6 + 60 * g, 4 + 10 * g]; },
+      h: (x, y) => fbm(x / 34, y / 34, 5) * 0.7 + 0.3 * fbm(x / 6, y / 6, 9, 2),
+      alb: () => [26, 20, 18],
+      emit: (x, y) => { const rid = 1 - Math.abs(2 * fbm(x / 34, y / 34, 5) - 1), k = Math.pow(rid, 9) * 2.4; return [255 * k, 95 * k * k, 20 * k * k * k]; } },
+    { // 陶器：赤陶的口沿，一圈压出来的黑色回纹，表面细细的颗粒和手指抹过的痕迹
+      mat: { bump: 70, spec: 0.12, shin: 14, amb: 0.22, rim: 0.35, rimCol: [255, 200, 160], dof: 0.7 },
+      bg: () => [16, 13, 12],
+      h: (x, y, d, a) => { let h = 0.6 * fbm(x / 5, y / 5, 6, 3) + 0.4 * fbm(a * 260, d / 30, 10, 3); const m = meanderMask(d, a); return h - 0.25 * m; },
+      alb: (x, y, d, a) => { const c = mix([150, 66, 40], [210, 116, 78], fbm(x / 30, y / 30, 11)); return mix(c, [34, 22, 18], meanderMask(d, a)); } },
+    { // 车轮：木头的纹理凹凸，辐条，最外面一圈铁箍
       light: true,
-      bg: (x, y) => mix([196, 210, 222], [232, 236, 238], y / 640),
-      disk: (x, y, d, a) => { const r = Math.sin(d / 5 + 9 * fbm(a * 400, d / 60, 11)) * 0.5 + 0.5; return mix([112, 66, 34], [178, 120, 72], r * 0.8 + 0.2 * fbm(x / 8, y / 8, 12, 2)); },
-      deco: () => { spokes(); arcStroke(0, 22, '#2b2622', 1); arcStroke(-10, 3, 'rgba(255,255,255,0.35)', 1); } },
-    { // 星盘：黄铜，刻着一圈圈刻度
-      bg: (x, y) => { const s = stars(x, y, 4, 0.0015); return [14 + s * 0.6, 20 + s * 0.6, 40 + s * 0.6]; },
-      disk: (x, y, d, a) => { const b = fbm(a * 900, d / 3, 13, 3); return mix([150, 110, 45], [236, 196, 110], 0.4 + 0.5 * b * (1 - clamp01(d / 500) * 0.4)); },
-      deco: () => { for (const dd of [28, 74, 150, 230]) arcStroke(dd, 2, 'rgba(60,40,10,0.75)', 1); ticks(28, 74, 2, 'rgba(60,40,10,0.8)', 10); } },
-    { // 钟：象牙白的表盘、刻度、罗马数字
+      mat: { bump: 120, spec: 0.18, shin: 20, amb: 0.25, rim: 0.3, dof: 0.6 },
+      bg: (x, y) => mix([186, 202, 216], [232, 236, 238], y / 640),
+      h: (x, y, d, a) => { const g = Math.sin(d / 4.5 + 10 * fbm(a * 400, d / 60, 11)) * 0.5 + 0.5; const sp = spokeMask(d, a); return 0.3 * g + 0.15 * fbm(x / 3, y / 3, 12, 2) + 0.5 * sp + (d < 24 ? 0.4 : 0); },
+      alb: (x, y, d, a) => { if (d < 24) return [52, 48, 46]; const g = Math.sin(d / 4.5 + 10 * fbm(a * 400, d / 60, 11)) * 0.5 + 0.5; const c = mix([96, 54, 26], [176, 116, 66], g); return mix(c, [120, 70, 34], spokeMask(d, a) * 0.6); },
+      metal: (x, y, d) => d < 24 },
+    { // 星盘：拉丝黄铜，刻着一圈圈刻度
+      mat: { bump: 60, spec: 1.1, shin: 60, amb: 0.12, metal: true, rim: 0.5, rimCol: [255, 220, 150], dof: 0.6 },
+      bg: (x, y) => { const s = stars(x, y, 4, 0.0015); return [12 + s * 0.6, 18 + s * 0.6, 36 + s * 0.6]; },
+      h: (x, y, d, a) => { let h = 0.1 * fbm(a * 3000, d / 2, 13, 2); for (const dd of [28, 74, 150, 230]) h -= 0.6 * Math.exp(-Math.pow((d - dd) / 1.6, 2)); if (d > 28 && d < 74 && Math.abs(((a * 180 / Math.PI) % 1 + 1) % 1 - 0.5) > 0.47) h -= 0.5; return h; },
+      alb: (x, y, d) => mix([150, 108, 42], [232, 190, 104], 0.5 + 0.4 * fbm(x / 80, y / 80, 14)) },
+    { // 钟：象牙白的珐琅表盘（很亮的高光），黑色刻度和罗马数字，外面一圈黄铜
       light: true,
-      bg: (x, y) => mix([228, 222, 210], [240, 236, 226], y / 640),
-      disk: (x, y) => { const n = fbm(x / 30, y / 30, 14, 3); return [244 - 10 * n, 238 - 10 * n, 226 - 12 * n]; },
-      deco: () => { ticks(14, 40, 6, '#2b2622', 30, 5); numerals(); arcStroke(0, 6, '#b49860', 1); } },
-    { // 透镜：深蓝的玻璃里是星空，一道反光
-      bg: () => [6, 6, 8],
-      disk: (x, y, d) => { const s = stars(x, y, 15, 0.006); const k = clamp01(d / 400); return [10 + 20 * k + s, 18 + 30 * k + s, 52 + 60 * k + s]; },
-      deco: () => { arcStroke(6, 14, '#0b0b0d', 1); arcStroke(-2, 2, 'rgba(220,230,255,0.7)', 1); glint(); } },
-    { // 蓝图：蓝底上的白色粉笔线
-      bg: () => [44, 92, 156],
-      disk: (x, y) => { const n = fbm(x / 50, y / 50, 16, 3); return [38 + 8 * n, 82 + 8 * n, 144 + 8 * n]; },
-      deco: () => chalk() },
-    { // 唱片：品红背景、黑胶上的一圈圈纹路和反光
-      bg: (x, y) => mix([150, 38, 108], [190, 60, 140], fbm(x / 200, y / 200, 17, 2)),
-      disk: (x, y, d, a) => { const gro = 0.5 + 0.5 * Math.sin(d * 1.9), sh = Math.exp(-Math.pow((a + 0.32) / 0.07, 2)) + 0.6 * Math.exp(-Math.pow((a - 0.25) / 0.05, 2)); const v = 10 + 8 * gro + 110 * sh * (0.6 + 0.4 * gro); return [v, v, v * 1.05]; } },
-    { // 地球：蓝色的海、陆地、云，边上一圈大气
-      bg: (x, y, d) => { const s = stars(x, y, 18); const g = Math.exp(Math.min(0, d) / 14); return [s * 0.8 + 60 * g, s * 0.8 + 150 * g, s + 255 * g]; },
-      disk: (x, y, d) => {
-        const land = fbm(x / 110, y / 110, 19), cl = fbm(x / 45 + 3, y / 30, 20);
-        let c = land > 0.56 ? mix([70, 104, 58], [150, 128, 88], fbm(x / 20, y / 20, 21, 2)) : mix([14, 48, 112], [30, 84, 150], fbm(x / 60, y / 60, 22));
-        if (cl > 0.55) c = mix(c, [245, 248, 252], clamp01((cl - 0.55) * 4));
-        return mix([90, 160, 255], c, clamp01(d / 30));
-      } },
-    { // 晶圆：一格格芯片，彩虹一样的反光
+      mat: { bump: 20, spec: 0.9, shin: 120, amb: 0.45, rim: 0.2, dof: 0.5 },
+      bg: (x, y) => mix([224, 218, 206], [240, 236, 226], y / 640),
+      h: (x, y, d) => (d < 8 ? 0.6 : 0) + 0.05 * fbm(x / 40, y / 40, 14, 2),
+      alb: (x, y, d) => (d < 8 ? [190, 152, 80] : [246, 240, 228]),
+      deco: () => { ticks(14, 40, 6, '#1f1b18', 30, 5); numerals(); } },
+    { // 透镜：深色玻璃，里面是失焦的星光（大小不一的光斑），一道长长的反光
+      mat: { bump: 0, emitOnly: true, bloom: 0.6, dof: 0 },
       bg: () => [5, 5, 7],
-      disk: (x, y, d, a) => { const c = hsv((((a * 520 + d * 0.7 + 140 * fbm(x / 120, y / 120, 23)) % 360) + 360) % 360, 0.55, 0.85); const gl = (x % 36 < 2.5 || y % 36 < 2.5) ? 0.35 : 1; return c.map(v => v * gl); } },
-    { // 电路板：绿色的板子、金色的走线
-      bg: () => [6, 24, 16],
-      disk: (x, y) => { const n = fbm(x / 14, y / 14, 24, 3); return [16 + 20 * n, 82 + 30 * n, 46 + 20 * n]; },
-      deco: () => traces() },
-    { // 神经网络：深色里一颗颗节点连起来，有光在走
+      emit: (x, y, d) => {
+        const k = clamp01(d / 420); let c = [6 + 14 * k, 10 + 24 * k, 30 + 54 * k];
+        const gx = Math.floor(x / 46), gy = Math.floor(y / 46);
+        for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+          const hx = gx + ox, hy = gy + oy;
+          if (hash(hx, hy, 40) > 0.35) continue;
+          const sx = (hx + hash(hx, hy, 41)) * 46, sy = (hy + hash(hx, hy, 42)) * 46, r = 3 + 16 * Math.pow(hash(hx, hy, 43), 3);
+          const q = Math.hypot(x - sx, y - sy) / r;
+          if (q < 1) { const tint = hash(hx, hy, 44); const b = (q > 0.82 ? 1 : 0.55) * (0.5 + 0.5 * tint); c = c.map((v, i) => v + b * [255, 236, 210][i] * (r > 8 ? 0.35 : 1)); }
+        }
+        const streak = Math.exp(-Math.pow(((x - 960) * 0.55 + (y - 820) * 0.83) / 40, 2)) * 0.35;
+        return c.map((v, i) => v + streak * [190, 210, 255][i]);
+      },
+      deco: () => { arcStroke(6, 14, '#0b0b0d', 1); arcStroke(-2, 2, 'rgba(220,230,255,0.75)', 1); } },
+    { // 蓝图：有纤维的蓝色纸，白色粉笔线
+      mat: { bump: 25, spec: 0.02, shin: 6, amb: 0.55, rim: 0.2, dof: 0.4 },
+      bg: (x, y) => { const n = fbm(x / 3, y / 9, 16, 2); return [44 + 10 * n, 92 + 10 * n, 156 + 10 * n]; },
+      h: (x, y) => fbm(x / 3, y / 9, 16, 2),
+      alb: (x, y) => { const n = fbm(x / 50, y / 50, 16, 3); return [40 + 10 * n, 86 + 10 * n, 150 + 10 * n]; },
+      deco: () => chalk() },
+    { // 唱片：品红色背景，黑胶上一圈圈纹路，光照上去是两道亮扇形
+      mat: { bump: 30, spec: 1.4, shin: 200, amb: 0.03, aniso: true, rim: 0.4, dof: 0.6 },
+      bg: (x, y) => mix([140, 30, 98], [196, 62, 142], fbm(x / 220, y / 220, 17, 2)),
+      h: (x, y, d) => 0.5 + 0.5 * Math.sin(d * 2.4) + 0.2 * fbm(x / 4, y / 4, 18, 2),
+      alb: () => [14, 14, 16] },
+    { // 地球：海、陆地、云；海面上一点太阳的反光，边上一圈蓝色大气
+      mat: { bump: 40, spec: 0.5, shin: 60, amb: 0.05, light: [-0.35, -0.55, 0.76], rim: 0.9, rimCol: [90, 170, 255], dof: 0.4 },
+      bg: (x, y, d) => { const s = stars(x, y, 18); const g = Math.exp(Math.min(0, d) / 16); return [s * 0.8 + 50 * g, s * 0.8 + 140 * g, s + 255 * g]; },
+      h: (x, y) => { const cl = fbm(x / 45 + 3, y / 30, 20); return cl > 0.55 ? 0.1 * (cl - 0.55) * 4 : 0; },
+      alb: (x, y) => {
+        const land = fbm(x / 110, y / 110, 19), cl = fbm(x / 45 + 3, y / 30, 20);
+        let c = land > 0.56 ? mix([62, 96, 50], [156, 132, 92], fbm(x / 20, y / 20, 21, 2)) : mix([8, 34, 88], [22, 66, 128], fbm(x / 60, y / 60, 22));
+        if (cl > 0.52) c = mix(c, [246, 248, 252], clamp01((cl - 0.52) * 4));
+        return c;
+      },
+      specMask: (x, y) => (fbm(x / 110, y / 110, 19) > 0.56 || fbm(x / 45 + 3, y / 30, 20) > 0.55 ? 0.05 : 1) },
+    { // 晶圆：一格格芯片，薄膜彩虹色随角度变，切割道是凹下去的
+      mat: { bump: 50, spec: 1.2, shin: 90, amb: 0.1, iridescent: true, rim: 0.5, dof: 0.6 },
+      bg: () => [5, 5, 7],
+      h: (x, y) => ((x % 36 < 2.5 || y % 36 < 2.5) ? 0 : 0.6) + 0.05 * fbm(x / 6, y / 6, 23, 2),
+      alb: () => [120, 120, 130] },
+    { // 电路板：绿色阻焊漆（有光泽），金色的铜走线和焊盘是凸起来的
+      mat: { bump: 60, spec: 0.6, shin: 50, amb: 0.15, rim: 0.4, dof: 0.6 },
+      bg: () => [6, 22, 14],
+      h: (x, y) => 0.6 * traceMask(x, y) + 0.08 * fbm(x / 5, y / 5, 24, 2),
+      alb: (x, y) => { const n = fbm(x / 30, y / 30, 24, 3); return mix([14 + 14 * n, 74 + 30 * n, 40 + 16 * n], [214, 172, 84], traceMask(x, y)); },
+      metal: (x, y) => traceMask(x, y) > 0.5 },
+    { // 神经网络：深色的底，一颗颗节点和连线在发光
+      mat: { bump: 0, emitOnly: true, bloom: 0.7, dof: 0.3 },
       bg: () => [4, 5, 9],
-      disk: (x, y, d) => { const n = fbm(x / 80, y / 80, 25); return [8 + 10 * n, 12 + 14 * n, 26 + 26 * n]; },
+      emit: (x, y) => { const n = fbm(x / 80, y / 80, 25); return [6 + 8 * n, 9 + 12 * n, 20 + 22 * n]; },
       deco: u => neural(u) },
-    { // 细胞：绿色的植物细胞
+    { // 细胞：绿色的植物细胞，壁凸起、半透明，里面一粒粒叶绿体
       light: true,
-      bg: () => [238, 232, 214],
-      disk: (x, y) => {
-        let d1 = 1e9, d2 = 1e9;
-        for (const [cx, cy] of CELLS) { const q = (x - cx) * (x - cx) + (y - cy) * (y - cy); if (q < d1) { d2 = d1; d1 = q; } else if (q < d2) d2 = q; }
-        const wall = Math.sqrt(d2) - Math.sqrt(d1);
-        if (wall < 4) return [26, 78, 46];
-        const k = clamp01(Math.sqrt(d1) / 40), dots = fbm(x / 5, y / 5, 26, 2) > 0.7 ? 0.5 : 0;
-        return mix(mix([150, 205, 150], [96, 168, 110], k), [40, 120, 70], dots);
-      } },
+      mat: { bump: 110, spec: 0.35, shin: 40, amb: 0.4, rim: 0.3, rimCol: [220, 255, 200], dof: 0.7, sss: true },
+      bg: () => [236, 230, 212],
+      h: (x, y) => { const [d1, d2] = cellDist(x, y); const wall = clamp01(1 - (d2 - d1) / 7); const dots = fbm(x / 5, y / 5, 26, 2) > 0.68 ? 0.25 : 0; return 0.6 * wall + 0.3 * clamp01(1 - d1 / 45) + dots; },
+      alb: (x, y) => { const [d1, d2] = cellDist(x, y); if (d2 - d1 < 5) return [36, 92, 52]; const dots = fbm(x / 5, y / 5, 26, 2) > 0.68; return dots ? [44, 128, 66] : mix([168, 218, 160], [104, 176, 116], clamp01(d1 / 40)); } },
   ];
+  function meanderMask(d, a) {                       // 陶器口沿上的回纹（1 = 在花纹上）
+    if (d < 20 || d > 114) return 0;
+    if (Math.abs(d - 26) < 3 || Math.abs(d - 108) < 3) return 1;
+    const s = a * (AR - 67), u = ((s % 64) + 64) % 64 - 32, v = -(d - 67);
+    let m = 1e9;
+    for (let k = 0; k < MKEY.length - 1; k++) m = Math.min(m, segDist(u, v, MKEY[k][0], MKEY[k][1], MKEY[k + 1][0], MKEY[k + 1][1]));
+    return clamp01(4.5 - m);
+  }
+  function spokeMask(d, a) {                         // 车轮辐条（1 = 在辐条上）
+    if (d < 30 || d > 720) return 0;
+    const deg = a * 180 / Math.PI, k = ((deg % 12) + 12) % 12 - 6, w = 17 / ((AR - d) * Math.PI / 180);
+    return clamp01((w - Math.abs(k)) * 2);
+  }
+  function traceMask(x, y) {
+    if (!traceLookup) traceLookup = maskFromDraw(g => {
+      g.filter = 'blur(1px)'; g.lineWidth = 9; g.lineJoin = 'round';
+      for (const p of TRACES) {
+        g.beginPath(); p.forEach(([px, py], k) => (k ? g.lineTo(px, py) : g.moveTo(px, py))); g.stroke();
+        const [ex, ey] = p[p.length - 1]; g.beginPath(); g.arc(ex, ey, 13, 0, Math.PI * 2); g.fill();
+      }
+    });
+    return traceLookup(x, y);
+  }
 
   // ---- 弧线上的线条装饰（整幅分辨率画，跟着镜头一起推） ----
   function arcPath(dd) { fx.beginPath(); fx.arc(AX, ATOP + AR, AR - dd, Math.PI, 2 * Math.PI); }
@@ -216,112 +303,123 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     fx.restore();
   }
   function numerals() {
-    fx.save(); fx.fillStyle = '#2b2622'; fx.font = '400 54px "Noto Serif SC", Georgia, serif'; fx.textAlign = 'center'; fx.textBaseline = 'middle';
+    fx.save(); fx.fillStyle = '#1f1b18'; fx.font = '400 54px "Noto Serif SC", Georgia, serif'; fx.textAlign = 'center'; fx.textBaseline = 'middle';
     [['X', -60], ['XI', -30], ['XII', 0], ['I', 30], ['II', 60]].forEach(([s, off]) => {
       const ang = (270 + off * 0.42) * Math.PI / 180, [x, y] = polar(110, ang);
       fx.save(); fx.translate(x, y); fx.rotate(ang + Math.PI / 2); fx.fillText(s, 0, 0); fx.restore();
     });
     fx.restore();
   }
-  function spokes() {
-    fx.save();
-    for (let deg = 222; deg <= 318; deg += 12) {
-      const ang = deg * Math.PI / 180, [x0, y0] = polar(30, ang), [x1, y1] = polar(700, ang);
-      fx.strokeStyle = '#5a3418'; fx.lineWidth = 34; fx.beginPath(); fx.moveTo(x0, y0); fx.lineTo(x1, y1); fx.stroke();
-      fx.strokeStyle = 'rgba(230,180,120,0.35)'; fx.lineWidth = 6; fx.beginPath(); fx.moveTo(x0 - 8, y0); fx.lineTo(x1 - 8, y1); fx.stroke();
-    }
-    fx.restore();
-  }
-  function meander() {                               // 回纹：沿着口沿下面一圈
-    fx.save(); fx.strokeStyle = '#2a1a12'; fx.lineWidth = 7; fx.lineJoin = 'miter';
-    arcStroke(26, 5, '#2a1a12', 0.9); arcStroke(108, 5, '#2a1a12', 0.9);
-    const unit = 64;
-    for (let s = -900; s < 900; s += unit) {
-      const ang = 1.5 * Math.PI + s / (AR - 67);
-      const [x, y] = polar(67, ang);
-      fx.save(); fx.translate(x, y); fx.rotate(ang + Math.PI / 2);
-      const p = [[-28, 26], [-28, -26], [22, -26], [22, 14], [-12, 14], [-12, -10], [8, -10]];
-      fx.beginPath(); p.forEach(([px, py], i) => (i ? fx.lineTo(px, py) : fx.moveTo(px, py))); fx.stroke();
-      fx.restore();
-    }
-    fx.restore();
-  }
-  function glint() {
-    fx.save(); arcPath(0); fx.clip();
-    const g = fx.createLinearGradient(700, 600, 1100, 1000);
-    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(200,220,255,0.18)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    fx.fillStyle = g; fx.fillRect(0, 0, 1920, 1080); fx.restore();
-  }
-  function chalk() {                                 // 粉笔线：一条线画好几遍、每遍抖一点
-    const R = rng(77);
-    const lines = [];
+  function chalk() {                                 // 粉笔线：一条线画好几遍、每遍抖一点，断断续续
+    const R = rng(77), lines = [];
     for (const dd of [0, 70, 170]) for (let deg = 200; deg < 340; deg += 3) lines.push([polar(dd, deg * Math.PI / 180), polar(dd, (deg + 3) * Math.PI / 180)]);
     for (let deg = 228; deg <= 312; deg += 7) lines.push([polar(-10, deg * Math.PI / 180), polar(340, deg * Math.PI / 180)]);
     for (let k = 0; k < 7; k++) { const x0 = R() * 1920, y0 = R() * 300; lines.push([[x0, y0], [x0 + (R() - 0.5) * 900, y0 + 300 + R() * 400]]); }
-    fx.save(); fx.strokeStyle = 'rgba(245,248,255,0.85)'; fx.lineCap = 'round';
-    for (const [[x0, y0], [x1, y1]] of lines) for (let p = 0; p < 2; p++) {
-      fx.lineWidth = 2.2 - p; fx.beginPath(); fx.moveTo(x0 + (R() - 0.5) * 3, y0 + (R() - 0.5) * 3); fx.lineTo(x1 + (R() - 0.5) * 3, y1 + (R() - 0.5) * 3); fx.stroke();
-    }
-    fx.restore();
-  }
-  function traces() {
-    const R = rng(55);
-    fx.save(); arcPath(0); fx.clip();
-    fx.strokeStyle = '#d4af5a'; fx.fillStyle = '#d4af5a'; fx.lineWidth = 7; fx.lineJoin = 'round';
-    for (let k = 0; k < 38; k++) {
-      let x = R() * 1920, y = ATOP + 20 + R() * 420;
-      fx.beginPath(); fx.moveTo(x, y);
-      for (let s = 0; s < 3; s++) { if (s % 2) y += (R() - 0.3) * 160; else x += (R() - 0.5) * 360; fx.lineTo(x, y); }
-      fx.stroke(); fx.beginPath(); fx.arc(x, y, 12, 0, Math.PI * 2); fx.fill();
+    fx.save(); fx.lineCap = 'round';
+    for (const [[x0, y0], [x1, y1]] of lines) for (let p = 0; p < 3; p++) {
+      fx.strokeStyle = `rgba(245,248,255,${0.35 + 0.3 * R()})`; fx.lineWidth = 2.6 - p * 0.7;
+      fx.setLineDash([8 + R() * 30, 2 + R() * 6]);
+      fx.beginPath(); fx.moveTo(x0 + (R() - 0.5) * 3, y0 + (R() - 0.5) * 3); fx.lineTo(x1 + (R() - 0.5) * 3, y1 + (R() - 0.5) * 3); fx.stroke();
     }
     fx.restore();
   }
   function neural(u) {
-    fx.save(); arcPath(0); fx.clip();
-    fx.lineWidth = 1.5;
+    fx.save(); arcPath(0); fx.clip(); fx.globalCompositeOperation = 'lighter';
     NODES.forEach(([x, y], i) => NODES.forEach(([x2, y2], j) => {
       if (j <= i || Math.hypot(x - x2, y - y2) > 260) return;
-      fx.strokeStyle = 'rgba(120,170,220,0.25)'; fx.beginPath(); fx.moveTo(x, y); fx.lineTo(x2, y2); fx.stroke();
+      fx.strokeStyle = 'rgba(90,150,220,0.22)'; fx.lineWidth = 1.5; fx.beginPath(); fx.moveTo(x, y); fx.lineTo(x2, y2); fx.stroke();
       const q = (u * 1.3 + (i * 7 + j) * 0.13) % 1;
-      fx.fillStyle = (i + j) % 3 ? 'rgba(86,222,255,0.9)' : 'rgba(255,150,80,0.9)';
-      fx.beginPath(); fx.arc(x + (x2 - x) * q, y + (y2 - y) * q, 3, 0, Math.PI * 2); fx.fill();
+      const g = fx.createRadialGradient(x + (x2 - x) * q, y + (y2 - y) * q, 0, x + (x2 - x) * q, y + (y2 - y) * q, 14);
+      const col = (i + j) % 3 ? '86,222,255' : '255,150,80';
+      g.addColorStop(0, `rgba(${col},0.95)`); g.addColorStop(1, `rgba(${col},0)`);
+      fx.fillStyle = g; fx.fillRect(x + (x2 - x) * q - 14, y + (y2 - y) * q - 14, 28, 28);
     }));
-    NODES.forEach(([x, y]) => { fx.fillStyle = '#cfe8ff'; fx.beginPath(); fx.arc(x, y, 6, 0, Math.PI * 2); fx.fill(); });
+    NODES.forEach(([x, y]) => {
+      const g = fx.createRadialGradient(x, y, 0, x, y, 22); g.addColorStop(0, 'rgba(220,240,255,1)'); g.addColorStop(0.25, 'rgba(140,200,255,0.6)'); g.addColorStop(1, 'rgba(86,160,255,0)');
+      fx.fillStyle = g; fx.fillRect(x - 22, y - 22, 44, 44);
+    });
     fx.restore();
   }
 
-  // ---- 把每个镜头的质感算好存起来（第一次用到时算） ----
+  // ---- 打光：把每个镜头算成图片存起来（第一次用到时算），再加景深（离弧线越远越虚）和高光溢出 ----
   const shotCache = [];
+  function shade(sh, x, y, d, a) {
+    const m = sh.mat;
+    if (m.emitOnly) return sh.emit(x, y, d, a);
+    const e = 1.5, H = (xx, yy) => { const dx = xx - AX, dy = yy - (ATOP + AR); return sh.h(xx, yy, AR - Math.hypot(dx, dy), Math.atan2(dx, -dy)); };
+    const hx = (H(x + e, y) - H(x - e, y)) / (2 * e) * m.bump, hy = (H(x, y + e) - H(x, y - e)) / (2 * e) * m.bump;
+    const dx = x - AX, dy = y - (ATOP + AR), rr = Math.min(1, Math.hypot(dx, dy) / AR);
+    let nx = dx / AR - hx, ny = dy / AR - hy, nz = Math.sqrt(Math.max(0, 1 - rr * rr)) + 0.12;
+    const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+    const L = m.light ? (() => { const l = Math.hypot(...m.light); return m.light.map(c => c / l); })() : LIGHT;
+    const diff = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
+    let hxv = L[0], hyv = L[1], hzv = L[2] + 1; const hl = Math.hypot(hxv, hyv, hzv); hxv /= hl; hyv /= hl; hzv /= hl;
+    let ndh = Math.max(0, nx * hxv + ny * hyv + nz * hzv);
+    if (m.aniso) {                                   // 唱片：纹路方向的高光拉成扇形
+      const t = Math.atan2(dx, -dy); ndh = Math.max(0, Math.cos((t + 0.3) * 9)) * 0.6 + 0.4 * ndh;
+      ndh *= Math.exp(-Math.pow((t + 0.32) / 0.09, 2)) + 0.7 * Math.exp(-Math.pow((t - 0.26) / 0.06, 2));
+    }
+    const alb = sh.alb(x, y, d, a), isMetal = m.metal || (sh.metal && sh.metal(x, y, d, a));
+    let spec = (m.spec || 0) * Math.pow(ndh, m.shin || 20) * (sh.specMask ? sh.specMask(x, y) : 1);
+    let sc = isMetal ? alb.map(v => v / 180) : [1, 1, 1];
+    if (m.iridescent) { const ph = (nz * 3.2 + fbm(x / 140, y / 140, 23) * 1.5 + d / 260) % 1; sc = hsv(ph * 360, 0.75, 1).map(v => v / 255); spec += 0.45; }
+    const amb = m.amb ?? 0.2, ao = 0.75 + 0.25 * clamp01(H(x, y) + 0.5);
+    let c = alb.map((v, i) => v * (amb * ao + (isMetal ? 0.55 : 1) * diff * 0.95) + 255 * spec * sc[i]);
+    if (m.sss) c = c.map((v, i) => v + [10, 34, 8][i] * (1 - diff));                 // 细胞：背光的地方透一点绿
+    const rim = Math.pow(1 - nz, 3.5) * (m.rim || 0), rc = m.rimCol || [255, 255, 255];
+    c = c.map((v, i) => v + rim * rc[i]);
+    if (sh.emit) { const em = sh.emit(x, y, d, a); c = c.map((v, i) => v + em[i]); }
+    return c;
+  }
   function shotImages(i) {
     if (shotCache[i]) return shotCache[i];
-    const sh = SHOTS[i], bg = document.createElement('canvas'), dk = document.createElement('canvas');
-    bg.width = dk.width = LW; bg.height = dk.height = LH;
-    const bi = bg.getContext('2d').createImageData(LW, LH), di = dk.getContext('2d').createImageData(LW, LH);
-    for (let Y = 0; Y < LH; Y++) for (let X = 0; X < LW; X++) {
-      const x = X * LS + 1, y = Y * LS + 1, dx = x - AX, dy = y - (ATOP + AR);
-      const d = AR - Math.hypot(dx, dy), a = Math.atan2(dx, -dy), o = (Y * LW + X) * 4;
-      const b = sh.bg(x, y, d, a);
-      bi.data[o] = b[0]; bi.data[o + 1] = b[1]; bi.data[o + 2] = b[2]; bi.data[o + 3] = 255;
-      if (d > -6) { const c = sh.disk(x, y, Math.max(0, d), a); di.data[o] = c[0]; di.data[o + 1] = c[1]; di.data[o + 2] = c[2]; di.data[o + 3] = 255; }
+    const sh = SHOTS[i], W2 = 960, H2 = 540, S2 = 2;
+    const cv = document.createElement('canvas'); cv.width = W2; cv.height = H2;
+    const im = cv.getContext('2d').createImageData(W2, H2);
+    for (let Y = 0; Y < H2; Y++) for (let X = 0; X < W2; X++) {
+      const x = X * S2 + 0.5, y = Y * S2 + 0.5, dx = x - AX, dy = y - (ATOP + AR);
+      const d = AR - Math.hypot(dx, dy), a = Math.atan2(dx, -dy), o = (Y * W2 + X) * 4;
+      let c = d > 0 ? shade(sh, x, y, d, a) : sh.bg(x, y, d, a);
+      if (d > -1.5 && d < 1.5) { const k = (d + 1.5) / 3, b = sh.bg(x, y, d, a); c = c.map((v, j) => b[j] * (1 - k) + v * k); }   // 弧线边缘抗锯齿
+      for (let j = 0; j < 3; j++) im.data[o + j] = 255 * (1 - Math.exp(-c[j] / 255 * 1.25)) / (1 - Math.exp(-1.25));   // 柔和的曲线，亮处不死白
+      im.data[o + 3] = 255;
     }
-    bg.getContext('2d').putImageData(bi, 0, 0); dk.getContext('2d').putImageData(di, 0, 0);
-    return (shotCache[i] = { bg, dk });
+    cv.getContext('2d').putImageData(im, 0, 0);
+    // 景深：离弧线越远越虚（镜头对焦在弧线上，像微距）
+    const m = sh.mat, out = document.createElement('canvas'); out.width = W2; out.height = H2;
+    const oc = out.getContext('2d');
+    oc.drawImage(cv, 0, 0);
+    if (m.dof) {
+      const bl = document.createElement('canvas'); bl.width = W2; bl.height = H2;
+      const bc = bl.getContext('2d'); bc.filter = `blur(${Math.round(7 * m.dof)}px)`; bc.drawImage(cv, 0, 0); bc.filter = 'none';
+      const mask = bc.createRadialGradient(AX / S2, (ATOP + AR) / S2, (AR - 520) / S2, AX / S2, (ATOP + AR) / S2, (AR - 90) / S2);
+      mask.addColorStop(0, 'rgba(0,0,0,1)'); mask.addColorStop(1, 'rgba(0,0,0,0)');
+      bc.globalCompositeOperation = 'destination-in'; bc.fillStyle = mask; bc.fillRect(0, 0, W2, H2);
+      const top = document.createElement('canvas'); top.width = W2; top.height = H2;          // 弧线上面的背景也虚一点
+      const tc = top.getContext('2d'); tc.filter = `blur(${Math.round(4 * m.dof)}px)`; tc.drawImage(cv, 0, 0); tc.filter = 'none';
+      const tm = tc.createLinearGradient(0, 0, 0, ATOP / S2); tm.addColorStop(0, 'rgba(0,0,0,1)'); tm.addColorStop(1, 'rgba(0,0,0,0)');
+      tc.globalCompositeOperation = 'destination-in'; tc.fillStyle = tm; tc.fillRect(0, 0, W2, H2);
+      oc.drawImage(bl, 0, 0); oc.drawImage(top, 0, 0);
+    }
+    // 高光溢出：亮的地方往外晕一点（每个镜头都有一点，发光的东西多一点）
+    const bloom = document.createElement('canvas'); bloom.width = W2 / 4; bloom.height = H2 / 4;
+    const blc = bloom.getContext('2d'); blc.filter = 'blur(6px) brightness(0.9) contrast(1.6)'; blc.drawImage(out, 0, 0, W2 / 4, H2 / 4);
+    oc.save(); oc.globalCompositeOperation = 'screen'; oc.globalAlpha = 0.18 + (m.bloom || 0) * 0.6; oc.drawImage(bloom, 0, 0, W2, H2); oc.restore();
+    return (shotCache[i] = out);
   }
   function drawShot(i, u) {
-    const { bg, dk } = shotImages(i), sh = SHOTS[i];
+    const img = shotImages(i), sh = SHOTS[i];
     const s = 1 + 0.045 * u, rise = -18 * u;          // 每个镜头都慢慢推近、弧线往上走一点
     fx.save();
     fx.translate(AX, ATOP + rise); fx.scale(s, s); fx.translate(-AX, -ATOP);
     fx.imageSmoothingQuality = 'high';
-    fx.drawImage(bg, 0, 0, 1920, 1080);
-    fx.save(); arcPath(0); fx.clip(); fx.drawImage(dk, 0, 0, 1920, 1080); fx.restore();
+    fx.drawImage(img, 0, 0, 1920, 1080);
     if (sh.deco) sh.deco(u);
-    arcStroke(0, 2, sh.light ? 'rgba(60,50,40,0.35)' : 'rgba(255,255,255,0.22)', 1);   // 弧线上一道细细的反光
     fx.restore();
     const vg = fx.createRadialGradient(960, 560, 520, 960, 560, 1250);   // 四角压暗一点，像电影镜头
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.42)');
     fx.fillStyle = vg; fx.fillRect(0, 0, 1920, 1080);
-    filmGrain(0.5);
+    filmGrain(0.55);
   }
   const filmNoise = document.createElement('canvas');
   filmNoise.width = filmNoise.height = 256;

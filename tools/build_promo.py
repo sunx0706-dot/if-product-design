@@ -39,6 +39,8 @@ style = re.search(r'(<link[^>]*>\s*<style>.*?</style>)', page, re.S).group(1)
 print(html.relative_to(ROOT), f'{len(page) / 1e6:.1f} MB')
 
 if '--mp4' in sys.argv:
-    mp4 = ROOT / 'video' / '伊芙IF_宣传片_1080p.mp4'
+    # 可以先录到别的地方（录完再拷回来，录的过程中仓库里的文件一直是完整的）：--mp4 输出路径
+    k = sys.argv.index('--mp4')
+    mp4 = pathlib.Path(sys.argv[k + 1]).resolve() if len(sys.argv) > k + 1 else ROOT / 'video' / '伊芙IF_宣传片_1080p.mp4'
     subprocess.run(['node', str(ROOT / 'tools' / 'render_promo.js'), str(html), str(OUT), str(mp4)], check=True)
-    print(mp4.relative_to(ROOT))
+    print(mp4)
