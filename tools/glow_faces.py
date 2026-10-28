@@ -10,7 +10,7 @@
 import math
 
 GRID = 32
-LX, RX, EY = 8.0, 23.0, 12.0     # 两只眼睛的中心（两眼中心距 ≈ 1.67 个眼宽，和效果图一样）
+LX, RX, EY = 9.0, 22.0, 12.0     # 两只眼睛的中心（中间空 4 列）
 SS = 4                            # 每颗像素 4×4 采样算覆盖率
 
 BLUSH_COLOR = '#FF9E80'
@@ -111,15 +111,15 @@ def pair(kind_l, kind_r=None, dx=0.0, dy=0.0, dy_l=0.0, dy_r=0.0, s_l=1.0, s_r=1
 
 
 def side_glow(dx=0.0, dy=0.0):
-    """眼睛外侧（左眼的左边、右眼的右边）中间多 2 颗暗一点的灯，像效果图里光往外渗出来一点。"""
+    """眼睛外侧（左眼的左边、右眼的右边）中间多 3 颗暗一点的灯，像效果图里光往外渗出来一点。"""
     def cells(col, row0):
-        return lambda x, y: col - 0.5 <= x < col + 0.5 and row0 - 0.5 <= y < row0 + 1.5
+        return lambda x, y: col - 0.5 <= x < col + 0.5 and row0 - 0.5 <= y < row0 + 2.5
     edge = 5                                          # 眼睛占中心左右各 4 列，紧挨着的就是第 5 列
-    row0 = round(EY + dy) - 1                         # 中间偏上那两行
+    row0 = round(EY + dy) - 1                         # 从中间偏上那一行往下 3 行
     return union(cells(round(LX + dx - edge), row0), cells(round(RX + dx + edge), row0))
 
 
-SIDE_GLOW = 0.45                  # 外侧那 2 颗的亮度（相对眼睛）
+SIDE_GLOW = 0.45                  # 外侧那 3 颗的亮度（相对眼睛）
 
 
 BLUSH = union(oval(LX - 1.2, EY + 5.2, 1.9, 0.8), oval(RX + 1.2, EY + 5.2, 1.9, 0.8))
