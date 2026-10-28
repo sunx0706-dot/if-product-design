@@ -61,7 +61,7 @@ POCKET_FLOOR_T = 0.3    # 槽底厚度（背后放充电线圈）
 POCKET_WALL_T = 0.25    # 槽周围加厚的壁厚
 SHOW_CABLE = True       # 是否画出从背面接出的电源线
 SHOW_PENDANT = True     # 是否把挂坠放进槽里
-PENDANT_FACE = 'charging'  # 挂坠圆顶的小点阵。放在底座上时一直待机：'charging' 没充满时的充电图案 / '' 充满后黑屏；
+PENDANT_FACE = 'charging'  # 挂坠圆顶的小点阵。放在底座上时一直待机：'charging' 没充满时的充电图案 / 'charged' 充满后闭眼盖被子（很暗）；
                            # 戴在身上时的表情：'calm' / 'happy' / 'sleepy' / 'surprised'
 PENDANT_RING = 0.0      # 挂坠灯圈亮度：放在底座上待机时不亮（0）；戴着工作时约 5
 FP_ANGLE = 40           # 指纹区：从正面往右转多少度

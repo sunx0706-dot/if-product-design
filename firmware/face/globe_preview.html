@@ -156,12 +156,13 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         <canvas id="pend" aria-label="挂坠正面"></canvas>
         <div class="live" role="group" aria-label="挂坠" id="pend-btns">
           <button type="button" data-pend="charging" aria-pressed="true">放在底座上充电</button>
+          <button type="button" data-pend="charged">充满了</button>
           <button type="button" data-pend="calm">戴着：平静</button>
           <button type="button" data-pend="happy">开心</button>
           <button type="button" data-pend="sleepy">困</button>
           <button type="button" data-pend="surprised">惊讶</button>
         </div>
-        <p class="note">圆顶后面是 17×17 颗小灯（1.6 mm 一颗），外面一圈 23 颗状态灯，和底座碗沿用同一套状态色。整个圆顶就是按键。戴着时底座上的槽是空的。</p>
+        <p class="note">圆顶后面是 17×17 颗小灯（1.6 mm 一颗），外面一圈 23 颗状态灯，和底座碗沿用同一套状态色。整个圆顶就是按键。在底座上没充满时显示小电池；充满了就闭上眼睛、盖上被子睡觉，暗暗的不显眼。戴着时底座上的槽是空的。</p>
       </div>
     </div>
   </section>
@@ -344,11 +345,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const dome = ctx.createRadialGradient(-P * 0.2, -P * 0.25, 0, 0, 0, P * 0.72);
     dome.addColorStop(0, '#2a2d31'); dome.addColorStop(0.6, '#0b0c0e'); dome.addColorStop(1, '#020203');
     circ(P * 0.72, dome);
-    if (mode === 'charge') {                          // 没充满：圆顶里的小电池（tools/mini_faces.py 的 charging）
-      const m = MINI.charging, pitch = P * 0.72 / 14 * 1.6, sz = pitch * 0.8;
+    if (mode === 'charge' || mode === 'charged') {    // 没充满：小电池；充满了：闭眼盖被子、很暗（tools/mini_faces.py）
+      const m = MINI[mode === 'charge' ? 'charging' : 'charged'], pitch = P * 0.72 / 14 * 1.6, sz = pitch * 0.8;
       ctx.fillStyle = m.color;
       for (const [c0, r0, v] of m.cells) {
-        ctx.globalAlpha = v * (r0 === 6 ? 0.55 + 0.45 * Math.sin(performance.now() / 400) : 1);
+        ctx.globalAlpha = v * (mode === 'charge' && r0 === 6 ? 0.55 + 0.45 * Math.sin(performance.now() / 400) : 1);
         ctx.fillRect((c0 - 8) * pitch - sz / 2, (r0 - 8) * pitch - sz / 2, sz, sz);
       }
       ctx.globalAlpha = 1;
@@ -645,7 +646,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       src = gridToLeds(engine.render(), liveLeds); full = 255;
       if (SIM.eyes < 0.999) for (let i = 0; i < src.length; i++) src[i] *= SIM.eyes;     // 睡着：眼睛慢慢灭
     }
-    const extra = { spin: live ? SIM.ball : 0, rim: rimState(), pend: pendFace === 'charging' ? 'charge' : 'away' };
+    const extra = { spin: live ? SIM.ball : 0, rim: rimState(), pend: pendFace === 'charging' ? 'charge' : pendFace === 'charged' ? 'charged' : 'away' };
     const res = drawBall(cv, glowMain, W, src, full, view, { dots: showDots, cam: showCam, fast: dragging, ...extra });
     if (!mini.hidden) drawBall(miniCv, glowMini, WM, src, full, view, extra);
     // 读数（实时模式下按 3 W 上限折算）
@@ -934,7 +935,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     }
     // 挂坠（底座正前方）
     const [px0, py0] = dialPt(0, 1.08);
-    c.fillStyle = pendFace === 'charging' ? '#ffffff' : '#9c9c98'; c.fillRect(px0 - k * 0.24, py0 - k * 0.03, k * 0.48, k * 0.08);
+    c.fillStyle = pendFace === 'charging' || pendFace === 'charged' ? '#ffffff' : '#9c9c98'; c.fillRect(px0 - k * 0.24, py0 - k * 0.03, k * 0.48, k * 0.08);
     // 人
     if (SIM.person.shown) {
       const [x, y] = dialPt(SIM.person.az, SIM.person.d);
@@ -1005,7 +1006,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     body.addColorStop(0, '#ffffff'); body.addColorStop(0.6, '#f3f3f1'); body.addColorStop(1, '#c9c9c6');
     c.fillStyle = body; c.beginPath(); c.arc(C, C, 19 * k, 0, Math.PI * 2); c.fill();
     // 灯圈：放在底座上时不亮；戴着时和碗沿同一套状态色
-    const onBase = pendFace === 'charging';
+    const onBase = pendFace === 'charging' || pendFace === 'charged';
     c.fillStyle = '#d9dbd9'; c.beginPath(); c.arc(C, C, 15.9 * k, 0, Math.PI * 2); c.fill();
     const st = onBase ? null : rimState();
     if (st && st.mode !== 'off') {
@@ -1029,7 +1030,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     dome.addColorStop(0, '#1f2226'); dome.addColorStop(0.6, '#08090b'); dome.addColorStop(1, '#010102');
     c.fillStyle = dome; c.fillRect(0, 0, w, w);
     const m = MINI[pendFace], pitch = 1.6 * k, sz = pitch * 0.8;
-    if (pendLay.width !== w) pendLay.width = pendLay.height = w;
+    if (pendLay.width !== w || pendLay.height !== w) pendLay.width = pendLay.height = w;
     const lay = pendLay, lc = lay.getContext('2d');
     lc.clearRect(0, 0, w, w);
     lc.fillStyle = m.color;

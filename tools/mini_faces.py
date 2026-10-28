@@ -36,9 +36,11 @@ FACES = {
     'happy': ('happy', 'happy', '#FFB38A'),
     'sleepy': ('sleepy', 'sleepy', '#7E86E8'),
     'surprised': ('wide', 'wide', '#E6FBFF'),
-    'charging': (None, None, '#34D399'),     # 放在底座上、没充满：小电池按电量从下往上填满；充满后整个熄灭
+    'charging': (None, None, '#34D399'),     # 放在底座上、没充满：小电池按电量从下往上填满
+    'charged': (None, None, '#8F96F0'),      # 充满了：闭上眼睛、盖上被子睡觉，整体很暗（不显眼）
 }
 CHARGE_LEVEL = 0.6
+CHARGED_DIM = 0.45         # 充满后整体亮度：放在底座上不抢眼
 
 
 def _charging(level):
@@ -61,10 +63,35 @@ def _charging(level):
     return out
 
 
+def _charged():
+    """充满了：两只闭着的眼睛（︶ 形的细弧，像安心睡着）+ 下面盖着一床被子（上沿有一道翻边、被面上一条条斜纹），都很暗。"""
+    out = {}
+    for cx in (-EYE_X, EYE_X):                        # 闭着的眼睛：一条往下弯的弧，两头低一点
+        for c in range(N):
+            x = (c - HALF) * PITCH - cx
+            if abs(x) > 2.6:
+                continue
+            r = round(HALF + (EYE_Y + 2.2 - 0.22 * x * x) / PITCH)
+            out[(c, r)] = 1.0
+    for c in range(N):                                 # 被子：从第 11 行往下盖住，上沿翻边亮一点，被面淡淡的斜纹
+        for r in range(11, N):
+            x0, y0 = (c - HALF) * PITCH, (r - HALF) * PITCH
+            if math.hypot(x0, y0) > 13.2:
+                continue
+            if r == 11:
+                v = 0.8
+            else:
+                v = 0.45 if (c + r) % 3 else 0.65
+            out[(c, r)] = v
+    return {k: v * CHARGED_DIM for k, v in out.items()}
+
+
 def cells(name):
     """{(列, 行): 亮度 0–1}，列行从 0 开始，中心是 (HALF, HALF)。"""
     if name == 'charging':
         return _charging(CHARGE_LEVEL)
+    if name == 'charged':
+        return _charged()
     l, r, _ = FACES[name]
     shapes = (_eye(l, -EYE_X), _eye(r, EYE_X))
     out = {}

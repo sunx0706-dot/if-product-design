@@ -22,10 +22,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   <canvas id="film" width="1920" height="1080" aria-label="伊芙 IF 宣传片"></canvas>
   <div class="ctl">
     <button type="button" id="play">播放（有声音）</button>
-    <input type="range" id="scrub" min="0" max="60" step="0.05" value="0" aria-label="时间">
-    <span class="tc" id="tc">0.0 / 60 s</span>
+    <input type="range" id="scrub" min="0" max="100" step="0.05" value="0" aria-label="时间">
+    <span class="tc" id="tc">0.0 / 100 s</span>
   </div>
-  <p class="note">整段 60 秒全部由代码生成：球上每颗灯的颜色来自真正的固件（开机、氛围灯、音乐那几段），表情由同一个表情引擎实时算，配乐也是代码合成的。</p>
+  <p class="note">整段 100 秒全部由代码生成：球上每颗灯的颜色来自真正的固件（开机、氛围灯、音乐、关机那几段），表情由同一个表情引擎实时算，配乐也是代码合成的。</p>
 </div>
 <script>/*FACE_ENGINE*/</script>
 <script>window.FACE_DATA = /*FACE_DATA*/;</script>
@@ -36,12 +36,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 /*RENDER_CORE*/
 
   // ================= 宣传片 =================
-  const VFPS = 30, DUR = 60, SQ = 1080;            // 成片每秒 30 帧（渲染核心里的 FPS 是固件演示帧的 15 帧）
+  const VFPS = 30, DUR = 100, SQ = 1080;            // 成片每秒 30 帧（渲染核心里的 FPS 是固件演示帧的 15 帧）
   const EYE = [86, 222, 255];
   const film = document.getElementById('film'), fx = film.getContext('2d');
   const sq = document.createElement('canvas'), sqGlow = document.createElement('canvas');
   sq.width = sq.height = sqGlow.width = sqGlow.height = SQ;
-  const FACE_Y = SQ * 0.45 - SQ * 0.4 * 0.052;       // 画面里两眼中心的高度（球心往上一点）
   const ease = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
   const fade = (t, a, b, inn = 0.5, out = 0.5) => Math.min(ease((t - a) / inn), 1 - ease((t - (b - out)) / out));
   const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
@@ -75,109 +74,167 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     S.engine.talk(Math.max(0, Math.min(255, Math.round(v * 255 * (Math.sin(k * 0.004) > -0.6 ? 1 : 0)))));
   }
 
-  // ---------- 分镜 ----------
-  // 每一段：[开始, 结束, 名字]。字幕：[开始, 结束, 中文, 英文]
-  const MONTAGE = ['happy', 'curious', 'love', 'starry', 'surprised', 'shy', 'laugh', 'sleepy'];
+  // ---------- 分镜（秒） ----------
+  // 片头 → 开机 → 绕一圈、露出灯珠 → 叫它转身 → 跟着人看 → 对话 → 表情墙 + 特写 → 氛围灯（几种颜色）→ 音乐
+  // → 静音开关 → 付款确认 → 夜里休息 → 挂坠 → 说「关机」 → 片尾
+  const T = {
+    intro: 0, boot: 2.5, orbit: 10, call: 15, track: 25, chat: 33, wall: 41, montage: 44.5, ambient: 49, music: 57,
+    mute: 62, pay: 67, night: 74, pendant: 80, off: 88.5, logo: 93.5,
+  };
+  const MONTAGE = ['happy', 'love', 'starry', 'surprised', 'laugh'];
+  const WALL_SKIP = /^(talk_|look_|blink|shy_away|mute|working|listening|sleeping)/;   // 大脑能用的 38 个（含等你确认、出错）
   const CAPTIONS = [
-    [6.4, 8.0, '伊芙 IF', 'An AI companion'],
-    [8.6, 12.8, '白陶瓷底座，熏黑球面', 'Ceramic white. Smoked black.'],
-    [14.3, 17.2, '叫它一声，它会转过来看你', 'Call its name. It turns to you.'],
-    [17.6, 22.6, '听你说，想一想，再回答', 'It listens, thinks, and answers.'],
-    [23.4, 30.8, '38 种表情，连续变形', '38 expressions, morphing smoothly.'],
-    [31.4, 34.8, '氛围灯', 'Ambient light.'],
-    [35.2, 38.8, '跟着音乐流动', 'It moves with your music.'],
-    [39.5, 43.4, '付款，要你亲自确认', 'Payments wait for your touch.'],
-    [43.7, 45.9, '按一下指纹，完成', 'One touch. Done.'],
-    [46.6, 49.4, '小伊芙挂坠，Ø38 mm', 'Little Eve. 38 mm.'],
-    [49.8, 54.2, '戴在身上，随时说话', 'Wear it. Talk anytime.'],
+    [8.4, 10.0, '伊芙 IF', 'An AI companion'],
+    [10.6, 12.6, '白陶瓷底座，熏黑球面', 'Ceramic white. Smoked black.'],
+    [12.8, 14.8, '1830 颗灯珠，藏在球壳下面', '1,830 lights, hidden until needed.'],
+    [16.3, 19.2, '叫它一声，它会转过来看你', 'Call its name. It turns to you.'],
+    [19.6, 24.6, '听你说，想一想，再回答', 'It listens, thinks, and answers.'],
+    [25.5, 32.6, '摄像头认出你，眼睛跟着你走', 'It sees you, and its eyes follow.'],
+    [41.3, 44.3, '38 种表情', '38 expressions.'],
+    [44.7, 48.8, '连续变形，不是切换图片', 'Morphing smoothly, never swapping pictures.'],
+    [49.4, 56.6, '整颗球都是氛围灯，任意颜色', 'The whole sphere becomes ambient light.'],
+    [57.3, 61.6, '跟着音乐流动', 'It moves with your music.'],
+    [62.4, 66.6, '实体静音开关：麦克风直接断电', 'A real mute switch cuts the microphones.'],
+    [67.5, 71.3, '付款，要你亲自确认', 'Payments wait for your touch.'],
+    [71.7, 73.8, '按一下指纹，完成', 'One touch. Done.'],
+    [74.6, 79.6, '没人的时候，它闭上眼睛轻轻呼吸', 'When you are away, it rests and breathes.'],
+    [80.6, 83.4, '小伊芙挂坠，Ø38 mm', 'Little Eve. 38 mm.'],
+    [83.8, 88.2, '戴在身上，随时说话', 'Wear it. Talk anytime.'],
+    [89.0, 93.2, '只有说「关机」，它才会全黑', 'Only "power off" turns it fully dark.'],
   ];
+  const CHAT = [[33.6, 36.0, 'me', '明天要带伞吗？'], [36.6, 40.6, 'eve', '明天下午有雨，出门记得带伞。']];
 
-  // 这一帧球上的灯：C 固件算好的帧（开机、氛围灯、音乐），或者表情引擎实时算
+  // ---------- 灯：固件帧（开机、氛围灯、音乐、关机）或者表情引擎实时算 ----------
   const blend = new Float32Array(N * 3);
-  function cFrame(sec) {                              // 固件帧是每秒 15 帧，视频是 30 帧：相邻两帧之间按比例混合，动起来更顺
+  function cFrame(sec) {                              // 固件帧是每秒 15 帧，视频是 30 帧：相邻两帧之间按比例混合
     const x = Math.max(0, Math.min(NF - 1.001, sec * G.fps)), k = Math.floor(x), u = x - k;
     const a = k * FRAME, b = (k + 1) * FRAME;
     for (let i = 0; i < FRAME; i++) blend[i] = bytes[a + i] * (1 - u) + bytes[b + i] * u;
     return blend;
   }
-  // 底座上指纹区中心在成片里的位置（和渲染核心 drawFingerprint 同一个算法）
-  function fingerprintAt(yaw, scale, py) {
+  function hueRotate(src, deg) {                      // 换氛围灯的颜色：整体转色相（亮度不变）
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const m = [0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928,
+               0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283,
+               0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072];
+    for (let k = 0; k < src.length; k += 3) {
+      const r = src[k], g = src[k + 1], b = src[k + 2];
+      src[k] = Math.max(0, m[0] * r + m[1] * g + m[2] * b);
+      src[k + 1] = Math.max(0, m[3] * r + m[4] * g + m[5] * b);
+      src[k + 2] = Math.max(0, m[6] * r + m[7] * g + m[8] * b);
+    }
+    return src;
+  }
+  function liveLeds(k = 1) {
+    const src = gridToLeds(S.engine.render(), S.leds);
+    if (k < 1) for (let i = 0; i < src.length; i++) src[i] *= k;
+    return src;
+  }
+
+  // ---------- 剧情：每帧先推进状态（只动状态，不画） ----------
+  function personAz(t) {                              // 跟人那一段：人从左边走到右边，再走回来一点
+    const u = t - T.track;
+    return u < 3.6 ? -70 + 140 * ease(u / 3.6) : 70 - 95 * ease((u - 4.4) / 3.0);
+  }
+  function step(t) {
+    if (!S || t < S.t) reset();
+    const dt = S.t < 0 ? 0 : t - S.t;
+    S.t = t;
+    const E = S.engine;
+    const turning = () => Math.abs(S.target - S.ball) > 0.5 || Math.abs(S.ov) > 1;
+    if (t < T.call) {
+      setFace('calm');
+      setRim(t < T.orbit ? 'boot' : 'breathe', t < T.orbit ? 200 : 60);
+      if (t < T.orbit) S.rim.since = 2.7;
+      E.gazeTo(t >= T.orbit ? Math.max(-3, Math.min(3, orbitYaw(t) / 3.75)) : 0, 0);   // 镜头绕过去，眼睛跟着镜头
+      S.ball = S.ref = S.target = 0;
+    } else if (t < T.track) {                         // 叫它 → 转身 → 听、想、答
+      const u = t - T.call;
+      if (u < 1.0) { S.ball = S.ref = S.target = -115; S.vel = S.ov = 0; setFace('calm'); setRim('breathe', 60); E.gazeTo(0, 0); }
+      else if (S.target !== 0) { S.target = 0; setRim('listen', 200); }
+      const rel = wrap(0 - S.ball);
+      if (u >= 1.0) E.gazeTo(Math.abs(rel) > 25 ? Math.sign(rel) * 3 : rel / 3.75, 0);
+      if (u >= 2.6 && u < 4.6) setFace('listening');
+      if (u >= 4.6 && u < 5.8) { setFace('thinking'); setRim('think', 180); }
+      if (u >= 5.8 && u < 9.4) { setFace('happy'); setRim('solid', 140); }
+      if (u >= 9.4) { setFace('calm'); setRim('breathe', 60); }
+      talk(dt, u >= 5.8 && u < 9.2);
+      motor(dt);
+    } else if (t < T.chat) {                          // 跟着人：±25° 以内只动眼睛，再偏就转身（和球里程序一样）
+      talk(dt, false);
+      setFace('curious'); setRim('breathe', 60);
+      const rel = wrap(personAz(t) - S.ball);
+      if (Math.abs(rel) <= 25) E.gazeTo(rel / 3.75, 0);
+      else { E.gazeTo(Math.sign(rel) * 3, 0); if (!turning()) S.target = S.ball + rel; }
+      motor(dt);
+    } else if (t < T.wall) {                          // 对话
+      if (Math.abs(S.ball) > 0.01) { S.target = 0; motor(dt); }
+      E.gazeTo(0, 0);
+      const listen = t < 36.1, think = t >= 36.1 && t < 36.6;
+      setFace(listen ? 'listening' : think ? 'thinking' : 'happy');
+      setRim(listen ? 'listen' : think ? 'think' : 'solid', listen ? 200 : think ? 180 : 140);
+      talk(dt, t >= 36.6 && t < 40.4);
+    } else if (t < T.ambient) {                       // 表情墙 → 特写
+      talk(dt, false);
+      S.ball = S.ref = S.target = 0; S.vel = S.ov = 0;
+      E.gazeTo(0, 0);
+      setFace(t < T.montage ? 'calm' : MONTAGE[Math.min(MONTAGE.length - 1, Math.floor((t - T.montage) / 0.9))]);
+      setRim('breathe', 60);
+    } else if (t < T.mute) {
+      setRim('off', 0);
+    } else if (t < T.pay) {                           // 静音：拨开关 → 静音的样子 → 碗沿一直红
+      setFace(t < 65.2 ? 'mute' : 'calm');
+      setRim('solid', 120, [255, 77, 77]);
+    } else if (t < T.night) {
+      setFace(t < 71.5 ? 'confirm' : 'happy');
+      setRim(t < 71.5 ? 'confirm' : 'breathe', t < 71.5 ? 255 : 60);
+    } else if (t < T.pendant) {
+      setFace('sleeping');
+      setRim('breathe', 25);
+    }
+    if (dt > 0) E.tick(dt * 1000);
+  }
+  function orbitYaw(t) { return t < T.orbit ? 0 : -30 * Math.sin(Math.PI * Math.min(1, (t - T.orbit) / 5)); }
+  function rimNow(t) { return { mode: S.rim.mode, rgb: S.rim.rgb, b: S.rim.b, t: (t - S.rim.since) * 1000 }; }
+
+  // ---------- 画面小工具 ----------
+  function studio() {                                 // 和球那张图同一个摄影棚渐变，只是拉宽到 16:9
+    const g = fx.createLinearGradient(0, 0, 0, 1080);
+    g.addColorStop(0, '#e9ebee'); g.addColorStop(0.62, '#f4f5f6'); g.addColorStop(1, '#d9dce0');
+    fx.fillStyle = g; fx.fillRect(0, 0, 1920, 1080);
+  }
+  const feather = document.createElement('canvas');
+  feather.width = feather.height = SQ;
+  const featherMask = feather.getContext('2d').createRadialGradient(SQ / 2, SQ * 0.52, SQ * 0.43, SQ / 2, SQ * 0.52, SQ * 0.5);
+  featherMask.addColorStop(0, 'rgba(0,0,0,1)'); featherMask.addColorStop(1, 'rgba(0,0,0,0)');
+  const FIT = 0.8;
+  let MID_Y = 452, MID_X = 960, last = { x: 0, y: 0, w: SQ };
+  function place(scale, px = SQ / 2, py = SQ / 2) {
+    const s = scale * FIT, x = MID_X - px * s, y = MID_Y - py * s;
+    const mc = feather.getContext('2d');             // 四边往外渐渐透明，融进 16:9 的背景里
+    mc.globalCompositeOperation = 'copy'; mc.drawImage(sq, 0, 0);
+    mc.globalCompositeOperation = 'destination-in'; mc.fillStyle = featherMask; mc.fillRect(0, 0, SQ, SQ);
+    fx.drawImage(feather, x, y, SQ * s, SQ * s);
+    last = { x, y, w: SQ * s };
+  }
+  function ball(src, full, opts, scale, py, mx = 960) {
+    drawBall(sq, sqGlow, SQ, src, full, { yaw: opts.yaw || 0, pitch: -8 }, opts);
+    studio();
+    MID_X = mx;
+    place(scale, SQ / 2, py === undefined ? SQ / 2 : py);
+    MID_X = 960;
+  }
+  function relight() {                                // 夜里：先把整个画面压暗，再把灯珠的光加回来
+    fx.drawImage(sqGlow, last.x, last.y, last.w, last.w);
+    softGlow(fx, sqGlow, last.x, last.y, last.w, last.w, 12, 0.9);
+  }
+  function fingerprintAt(yaw, scale, py) {           // 底座指纹区在成片里的位置（和 drawFingerprint 同一个算法）
     const y = (3.3 - 8.2) / 8, a = 40 * Math.PI / 180, r = BASE.wallR(y), cY = Math.cos(yaw * Math.PI / 180), sY = Math.sin(yaw * Math.PI / 180);
     const x0 = Math.sin(a) * r, z0 = Math.cos(a) * r, X = x0 * cY - z0 * sY, Z = x0 * sY + z0 * cY;
     const cp = Math.cos(8 * Math.PI / 180), sp = Math.sin(8 * Math.PI / 180), Yv = y * cp - Z * sp;
     const R = SQ * 0.4, sx = SQ / 2 + X * R, sy = SQ * 0.45 - Yv * R;
     return [960 + (sx - SQ / 2) * scale * FIT, MID_Y + (sy - py) * scale * FIT];
   }
-  function liveLeds() { return gridToLeds(S.engine.render(), S.leds); }
-
-  // 每一帧：先推进状态，再画
-  function step(t) {
-    if (!S || t < S.t) reset();
-    const dt = S.t < 0 ? 0 : t - S.t;
-    S.t = t;
-    const E = S.engine;
-    // 剧情（只动状态）
-    if (t < 13) {
-      setFace('calm');
-      setRim(t < 8 ? 'boot' : 'breathe', t < 8 ? 200 : 60);
-      if (t < 8) S.rim.since = 2.7;
-      E.gazeTo(t >= 8 ? Math.max(-3, Math.min(3, orbitYaw(t) / 3.75)) : 0, 0);   // 镜头绕过去，眼睛跟着镜头
-      S.ball = S.ref = S.target = 0;
-    } else if (t < 23) {
-      if (t < 14.0) { S.ball = S.ref = S.target = -115; S.vel = S.ov = 0; setFace('calm'); setRim('breathe', 60); E.gazeTo(0, 0); }
-      else if (S.target !== 0) { S.target = 0; setRim('listen', 200); }
-      const rel = wrap(0 - S.ball);
-      if (t >= 14.0) E.gazeTo(Math.abs(rel) > 25 ? Math.sign(rel) * 3 : rel / 3.75, 0);
-      if (t >= 15.6 && t < 17.6) setFace('listening');
-      if (t >= 17.6 && t < 18.8) { setFace('thinking'); setRim('think', 180); }
-      if (t >= 18.8 && t < 22.4) { setFace('happy'); setRim('solid', 140); }
-      if (t >= 22.4) { setFace('calm'); setRim('breathe', 60); }
-      talk(dt, t >= 18.8 && t < 22.2);
-      motor(dt);
-    } else if (t < 31) {
-      talk(dt, false);
-      S.ball = S.ref = S.target = 0;
-      E.gazeTo(0, 0);
-      setFace(MONTAGE[Math.min(MONTAGE.length - 1, Math.floor((t - 23) / 1.0))]);
-      setRim('breathe', 60);
-    } else if (t < 39) {
-      setRim('off', 0);
-    } else if (t < 46.3) {
-      setFace(t < 43.5 ? 'confirm' : 'happy');
-      setRim(t < 43.5 ? 'confirm' : 'breathe', t < 43.5 ? 255 : 60);
-    }
-    if (dt > 0) E.tick(dt * 1000);
-  }
-  function orbitYaw(t) { return t < 8 ? 0 : -30 * Math.sin(Math.PI * Math.min(1, (t - 8) / 5)); }
-
-  function rimNow(t) { return { mode: S.rim.mode, rgb: S.rim.rgb, b: S.rim.b, t: (t - S.rim.since) * 1000 }; }
-
-  // 背景：和球那张图同一个摄影棚渐变，只是拉宽到 16:9
-  function studio() {
-    const g = fx.createLinearGradient(0, 0, 0, 1080);
-    g.addColorStop(0, '#e9ebee'); g.addColorStop(0.62, '#f4f5f6'); g.addColorStop(1, '#d9dce0');
-    fx.fillStyle = g; fx.fillRect(0, 0, 1920, 1080);
-  }
-  // 把正方形的球画面放到 16:9 里：scale > 1 = 镜头推近，推的中心是 (px, py)（正方形里的坐标）
-  const feather = document.createElement('canvas');
-  feather.width = feather.height = SQ;
-  const featherMask = feather.getContext('2d').createRadialGradient(SQ / 2, SQ * 0.52, SQ * 0.43, SQ / 2, SQ * 0.52, SQ * 0.5);
-  featherMask.addColorStop(0, 'rgba(0,0,0,1)'); featherMask.addColorStop(1, 'rgba(0,0,0,0)');
-  const FIT = 0.8, MID_Y = 452;                      // 产品整体缩到 0.8、往上放一点，下面留给字幕
-  function place(scale, px = SQ / 2, py = SQ / 2) {
-    const s = scale * FIT, x = 960 - px * s, y = MID_Y - py * s;
-    // 球那张图的四边往外渐渐透明，融进 16:9 的背景里，看不出方框
-    const mc = feather.getContext('2d');
-    mc.globalCompositeOperation = 'copy'; mc.drawImage(sq, 0, 0);
-    mc.globalCompositeOperation = 'destination-in'; mc.fillStyle = featherMask; mc.fillRect(0, 0, SQ, SQ);
-    fx.drawImage(feather, x, y, SQ * s, SQ * s);
-  }
-  function ball(src, full, opts, scale, py) {
-    drawBall(sq, sqGlow, SQ, src, full, { yaw: opts.yaw || 0, pitch: -8 }, opts);
-    studio();
-    place(scale, SQ / 2, py === undefined ? SQ / 2 : py);
-  }
-
   function caption(t, dark) {
     for (const [a, b, zh, en] of CAPTIONS) {
       const k = fade(t, a, b, 0.45, 0.45);
@@ -199,10 +256,92 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
       fx.restore();
     }
   }
+  function black(a) { if (a > 0) { fx.fillStyle = `rgba(0,0,0,${a})`; fx.fillRect(0, 0, 1920, 1080); } }
+  function white(a) { if (a > 0) { fx.fillStyle = `rgba(244,245,246,${a})`; fx.fillRect(0, 0, 1920, 1080); } }
+  function cut(t, a, b) { white(Math.max(1 - ease((t - a) / 0.3), fade(t, b - 0.3, b + 0.3, 0.3, 0.3))); }   // 每段开头、结尾白场过渡
+  function roundRect(x, y, w, h, r) { fx.beginPath(); fx.roundRect ? fx.roundRect(x, y, w, h, r) : fx.rect(x, y, w, h); }
+
+  // 俯视小图（跟人那一段，右上角）：底座、球、摄像头看得到的范围、人
+  function topView(t) {
+    const x0 = 1500, y0 = 70, w = 340, cx = x0 + w / 2, cy = y0 + w / 2 + 10, k = w / 2 / 2.6;
+    const a = fade(t, T.track + 0.3, T.chat - 0.2, 0.4, 0.4);
+    if (a <= 0) return;
+    fx.save(); fx.globalAlpha = a;
+    fx.fillStyle = 'rgba(255,255,255,0.92)'; roundRect(x0, y0, w, w + 20, 22); fx.fill();
+    const pt = (az, d) => [cx + Math.sin(az * Math.PI / 180) * d * k, cy + Math.cos(az * Math.PI / 180) * d * k];
+    fx.fillStyle = 'rgba(86,222,255,0.18)'; fx.beginPath(); fx.moveTo(cx, cy);
+    for (let d = -31; d <= 31; d += 4) fx.lineTo(...pt(S.ball + d, 2.4));
+    fx.closePath(); fx.fill();
+    fx.fillStyle = '#dcdedf'; fx.beginPath(); fx.arc(cx, cy, 1.05 * k, 0, Math.PI * 2); fx.fill();
+    fx.fillStyle = '#08090b'; fx.beginPath(); fx.arc(cx, cy, 0.95 * k, 0, Math.PI * 2); fx.fill();
+    const gz = S.engine.state.look[0] * 3.75;
+    fx.fillStyle = '#56deff';
+    for (const s of [-1, 1]) { fx.beginPath(); fx.arc(...pt(S.ball + gz + s * 12, 0.8), k * 0.1, 0, Math.PI * 2); fx.fill(); }
+    const [px, py] = pt(personAz(t), 2.05);
+    fx.fillStyle = '#1d1d1f'; fx.beginPath(); fx.arc(px, py, k * 0.17, 0, Math.PI * 2); fx.fill();
+    fx.lineWidth = k * 0.08; fx.strokeStyle = '#1d1d1f'; fx.beginPath(); fx.arc(px, py, k * 0.28, Math.PI * 0.15, Math.PI * 0.85); fx.stroke();
+    fx.fillStyle = '#6e6e73'; fx.font = '400 20px "Noto Sans SC", sans-serif'; fx.textAlign = 'center';
+    fx.fillText('从上往下看', cx, y0 + w + 6);
+    fx.restore();
+  }
+
+  // 对话气泡：我在右边、伊芙在左边，字一个一个出来
+  function bubbles(t) {
+    for (const [a, b, who, text] of CHAT) {
+      const k = fade(t, a, T.wall - 0.2, 0.35, 0.4);
+      if (k <= 0) continue;
+      const n = Math.max(0, Math.min(text.length, Math.floor((t - a) / (b - a) * text.length * 1.4)));
+      const shown = text.slice(0, n) || ' ';
+      fx.save(); fx.globalAlpha = k;
+      fx.font = '400 40px "Noto Sans SC", sans-serif';
+      const w = fx.measureText(text).width + 64, h = 84;
+      const me = who === 'me', x = me ? 1290 : 120, y = me ? 220 : 470;
+      fx.fillStyle = me ? '#1d1d1f' : '#ffffff';
+      roundRect(x, y + (1 - k) * 12, w, h, 42); fx.fill();
+      if (!me) { fx.strokeStyle = 'rgba(86,222,255,0.7)'; fx.lineWidth = 3; fx.stroke(); }
+      fx.fillStyle = me ? '#f5f5f7' : '#1d1d1f';
+      fx.textAlign = 'left'; fx.fillText(shown, x + 32, y + 56 + (1 - k) * 12);
+      fx.fillStyle = '#86868b'; fx.font = '400 22px "Noto Sans SC", sans-serif';
+      fx.fillText(me ? '你' : '伊芙', x + 8, y - 14 + (1 - k) * 12);
+      fx.restore();
+    }
+  }
+
+  // 表情墙：每个表情一个小图（第一次用到时画好存起来），一个接一个浮出来
+  let wall = null;
+  function buildWall() {
+    const names = window.FACE_DATA.faces.map(f => f.name).filter(n => !WALL_SKIP.test(n));
+    const g = document.createElement('canvas'); g.width = g.height = 200;
+    wall = names.map(name => {
+      const c = document.createElement('canvas'); c.width = c.height = 200;
+      const one = EveFace.create(window.FACE_DATA);
+      one.state.blinkIn = 1e9; one.set(name);
+      for (let i = 0; i < 40; i++) one.tick(10);
+      drawBall(c, g, 200, gridToLeds(one.render(), new Float32Array(N * 3)), 255, { yaw: 0, pitch: -8 }, { zoom: 1.45 });
+      return c;
+    });
+  }
+  function faceWall(t) {
+    if (!wall) buildWall();
+    studio();
+    const cols = 10, size = 150, gap = 14, rows = Math.ceil(wall.length / cols);
+    const W = cols * size + (cols - 1) * gap, x0 = (1920 - W) / 2, y0 = 60 + (800 - rows * (size + gap)) / 2;
+    const zoom = 1 + 0.5 * ease((t - (T.montage - 0.6)) / 0.6);
+    fx.save();
+    fx.translate(960, 440); fx.scale(zoom, zoom); fx.translate(-960, -440);
+    wall.forEach((c, i) => {
+      const k = ease((t - T.wall - i * 0.05) / 0.35);
+      if (k <= 0) return;
+      const x = x0 + (i % cols) * (size + gap), y = y0 + Math.floor(i / cols) * (size + gap) + (1 - k) * 20;
+      fx.globalAlpha = k;
+      fx.save(); roundRect(x, y, size, size, 18); fx.clip(); fx.drawImage(c, x, y, size, size); fx.restore();
+    });
+    fx.restore();
+  }
 
   // 挂坠正面特写（和网页预览里的挂坠同一套尺寸：17×17 小灯、23 颗状态灯、Ø28 圆顶）
   function pendant(t, face, ring, cx, cy, Rpx, lift) {
-    const k = Rpx / 19;                               // 1 mm = k 像素
+    const k = Rpx / 19;
     fx.save();
     const sh = fx.createRadialGradient(cx, cy + k * (2 + lift * 6), 16 * k, cx, cy + k * (3 + lift * 8), (22 + lift * 4) * k);
     sh.addColorStop(0, `rgba(0,0,0,${0.28 - lift * 0.12})`); sh.addColorStop(1, 'rgba(0,0,0,0)');
@@ -244,12 +383,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     fx.restore();
   }
 
-  function black(a) { if (a > 0) { fx.fillStyle = `rgba(0,0,0,${a})`; fx.fillRect(0, 0, 1920, 1080); } }
-  function white(a) { if (a > 0) { fx.fillStyle = `rgba(244,245,246,${a})`; fx.fillRect(0, 0, 1920, 1080); } }
-
+  // ---------- 每一帧 ----------
   function frame(t) {
     step(t);
-    if (t < 2.5) {                                   // 片头：黑底一句话
+    if (t < T.boot) {                                // 片头：黑底一句话
       fx.fillStyle = '#000'; fx.fillRect(0, 0, 1920, 1080);
       const k = fade(t, 0.3, 2.4, 0.6, 0.5);
       fx.save(); fx.globalAlpha = k; fx.textAlign = 'center';
@@ -260,82 +397,131 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
       fx.restore();
       return;
     }
-    if (t < 13) {                                    // 开机 + 绕一圈看
-      const src = t < 8.0 ? cFrame(t - 2.7) : liveLeds(), full = t < 8.0 ? G.full : 255;
-      const push = 1 + 0.06 * ease((t - 2.5) / 10.5);
-      ball(src, full, { rim: rimNow(t), pend: 'charge', yaw: orbitYaw(t) }, push, SQ * 0.5);
-      black(1 - ease((t - 2.5) / 0.9));
-      white(fade(t, 12.7, 13.3, 0.3, 0.3));
+    if (t < T.call) {                                // 开机 → 绕一圈、露出灯珠
+      const src = t < T.orbit ? cFrame(t - 2.7) : liveLeds(), full = t < T.orbit ? G.full : 255;
+      const push = 1 + 0.06 * ease((t - T.boot) / 12);
+      const dots = t >= 12.6 && t < 14.9;
+      ball(src, full, { rim: rimNow(t), pend: 'charge', yaw: orbitYaw(t), dots }, push, SQ * 0.5);
+      black(1 - ease((t - T.boot) / 0.9));
+      white(fade(t, T.call - 0.3, T.call + 0.3, 0.3, 0.3));
       caption(t);
       return;
     }
-    if (t < 23) {                                    // 叫它 → 转身 → 听、想、答
+    if (t < T.track) {                               // 叫它 → 转身 → 听、想、答
       ball(liveLeds(), 255, { rim: rimNow(t), pend: 'charge', spin: S.ball }, 1.0);
-      if (t >= 13.5 && t < 14.7) {                    // 画外有人叫了一声
-        const k = fade(t, 13.5, 14.7, 0.2, 0.3);
+      if (t >= 15.5 && t < 16.7) {                    // 画外有人叫了一声
+        const k = fade(t, 15.5, 16.7, 0.2, 0.3);
         fx.save(); fx.globalAlpha = k; fx.textAlign = 'left'; fx.fillStyle = '#1d1d1f';
         fx.font = '500 64px "Noto Sans SC", sans-serif'; fx.fillText('「伊芙」', 1380, 430); fx.restore();
       }
-      white(Math.max(1 - ease((t - 13) / 0.3), fade(t, 22.8, 23.3, 0.25, 0.25)));
+      cut(t, T.call, T.track);
       caption(t);
       return;
     }
-    if (t < 31) {                                    // 表情：推近到眼睛
-      ball(liveLeds(), 255, { pend: 'charge' }, 1.6, FACE_Y + 40);
-      white(Math.max(1 - ease((t - 23) / 0.3), fade(t, 30.7, 31.3, 0.3, 0.3)));
+    if (t < T.chat) {                                // 跟着人看（右上角俯视小图）
+      ball(liveLeds(), 255, { rim: rimNow(t), pend: 'charge', spin: S.ball }, 1.0, SQ / 2, 860);
+      topView(t);
+      cut(t, T.track, T.chat);
       caption(t);
       return;
     }
-    if (t < 39) {                                    // 氛围灯 → 音乐（固件算好的帧）
-      const ct = t < 35 ? 14.0 + (t - 31) : 19.8 + (t - 35);       // 演示时间线里氛围灯从 13.5 秒、音乐从 19 秒开始
-      ball(cFrame(ct), G.full, { pend: 'charge' }, 1.04);
-      white(Math.max(1 - ease((t - 31) / 0.3), fade(t, 38.7, 39.3, 0.3, 0.3)));
+    if (t < T.wall) {                                // 对话
+      ball(liveLeds(), 255, { rim: rimNow(t), pend: 'charge', spin: S.ball }, 0.92, SQ * 0.5, 1060);
+      bubbles(t);
+      cut(t, T.chat, T.wall);
+      return;
+    }
+    if (t < T.ambient) {                             // 表情墙 → 推近到一颗球
+      if (t < T.montage) faceWall(t);
+      else ball(liveLeds(), 255, { pend: 'charge' }, 1.6, SQ * 0.45 - SQ * 0.4 * 0.052 + 40);
+      white(Math.max(1 - ease((t - T.wall) / 0.3), fade(t, T.montage - 0.25, T.montage + 0.25, 0.25, 0.25), fade(t, T.ambient - 0.3, T.ambient + 0.3, 0.3, 0.3)));
       caption(t);
       return;
     }
-    if (t < 46.3) {                                  // 付款确认：琥珀色 → 按指纹 → 开心
+    if (t < T.mute) {                                // 氛围灯（转几种颜色）→ 音乐（固件算好的帧）
+      let src;
+      if (t < T.music) {
+        const u = t - T.ambient;                      // 固件演示里氛围灯从 17 秒开始，取其中 5 秒来回用
+        src = cFrame(17.5 + (u % 5));
+        const hue = u < 2.7 ? 0 : u < 5.4 ? 140 : 235;
+        if (hue) hueRotate(src, hue);
+      } else src = cFrame(23.2 + (t - T.music));
+      ball(src, G.full, { pend: 'charge' }, 1.04);
+      white(Math.max(1 - ease((t - T.ambient) / 0.3), fade(t, T.ambient + 2.55, T.ambient + 2.85, 0.15, 0.15) * 0.6,
+                     fade(t, T.ambient + 5.25, T.ambient + 5.55, 0.15, 0.15) * 0.6, fade(t, T.music - 0.25, T.music + 0.25, 0.25, 0.25),
+                     fade(t, T.mute - 0.3, T.mute + 0.3, 0.3, 0.3)));
+      caption(t);
+      return;
+    }
+    if (t < T.pay) {                                 // 静音开关
+      ball(liveLeds(), 255, { rim: rimNow(t), pend: 'charge', yaw: 12 }, 1.04);
+      cut(t, T.mute, T.pay);
+      caption(t);
+      return;
+    }
+    if (t < T.night) {                               // 付款确认：琥珀色 → 按指纹 → 开心
       ball(liveLeds(), 255, { rim: rimNow(t), pend: 'charge', yaw: -18 }, 1.08, SQ * 0.52);
-      white(Math.max(1 - ease((t - 39) / 0.3), fade(t, 46.0, 46.6, 0.3, 0.3)));
-      if (t >= 43.3 && t < 44.2) {                    // 按下去那一下：指纹区闪一圈白光（指纹模块自带的灯）
-        const k = fade(t, 43.3, 44.2, 0.1, 0.6);
+      if (t >= 71.3 && t < 72.2) {                    // 按下去那一下：指纹区闪一圈白光（指纹模块自带的灯）
+        const k = fade(t, 71.3, 72.2, 0.1, 0.6), [px, py] = fingerprintAt(-18, 1.08, SQ * 0.52);
         fx.save(); fx.globalAlpha = k * 0.6; fx.strokeStyle = '#ffffff'; fx.lineWidth = 6;
-        const [px, py] = fingerprintAt(-18, 1.08, SQ * 0.52);
-        fx.beginPath(); fx.arc(px, py, 30 + 40 * ease((t - 43.3) / 0.9), 0, Math.PI * 2); fx.stroke(); fx.restore();
+        fx.beginPath(); fx.arc(px, py, 30 + 40 * ease((t - 71.3) / 0.9), 0, Math.PI * 2); fx.stroke(); fx.restore();
       }
+      cut(t, T.pay, T.night);
       caption(t);
       return;
     }
-    if (t < 54.5) {                                  // 挂坠
+    if (t < T.pendant) {                             // 夜里休息：房间暗下来，闭着的眼睛慢慢呼吸
+      const breath = 0.06 + 0.14 * (0.5 - 0.5 * Math.cos(2 * Math.PI * ((t - T.night) % 6) / 6));
+      const dim = ease((t - T.night - 0.2) / 1.2);
+      ball(liveLeds(1 - dim * (1 - breath)), 255, { rim: rimNow(t), pend: 'charge' }, 1.04);
+      fx.fillStyle = `rgba(6,9,16,${0.84 * dim})`; fx.fillRect(0, 0, 1920, 1080);
+      if (dim > 0) { fx.save(); fx.globalCompositeOperation = 'lighter'; relight(); fx.restore(); }
+      white(Math.max(1 - ease((t - T.night) / 0.3), fade(t, T.pendant - 0.3, T.pendant + 0.3, 0.3, 0.3)));
+      caption(t, dim > 0.5);
+      return;
+    }
+    if (t < T.off) {                                 // 挂坠
       studio();
-      const lift = ease((t - 48.2) / 1.0);
+      const u = t - T.pendant, lift = ease((u - 2.2) / 1.0);
       let face, ring;
-      if (t < 48.2) { face = { name: 'charging', open: 1 }; ring = null; }
+      if (u < 2.2) { face = { name: 'charged', open: 1 }; ring = null; }   // 在底座上充满了：闭着眼睛、盖着被子
       else {
-        face = { name: t < 51.5 ? 'calm' : 'happy', open: ease((t - 48.9) / 0.5) };
-        ring = t < 49.2 ? { mode: 'boot', rgb: EYE, b: 220, t: (t - 48.2) * 1000 + 300 }
-             : t < 51.5 ? { mode: 'breathe', rgb: EYE, b: 160, t: (t - 49.2) * 1000 + 1500 }
-             : { mode: 'listen', rgb: EYE, b: 200, t: (t - 51.5) * 1000 };
+        const names = ['calm', 'happy', 'surprised', 'calm'];
+        face = { name: u < 5.5 ? 'calm' : names[Math.min(3, Math.floor((u - 5.5) / 0.8))], open: ease((u - 2.9) / 0.5) };
+        ring = u < 3.2 ? { mode: 'boot', rgb: EYE, b: 220, t: (u - 2.2) * 1000 + 300 }
+             : u < 5.5 ? { mode: 'breathe', rgb: EYE, b: 160, t: (u - 3.2) * 1000 + 1500 }
+             : { mode: 'listen', rgb: EYE, b: 200, t: (u - 5.5) * 1000 };
       }
       pendant(t, face, ring, 960, 470 - lift * 20, 300 + lift * 30, lift);
-      white(Math.max(1 - ease((t - 46.3) / 0.3), 0));
-      black(ease((t - 54.0) / 0.5));
+      cut(t, T.pendant, T.off);
       caption(t);
+      return;
+    }
+    if (t < T.logo) {                                // 说「关机」：固件里的关机动画，放完全黑
+      ball(cFrame(42.6 + (t - T.off)), G.full, { pend: 'charge', rim: { mode: 'shutdown', rgb: EYE, b: 200, t: (t - T.off - 0.4) * 1000 } }, 1.04);
+      if (t < 90.3) {
+        const k = fade(t, T.off + 0.1, 90.3, 0.2, 0.3);
+        fx.save(); fx.globalAlpha = k; fx.textAlign = 'left'; fx.fillStyle = '#1d1d1f';
+        fx.font = '500 64px "Noto Sans SC", sans-serif'; fx.fillText('「关机」', 1380, 430); fx.restore();
+      }
+      white(1 - ease((t - T.off) / 0.3));
+      black(ease((t - (T.logo - 1.4)) / 1.2));
+      caption(t, t > T.logo - 1.0);
       return;
     }
     // 片尾
     fx.fillStyle = '#000'; fx.fillRect(0, 0, 1920, 1080);
-    const k = fade(t, 54.9, 60.0, 0.8, 0.6);
+    const k = fade(t, T.logo + 0.4, DUR, 0.8, 0.6);
     fx.save(); fx.globalAlpha = k; fx.textAlign = 'center';
     fx.fillStyle = '#f5f5f7'; fx.font = '700 132px "Noto Sans SC", sans-serif';
     fx.fillText('伊芙 IF', 960, 500);
-    fx.globalAlpha = k * fade(t, 55.7, 60.0, 0.8, 0.6);
+    fx.globalAlpha = k * fade(t, T.logo + 1.2, DUR, 0.8, 0.6);
     fx.font = '300 46px "Noto Sans SC", sans-serif';
     fx.fillText('看得见的陪伴', 960, 600);
     fx.fillStyle = '#86868b'; fx.font = '300 26px "Noto Sans SC", sans-serif';
     fx.fillText('A companion you can see.', 960, 650);
     fx.restore();
-    // 一双小眼睛在字上面睁开（片尾的标志）
-    const o = ease((t - 56.4) / 0.5) * (1 - ease((t - 59.4) / 0.6));
+    const o = ease((t - T.logo - 1.9) / 0.5) * (1 - ease((t - DUR + 0.6) / 0.6));   // 一双小眼睛在字上面睁开
     if (o > 0) {
       fx.save(); fx.fillStyle = '#56deff'; fx.shadowColor = '#56deff'; fx.shadowBlur = 18;
       for (const x of [925, 995]) { fx.beginPath(); fx.ellipse(x, 340, 16, 20 * o, 0, 0, Math.PI * 2); fx.fill(); }
@@ -343,7 +529,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     }
   }
 
-  // ---------- 配乐：代码合成（柔和的和弦铺底 + 开机一声「叮」+ 表情段的拨弦 + 音乐段的鼓点 + 片尾长和弦） ----------
+  // ---------- 配乐：代码合成（和弦铺底 + 开机「叮」+ 转身滑音 + 表情拨弦 + 音乐段鼓点 + 静音「嘟」+ 指纹两声 + 夜里变轻 + 关机下行 + 片尾长和弦） ----------
   async function soundtrack(sampleRate = 44100) {
     const ctx = new OfflineAudioContext(2, sampleRate * DUR, sampleRate);
     const master = ctx.createGain(); master.gain.value = 1.0; master.connect(ctx.destination);
@@ -358,35 +544,36 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
       g.gain.linearRampToValueAtTime(0, t0 + dur);
       o.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + dur + 0.05);
     }
-    // 和弦铺底：Cmaj9 → Am9 → Fmaj9 → G6，每个 3.3 秒，从开机开始，片尾停在 Cmaj9
+    function glide(t0, dur, n0, n1, vol) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(hz(n0), t0); o.frequency.exponentialRampToValueAtTime(hz(n1), t0 + dur * 0.8);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + dur * 0.3); g.gain.linearRampToValueAtTime(0, t0 + dur);
+      o.connect(g); g.connect(lp); o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+    // 和弦铺底：Cmaj9 → Am9 → Fmaj9 → G6，每个 3.3 秒；夜里那段轻一半，关机前停
     const chords = [[48, 55, 62, 64, 71], [45, 52, 59, 60, 67], [41, 48, 55, 57, 64], [43, 50, 57, 59, 64]];
-    for (let t0 = 2.6, i = 0; t0 < 54.5; t0 += 3.3, i++) {
-      const c = chords[i % 4], v = t0 < 8 ? 0.035 : 0.05;
+    for (let t0 = 2.6, i = 0; t0 < T.off - 1; t0 += 3.3, i++) {
+      const c = chords[i % 4], v = t0 < T.orbit ? 0.035 : t0 >= T.night - 1 && t0 < T.pendant ? 0.025 : 0.05;
       c.forEach((n, j) => { tone(t0, 3.9, n, v * (j ? 0.7 : 1), 'triangle', 1.0, 1.4, lp, -6); tone(t0, 3.9, n, v * 0.5, 'sine', 1.0, 1.4, lp, 7); });
     }
-    // 开机睁眼时「叮」一声（眼睛在 2.7 + 2.8 = 5.5 秒睁开）
-    [[84, 0.12], [91, 0.06], [96, 0.03]].forEach(([n, v]) => tone(5.5, 2.6, n, v, 'sine', 0.005, 2.5, master));
-    // 转身那一下：一个往上滑的轻音
-    { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
-      o.frequency.setValueAtTime(hz(67), 14.0); o.frequency.exponentialRampToValueAtTime(hz(79), 15.3);
-      g.gain.setValueAtTime(0, 14.0); g.gain.linearRampToValueAtTime(0.05, 14.4); g.gain.linearRampToValueAtTime(0, 15.6);
-      o.connect(g); g.connect(lp); o.start(14.0); o.stop(15.7); }
-    // 表情段：每换一个表情拨一下
-    const pl = [76, 79, 83, 86, 84, 81, 79, 88];
-    pl.forEach((n, i) => tone(23 + i, 0.9, n, 0.07, 'sine', 0.005, 0.85, lp));
-    // 音乐段：每分钟 120 拍的轻鼓点，和球上灯效的节拍对上（固件演示也是 120 拍）
-    for (let t0 = 35; t0 < 39; t0 += 0.5) {
+    [[84, 0.12], [91, 0.06], [96, 0.03]].forEach(([n, v]) => tone(2.7 + 4.4, 2.6, n, v, 'sine', 0.005, 2.5, master));   // 眼睛完全睁开时「叮」
+    glide(16.0, 1.6, 67, 79, 0.05);                                       // 转身
+    glide(T.track + 1.2, 2.4, 72, 76, 0.03);                              // 跟着人转
+    [76, 79, 83, 86, 84, 81, 79, 88].forEach((n, i) => tone(T.wall + i * 0.45, 0.8, n, 0.05, 'sine', 0.005, 0.75, lp));
+    [79, 83, 86, 84, 88].forEach((n, i) => tone(T.montage + i * 0.9, 0.9, n, 0.07, 'sine', 0.005, 0.85, lp));
+    for (let t0 = T.music; t0 < T.mute; t0 += 0.5) {                     // 每分钟 120 拍，和球上灯效的节拍对上
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.setValueAtTime(110, t0); o.frequency.exponentialRampToValueAtTime(45, t0 + 0.18);
       g.gain.setValueAtTime(0.35, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
       o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 0.32);
     }
-    // 指纹确认：两声轻的上行
-    tone(43.5, 0.5, 81, 0.07, 'sine', 0.005, 0.45, master);
-    tone(43.62, 0.7, 88, 0.06, 'sine', 0.005, 0.65, master);
-    // 片尾长和弦
-    [48, 55, 64, 71, 74].forEach((n, j) => tone(55.0, 5.0, n, j ? 0.04 : 0.06, 'triangle', 1.2, 3.0, lp));
-    [84, 91].forEach(n => tone(56.4, 3.4, n, 0.05, 'sine', 0.005, 3.3, master));
+    tone(T.mute + 0.2, 0.35, 64, 0.08, 'sine', 0.005, 0.3, master);       // 拨静音开关：低低的「嘟」
+    tone(71.5, 0.5, 81, 0.07, 'sine', 0.005, 0.45, master);              // 指纹确认：两声轻的上行
+    tone(71.62, 0.7, 88, 0.06, 'sine', 0.005, 0.65, master);
+    tone(T.pendant + 2.9, 1.6, 88, 0.06, 'sine', 0.005, 1.5, master);    // 挂坠睁眼
+    [88, 84, 79, 72].forEach((n, i) => tone(T.off + 0.6 + i * 0.55, 1.2, n, 0.06, 'sine', 0.005, 1.1, lp));   // 关机：往下走
+    [48, 55, 64, 71, 74].forEach((n, j) => tone(T.logo + 0.2, DUR - T.logo - 0.2, n, j ? 0.04 : 0.06, 'triangle', 1.2, 3.0, lp));
+    [84, 91].forEach(n => tone(T.logo + 1.9, 3.4, n, 0.05, 'sine', 0.005, 3.3, master));
     return ctx.startRendering();
   }
   function wav(buf) {                                 // AudioBuffer → 16 位 WAV
