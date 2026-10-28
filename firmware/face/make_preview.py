@@ -2,14 +2,25 @@
 
 用法：make preview && python3 make_preview.py
 """
+import json
 import pathlib
+import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
 page = (HERE / 'globe_preview.html').read_text(encoding='utf-8')
 data = (HERE / 'preview' / 'globe_data.js').read_text(encoding='utf-8')
 page = page.replace('/*GLOBE_DATA*/', data)
 page = page.replace('/*FACE_ENGINE*/', (HERE / 'face_engine.js').read_text(encoding='utf-8'))
 page = page.replace('/*FACE_DATA*/', (HERE / 'face_data.json').read_text(encoding='utf-8'))
+# 挂坠圆顶的小点阵（tools/mini_faces.py）和大脑用的 emoji（brain/eve/faces.py）
+sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'brain' / 'eve')]
+import mini_faces  # noqa: E402
+import faces  # noqa: E402
+mini = {n: {'color': mini_faces.color(n), 'cells': [[c, r, round(v, 2)] for (c, r), v in sorted(mini_faces.cells(n).items())]}
+        for n in mini_faces.FACES}
+page = page.replace('/*MINI_DATA*/', json.dumps(mini, separators=(',', ':')))
+page = page.replace('/*FACE_EMOJI*/', json.dumps(faces.EMOJI, ensure_ascii=False))
 (HERE / 'preview' / 'globe_body.html').write_text(page, encoding='utf-8')          # 不带外壳（发布成网页用）
 (HERE / 'preview' / 'globe.html').write_text(
     '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'

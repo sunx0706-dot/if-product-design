@@ -167,6 +167,8 @@ int main(void) {
     from_base(&m);
     run(500);
     assert(E.globe.face.current == FACE_MUTE && face_is_safety(&E.globe.face));
+    drain(MSG_RIM, &m);
+    assert(link_get_u8(&m, 0) == RIM_SOLID && link_get_u8(&m, 1) == 0xFF && link_get_u8(&m, 2) == 0x4D);   /* 碗沿固定红色 */
     run(EVE_MUTE_FACE_MS);
     assert(E.globe.face.current == FACE_CALM);
     link_msg_init(&m, MSG_MUTE, 0);

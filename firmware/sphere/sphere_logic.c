@@ -228,9 +228,10 @@ static face_id_t pick_face(const eve_t *e) {
 }
 
 static void rim(eve_t *e) {
-    static const uint8_t AMBER[3] = {0xFF, 0xC2, 0x33}, PINK[3] = {0xFF, 0x3D, 0x8B};
+    static const uint8_t AMBER[3] = {0xFF, 0xC2, 0x33}, PINK[3] = {0xFF, 0x3D, 0x8B}, RED[3] = {0xFF, 0x4D, 0x4D};
     if (e->confirm_pending) set_rim(e, RIM_CONFIRM, AMBER, 255);
     else if (e->app == EVE_APP_ERROR) set_rim(e, RIM_ERROR, PINK, 255);
+    else if (e->muted) set_rim(e, RIM_SOLID, RED, 120);       /* 静音：固定红色（和静音表情同色），一眼看得出麦克风关了 */
     else if (e->app == EVE_APP_SETUP || e->app == EVE_APP_STARTING) set_rim(e, RIM_SPIN, EYE_RGB, 160);
     else if (e->asleep) set_rim(e, RIM_OFF, EYE_RGB, 0);
     else if (e->app == EVE_APP_LISTENING) set_rim(e, RIM_LISTEN, EYE_RGB, 200);

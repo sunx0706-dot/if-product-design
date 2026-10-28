@@ -68,12 +68,23 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 .grid button.now { border-color: var(--eye); }
 .grid button.now span { color: var(--eye); }
 .grid button.safety span::after { content: ' · 安全'; color: var(--amber); }
+/* 互动：三张卡片（状态、人在哪、挂坠），窄屏一列 */
+.play { display: grid; gap: 14px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 900px) { .cards { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.card h3 { margin: 0; font-size: 1rem; font-weight: 500; }
+.card canvas { width: 100%; max-width: 300px; aspect-ratio: 1; height: auto; justify-self: center; touch-action: none; }
+#dial { cursor: pointer; }
+.card .live button { padding: 5px 10px; font-size: 0.9rem; }
+.card button:disabled { opacity: 0.4; cursor: default; }
+.say { min-height: 3.2em; }
 </style>
 
 <div class="wrap">
   <header>
     <h1>伊芙球面预览</h1>
-    <p>整球 1830 颗灯珠，每一帧的颜色都由真正的固件代码（globe.c）算出来。拖动可以转球。表情只在正前方那一面；摄像头藏在球壳里、两只眼睛中间，外面看不见。</p>
+    <p>整球 1830 颗灯珠，每一帧的颜色都由真正的固件代码（globe.c）算出来。拖动可以换角度看。表情只在正前方那一面；摄像头藏在球壳里、两只眼睛中间，外面看不见。底座右前方的深色小圆是指纹区，正面下方嵌着挂坠。</p>
   </header>
   <div class="main">
     <section class="stage">
@@ -104,10 +115,58 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       <p class="note">功耗按 WS2812B-2020 每个颜色通道全亮约 12 mA 估算，只算发光，不含灯珠自身的静态电流。只亮眼睛时上限 3 W，整球氛围灯和音乐上限 11 W，超了程序会整体调暗。</p>
     </aside>
   </div>
+  <section class="play" aria-labelledby="play-h">
+    <div class="lib-head">
+      <h2 id="play-h">试试和它互动</h2>
+      <p>下面三块和上面的大球连着：点了以后，球的表情、眼睛往哪看、球转向哪边、<b>碗沿那圈状态光</b>、底座上的挂坠都会跟着变。规则照搬球里主控程序（sphere_logic.c）和底座程序（base_logic.c）。</p>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <h3>它现在在做什么</h3>
+        <div class="live" role="group" aria-label="状态" id="states">
+          <button type="button" data-app="idle">平时</button>
+          <button type="button" data-app="listening">在听你说</button>
+          <button type="button" data-app="thinking">在想</button>
+          <button type="button" data-app="speaking">在回答</button>
+          <button type="button" data-app="confirm">付款等你确认</button>
+          <button type="button" data-app="error">连不上网</button>
+          <button type="button" data-app="setup">配网中</button>
+          <button type="button" data-app="sleep">没人，睡着了</button>
+        </div>
+        <div class="live">
+          <button type="button" id="s-mute" aria-pressed="false">底座静音开关</button>
+          <button type="button" id="s-fp" disabled>按底座右前方的指纹</button>
+        </div>
+        <p class="note say" id="s-note" aria-live="polite">点一个状态看看。</p>
+      </div>
+      <div class="card">
+        <h3>人在哪（从上往下看）</h3>
+        <canvas id="dial" aria-label="俯视图：点一下就是站在那里叫它，拖动人可以走来走去"></canvas>
+        <div class="live">
+          <button type="button" id="p-call">在这里叫它一声</button>
+          <button type="button" id="p-walk" aria-pressed="false">人绕着走</button>
+          <button type="button" id="p-hide" aria-pressed="false">人走开</button>
+        </div>
+        <p class="note say" id="p-note" aria-live="polite">点圆外任意一点：人站到那里叫它。拖动人：人走动。</p>
+      </div>
+      <div class="card">
+        <h3>挂坠（Ø38 mm，正面放大）</h3>
+        <canvas id="pend" aria-label="挂坠正面"></canvas>
+        <div class="live" role="group" aria-label="挂坠" id="pend-btns">
+          <button type="button" data-pend="charging" aria-pressed="true">放在底座上充电</button>
+          <button type="button" data-pend="calm">戴着：平静</button>
+          <button type="button" data-pend="happy">开心</button>
+          <button type="button" data-pend="sleepy">困</button>
+          <button type="button" data-pend="surprised">惊讶</button>
+        </div>
+        <p class="note">圆顶后面是 17×17 颗小灯（1.6 mm 一颗），外面一圈 23 颗状态灯，和底座碗沿用同一套状态色。整个圆顶就是按键。戴着时底座上的槽是空的。</p>
+      </div>
+    </div>
+  </section>
   <section class="library" aria-labelledby="lib-h">
     <div class="lib-head">
       <h2 id="lib-h">表情库</h2>
-      <p>点任意一个表情，上面的球会从现在的表情<b>连续变形</b>过去：眼睛的形状、位置、眼皮一起慢慢变，不是两张图切换。可以一个接一个点，看任意两个之间怎么变。</p>
+      <p>点任意一个表情，上面的球会从现在的表情<b>连续变形</b>过去：眼睛的形状、位置、眼皮一起慢慢变，不是两张图切换。可以一个接一个点，看任意两个之间怎么变。前面带 emoji 的是大脑聊天时自己会挑的表情（回答最前面放这个 emoji，球就换成这个表情）；没带的是球自己在特定时候用的（在听、睡着、说话的嘴型等）。</p>
       <div class="live" role="group" aria-label="实时">
         <button type="button" id="l-blink">眨眼</button>
         <button type="button" id="l-talk" aria-pressed="false">说话</button>
@@ -124,10 +183,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 
 <script>/*FACE_ENGINE*/</script>
 <script>window.FACE_DATA = /*FACE_DATA*/;</script>
+<script>window.MINI = /*MINI_DATA*/; window.FACE_EMOJI = /*FACE_EMOJI*/;</script>
 <script>/*GLOBE_DATA*/</script>
 <script>
 (() => {
-  const G = window.GLOBE;
+  const G = window.GLOBE, MINI = window.MINI;
   const N = G.n, FPS = G.fps;
   const raw = atob(G.frames);
   const bytes = new Uint8Array(raw.length);
@@ -201,7 +261,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const y0 = Math.max(0, Math.floor(ya) - 2), y1 = Math.min(W, Math.ceil(yb) + 2);
     if (x1 <= x0 || y1 <= y0) return c;
     const img = c.getContext('2d').createImageData(x1 - x0, y1 - y0), d = img.data, pix = 1 / R, sdf = BASE.sdf;
-    const glowW = Math.max(0.004, 0.9 * pix);
+    const glowW = Math.max(0.005, 1.3 * pix);
+    const rimPx = [];                                               // 碗沿状态光照到的像素：颜色每帧按状态另外画
     for (let py = y0; py < y1; py++) for (let px = x0; px < x1; px++) {
       const X = (px + 0.5 - cx) / R, Y = (cy - py - 0.5) / R;
       const q = X * X + Y * Y, zs = q < 1 ? Math.sqrt(1 - q) : -9;   // 球面在这个像素的深度：球在前面就不画底座
@@ -228,20 +289,29 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       if (wy > BASE.top - 0.05) lum *= 1 - 0.3 * Math.exp(-(rho - BASE.open) / 0.02);      // 口沿靠近黑球的一圈
       const spec = gloss * (0.3 * Math.pow(dot(H1), 36) + 0.22 * Math.pow(dot(H2), 70) + 0.05 * Math.pow(1 - Math.max(0, vz), 3));
       const o = ((py - y0) * (x1 - x0) + px - x0) * 4;
-      const rim = rho > 1 ? 0.55 * Math.exp(-(((wy + 0.265) / glowW) ** 2)) : 0;            // 碗沿状态光：口沿下面一道细青光
-      d[o] = Math.min(255, alb[0] * lum + 255 * spec + 86 * rim);
-      d[o + 1] = Math.min(255, alb[1] * lum + 255 * spec + 222 * rim);
-      d[o + 2] = Math.min(255, alb[2] * lum + 255 * spec + 255 * rim);
+      const rim = rho > 1 ? Math.exp(-(((wy + 0.265) / glowW) ** 2)) : 0;            // 碗沿状态光：口沿下面一道细光
+      if (rim > 0.02) rimPx.push(px - x0, py - y0, Math.atan2(X, wz) * 180 / Math.PI, rim * alpha);
+      d[o] = Math.min(255, alb[0] * lum + 255 * spec);
+      d[o + 1] = Math.min(255, alb[1] * lum + 255 * spec);
+      d[o + 2] = Math.min(255, alb[2] * lum + 255 * spec);
       d[o + 3] = 255 * alpha;
     }
     c.getContext('2d').putImageData(img, x0, y0);
+    // 碗沿灯这一层：只记下那一圈像素（位置、方位角、强度），画的时候按当前状态上色
+    if (rimPx.length) {
+      let ax = 1e9, ay = 1e9, bx = 0, by = 0;
+      for (let i = 0; i < rimPx.length; i += 4) { ax = Math.min(ax, rimPx[i]); bx = Math.max(bx, rimPx[i]); ay = Math.min(ay, rimPx[i + 1]); by = Math.max(by, rimPx[i + 1]); }
+      const ov = document.createElement('canvas');
+      ov.width = bx - ax + 1; ov.height = by - ay + 1;
+      c.rim = { px: rimPx, ax, ay, ov, img: ov.getContext('2d').createImageData(ov.width, ov.height), x: (x0 + ax) / scale, y: (y0 + ay) / scale, scale };
+    }
     baseCache.set(key, c);
     return c;
   }
 
   // 挂坠：半嵌在底座正面、槽口朝下 30°（模型 POCKET_Z / POCKET_TILT），Ø38 白色机身 + 黑色亮面圆顶。
   // 放在底座上时灯圈不亮（模型 PENDANT_RING = 0）
-  function drawPendant(ctx, rot, R, cx, cy) {
+  function drawPendant(ctx, rot, R, cx, cy, mode) {
     const t = 30 * Math.PI / 180, y = (2.6 - 8.2) / 8, r = BASE.wallR(y);
     const n = [0, -Math.sin(t), Math.cos(t)], v = [0, Math.cos(t), Math.sin(t)];
     const C = rot(0, y + n[1] * 0.025, r + n[2] * 0.025), N = rot(...n), U = rot(1, 0, 0), V = rot(...v);
@@ -251,6 +321,13 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.transform(U[0] * R, -U[1] * R, V[0] * R, -V[1] * R, cx + C[0] * R, cy - C[1] * R);
     ctx.scale(1, -1);                                 // 局部坐标：x 向右、y 向下（和画布一样），上面 = 底座上方
     const circ = (rr, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.fill(); };
+    if (mode === 'away') {                            // 挂坠拿走了：一个浅浅的空槽
+      const pk = ctx.createRadialGradient(0, -P * 0.25, P * 0.2, 0, 0, P * 1.05);
+      pk.addColorStop(0, '#e6e6e3'); pk.addColorStop(0.8, '#cfcfcb'); pk.addColorStop(1, '#9d9d99');
+      circ(P * 1.05, pk);
+      ctx.restore();
+      return;
+    }
     const sh = ctx.createRadialGradient(0, 0.03, P * 0.9, 0, 0.03, P * 1.12);   // 槽口边上的一圈影子
     sh.addColorStop(0, 'rgba(52,52,54,0.5)'); sh.addColorStop(1, 'rgba(52,52,54,0)');
     circ(P * 1.12, sh);
@@ -263,10 +340,81 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const dome = ctx.createRadialGradient(-P * 0.2, -P * 0.25, 0, 0, 0, P * 0.72);
     dome.addColorStop(0, '#2a2d31'); dome.addColorStop(0.6, '#0b0c0e'); dome.addColorStop(1, '#020203');
     circ(P * 0.72, dome);
+    if (mode === 'charge') {                          // 没充满：圆顶里的小电池（tools/mini_faces.py 的 charging）
+      const m = MINI.charging, pitch = P * 0.72 / 14 * 1.6, sz = pitch * 0.8;
+      ctx.fillStyle = m.color;
+      for (const [c0, r0, v] of m.cells) {
+        ctx.globalAlpha = v * (r0 === 6 ? 0.55 + 0.45 * Math.sin(performance.now() / 400) : 1);
+        ctx.fillRect((c0 - 8) * pitch - sz / 2, (r0 - 8) * pitch - sz / 2, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+    }
     ctx.fillStyle = 'rgba(255,255,255,0.75)';                                    // 圆顶上的小高光
     ctx.beginPath(); ctx.ellipse(-P * 0.28, -P * 0.33, P * 0.13, P * 0.05, -0.6, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+  // 指纹区：底座右前方 40°、离桌面 3.3 cm（模型 FP_ANGLE / FP_Z），Ø16 深色圆 + 一圈金属边
+  function drawFingerprint(ctx, rot, R, cx, cy) {
+    const y = (3.3 - 8.2) / 8, a = 40 * Math.PI / 180, r = BASE.wallR(y);
+    const slope = (BASE.wallR(y + 0.02) - BASE.wallR(y - 0.02)) / 0.04;
+    const rad = [Math.sin(a), 0, Math.cos(a)];
+    const nl = Math.hypot(1, slope), n = [rad[0] / nl, -slope / nl, rad[2] / nl];
+    const u = [Math.cos(a), 0, -Math.sin(a)], v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    const C = rot(rad[0] * r, y, rad[2] * r), N = rot(...n), U = rot(...u), V = rot(...v);
+    if (N[2] < 0.05) return;
+    const F = 0.1;                                    // 半径 8 mm ÷ 球半径 80 mm
+    ctx.save();
+    ctx.transform(U[0] * R, -U[1] * R, V[0] * R, -V[1] * R, cx + C[0] * R, cy - C[1] * R);
+    ctx.fillStyle = '#c9ced6'; ctx.beginPath(); ctx.arc(0, 0, F * 1.1, 0, Math.PI * 2); ctx.fill();
+    const g = ctx.createRadialGradient(-F * 0.3, F * 0.3, 0, 0, 0, F);
+    g.addColorStop(0, '#2a2d33'); g.addColorStop(1, '#08090b');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, F, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // 碗沿状态光：底座 rim_render（base_logic.c）的网页版。i = 第几颗灯（可以带小数），一圈 24 颗
+  const AMBER = [255, 194, 51], PINK = [255, 61, 139];
+  function rimK(mode, t, i) {
+    const L = 24, pi = Math.PI;
+    switch (mode) {
+      case 'solid': return 1;
+      case 'breathe': return 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(2 * pi * (t % 4000) / 4000));
+      case 'listen': return 0.7 + 0.3 * Math.cos(2 * pi * i / L - 2 * pi * (t % 3000) / 3000);
+      case 'think': { const d = ((L * (t % 1200) / 1200 - i) % L + L) % L; return d < 6 ? 1 - d / 6 : 0; }
+      case 'confirm': return 0.45 + 0.55 * (0.5 - 0.5 * Math.cos(2 * pi * (t % 1500) / 1500));
+      case 'error': return t < 800 && Math.floor(t / 200) % 2 === 1 ? 0 : 1;
+      case 'spin': { const d = Math.abs(i - Math.floor(t / 60) % L); return Math.max(0, 1 - Math.min(d, L - d)); }
+      default: return 0;
+    }
+  }
+  function rimColor(st, az) {                       // st = {mode, rgb, b, t}；az：从正前方往右的角度
+    const c = st.mode === 'confirm' ? AMBER : st.mode === 'error' ? PINK : st.rgb;
+    const k = rimK(st.mode, st.t, ((az / 15) % 24 + 24) % 24) * st.b / 255;
+    return [c[0] * k, c[1] * k, c[2] * k];
+  }
+  function drawRim(ctx, bimg, W, st, yaw) {
+    const o = bimg.rim; if (!o || !st || st.mode === 'off') return;
+    const d = o.img.data, P = o.px, cache = {};
+    for (let i = 0; i < P.length; i += 4) {
+      const az = Math.round(P[i + 2] + yaw), w = P[i + 3];
+      const col = cache[az] || (cache[az] = rimColor(st, az));
+      const q = ((P[i + 1] - o.ay) * o.img.width + P[i] - o.ax) * 4;
+      d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; d[q + 3] = 255 * Math.min(1, w * 1.1);
+    }
+    o.ov.getContext('2d').putImageData(o.img, 0, 0);
+    const ww = o.ov.width / o.scale, hh = o.ov.height / o.scale;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.filter = `blur(${Math.max(3, Math.round(W / 90))}px)`;           // 光打在白色外壁上散开
+    ctx.drawImage(o.ov, o.x, o.y, ww, hh);
+    ctx.drawImage(o.ov, o.x, o.y, ww, hh);
+    ctx.filter = `blur(${Math.max(1, Math.round(W / 300))}px)`;
+    ctx.drawImage(o.ov, o.x, o.y, ww, hh);
+    ctx.filter = 'none';
+    ctx.drawImage(o.ov, o.x, o.y, ww, hh);
+    ctx.restore();
+  }
+
   // ---------- 画一个球（主画面和表情库的小图共用） ----------
   // src：每颗灯的 RGB（0–255），full：多少算「满亮」
   function drawBall(c, glowC, W, src, full, view, opts) {
@@ -311,13 +459,15 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
     // 灯珠：先画到一层，再加一点模糊光晕，模拟光透过熏黑外壳
     gx.clearRect(0, 0, W, W);
+    const spin = (opts.spin || 0) * Math.PI / 180, spC = Math.cos(spin), spS = Math.sin(spin);
     let lit = 0, sum = 0;
     const dot = R * 0.034;
     for (let k = 0; k < N; k++) {
       const r = src[k * 3], g = src[k * 3 + 1], b = src[k * 3 + 2];
       sum += r + g + b;
       if (r | g | b) lit++;
-      const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2];
+      const x0 = pos[k * 3], y = pos[k * 3 + 1], z0 = pos[k * 3 + 2];
+      const x = x0 * spC + z0 * spS, z = -x0 * spS + z0 * spC;     // 电机把球转了 spin 度
       const [X, Y, Z] = rot(x, y, z);
       if (Z <= 0.02) continue;                       // 背面的灯被球挡住
       if (r | g | b) {
@@ -382,10 +532,15 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.restore();
     // 底座：白陶瓷的碗（外形和 3D 模型一样，逐像素算光影）+ 正面的挂坠
     ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(baseImage(W, R, cx, cy, pitch, opts.fast ? 0.5 : 1), 0, 0, W, W);
-    if (zoom === 1) drawPendant(ctx, rot, R, cx, cy);          // 表情库的小图只看眼睛，挂坠在画面外
-    // 摄像头
-    const [cX, cY, cZ] = rot(...camDir);
+    const bimg = baseImage(W, R, cx, cy, pitch, opts.fast ? 0.5 : 1);
+    ctx.drawImage(bimg, 0, 0, W, W);
+    if (zoom === 1) {                                           // 表情库的小图只看眼睛，底座上的东西在画面外
+      drawRim(ctx, bimg, W, opts.rim, yaw);
+      drawFingerprint(ctx, rot, R, cx, cy);
+      drawPendant(ctx, rot, R, cx, cy, opts.pend || 'base');
+    }
+    // 摄像头（跟着球转）
+    const [cX, cY, cZ] = rot(camDir[0] * spC + camDir[2] * spS, camDir[1], -camDir[0] * spS + camDir[2] * spC);
     if (opts.cam && cZ > 0.05) {
       ctx.strokeStyle = 'rgba(255,255,255,0.7)';
       ctx.lineWidth = Math.max(1, W / 400);
@@ -459,9 +614,14 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   });
 
   function draw() {
-    const src = live ? gridToLeds(engine.render(), liveLeds) : bytes.subarray(f * FRAME, (f + 1) * FRAME), full = live ? 255 : G.full;
-    const res = drawBall(cv, glowMain, W, src, full, view, { dots: showDots, cam: showCam, fast: dragging });
-    if (!mini.hidden) drawBall(miniCv, glowMini, WM, src, full, view, {});
+    let src = bytes.subarray(f * FRAME, (f + 1) * FRAME), full = G.full;
+    if (live) {
+      src = gridToLeds(engine.render(), liveLeds); full = 255;
+      if (SIM.eyes < 0.999) for (let i = 0; i < src.length; i++) src[i] *= SIM.eyes;     // 睡着：眼睛慢慢灭
+    }
+    const extra = { spin: live ? SIM.ball : 0, rim: rimState(), pend: pendFace === 'charging' ? 'charge' : 'away' };
+    const res = drawBall(cv, glowMain, W, src, full, view, { dots: showDots, cam: showCam, fast: dragging, ...extra });
+    if (!mini.hidden) drawBall(miniCv, glowMini, WM, src, full, view, extra);
     // 读数（实时模式下按 3 W 上限折算）
     const mw = live ? Math.min(3000, res.sum * 12 * 5 / 255) : res.sum * 12 * 5 / 255;
     document.getElementById('r-lit').textContent = res.lit;
@@ -495,7 +655,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     for (let i = 0; i < 40; i++) one.tick(10);
     drawBall(c, thumbGlow, 192, gridToLeds(one.render(), thumbLeds), 255, { yaw: 0, pitch: -8 }, { zoom: 1.45 });
     const label = document.createElement('span');
-    label.textContent = face.cn;
+    label.textContent = (window.FACE_EMOJI[face.name] ? window.FACE_EMOJI[face.name] + ' ' : '') + face.cn;
     b.append(c, label);
     b.setAttribute('aria-label', '变成「' + face.cn + '」');
     b.addEventListener('click', () => { startLive(); engine.set(face.name); markFace(); draw(); });
@@ -508,13 +668,16 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     Object.entries(libBtns).forEach(([n, b]) => b.classList.toggle('now', live && n === cur));
   };
 
-  let talkOn = false, tour = false, tourNext = 0, talkT = 0;
+  let talkOn = false, tour = false, tourNext = 0, talkT = 0, wasTalking = false;
   function startLive() {
     if (!live) { live = true; playing = false; playBtn.textContent = '播放'; }
   }
   function stopLive() {
     live = false; talkOn = false; tour = false;
     engine.talk(0);
+    Object.assign(SIM, { ball: 0, target: 0, turning: false, eyes: 1, asleep: false, confirm: false, app: 'idle', script: [], picked: '' });
+    engine.gazeTo(0, 0);
+    stateBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
     document.getElementById('l-talk').setAttribute('aria-pressed', 'false');
     document.getElementById('l-tour').setAttribute('aria-pressed', 'false');
     markFace();
@@ -531,6 +694,324 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   });
   document.getElementById('l-back').addEventListener('click', () => { stopLive(); playing = true; playBtn.textContent = '暂停'; draw(); });
 
+  // ---------- 互动：球里主控程序（firmware/sphere/sphere_logic.c）的网页版 ----------
+  // 角度：0° = 底座正前方（对着看网页的你），往右为正。球转多少度由底座电机决定（最快 180°/s）
+  const EYE = [86, 222, 255], RED = [255, 77, 77];
+  const GAZE_DEG = 25, CAM_HALF = 31, VOICE_LOOK_MS = 4000, MUTE_FACE_MS = 3000, CELL_DEG = 3.75;
+  const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
+  const SIM = {
+    app: 'idle', confirm: false, muted: false, asleep: false, muteFaceUntil: 0, now: 0,
+    person: { shown: true, az: 0, d: 1.8 }, walking: false, voiceAz: 0, voiceUntil: 0, ripple: -1,
+    ball: 0, target: 0, turning: false, speakFace: 'happy', picked: '', eyes: 1, script: [],
+    rim: { mode: 'breathe', rgb: EYE, b: 60, since: 0 },
+  };
+  const sNote = document.getElementById('s-note'), pNote = document.getElementById('p-note');
+  const fpBtn = document.getElementById('s-fp');
+  function turnTo(az) { SIM.target = az; SIM.turning = true; }
+  function seen() {                                  // 摄像头（视角 62°）看得到人吗；看得到就给出人相对球正前方的角度
+    if (!SIM.person.shown) return null;
+    const rel = wrap(SIM.person.az - SIM.ball);
+    return Math.abs(rel) <= CAM_HALF ? rel : null;
+  }
+  function pickFace() {
+    if (SIM.muted && SIM.now < SIM.muteFaceUntil) return 'mute';
+    if (SIM.confirm) return 'confirm';
+    switch (SIM.app) {
+      case 'listening': return SIM.muted ? 'mute' : 'listening';
+      case 'thinking': return 'thinking';
+      case 'speaking': return SIM.speakFace;
+      case 'error': return 'error';
+      case 'setup': return 'working';
+      default: return SIM.speakFace === 'happy' ? 'happy' : 'calm';
+    }
+  }
+  function setRim(mode, rgb, b) {
+    const r = SIM.rim;
+    if (r.mode === mode && r.rgb === rgb && r.b === b) return;
+    Object.assign(r, { mode, rgb, b, since: SIM.now });
+  }
+  function rimRule() {
+    if (SIM.confirm) setRim('confirm', AMBER, 255);
+    else if (SIM.app === 'error') setRim('error', PINK, 255);
+    else if (SIM.muted) setRim('solid', RED, 120);
+    else if (SIM.app === 'setup') setRim('spin', EYE, 160);
+    else if (SIM.asleep) setRim('off', EYE, 0);
+    else if (SIM.app === 'listening') setRim('listen', EYE, 200);
+    else if (SIM.app === 'thinking') setRim('think', EYE, 180);
+    else if (SIM.app === 'speaking') setRim('solid', EYE, 140);
+    else setRim('breathe', EYE, 60);
+  }
+  function look() {
+    const rel = seen();
+    if (SIM.asleep || rel === null) {
+      let g = 0;
+      if (!SIM.asleep && SIM.voiceUntil > SIM.now) g = Math.max(-3, Math.min(3, wrap(SIM.voiceAz - SIM.ball) / CELL_DEG));
+      engine.gazeTo(g, 0);
+      return;
+    }
+    if (Math.abs(rel) <= GAZE_DEG) engine.gazeTo(rel / CELL_DEG, 0);          // 人在面前：只动眼睛
+    else if (!SIM.turning && !SIM.muted) { engine.gazeTo(rel > 0 ? 3 : -3, 0); turnTo(SIM.ball + rel); }   // 偏得多：眼睛先瞟过去，再转身
+  }
+  function wake() { SIM.asleep = false; }
+  function setApp(app, note) {
+    SIM.script = [];
+    SIM.app = app;
+    if (note) sNote.textContent = note;
+  }
+  function simTick(dt) {
+    SIM.now += dt;
+    while (SIM.script.length && SIM.script[0][0] <= SIM.now) SIM.script.shift()[1]();
+    if (SIM.walking && SIM.person.shown) SIM.person.az = wrap(SIM.person.az + dt * 0.03);
+    if (seen() !== null) wake();
+    // 电机：先加速、快到了减速，最快 180°/s
+    if (SIM.turning) {
+      const d = wrap(SIM.target - SIM.ball), v = Math.sign(d) * Math.min(180, Math.abs(d) * 4 + 20);
+      if (Math.abs(d) < 0.6 || Math.abs(v * dt / 1000) >= Math.abs(d)) { SIM.ball = SIM.target; SIM.turning = false; }
+      else SIM.ball = wrap(SIM.ball + v * dt / 1000);
+    }
+    const f = pickFace();
+    if (f !== SIM.picked) { SIM.picked = f; engine.set(f); markFace(); }
+    look();
+    rimRule();
+    SIM.eyes += ((SIM.asleep ? 0 : 1) - SIM.eyes) * Math.min(1, dt / 250);
+    fpBtn.disabled = !SIM.confirm;
+  }
+  function callIt() {                                 // 人在 person.az 那里叫了一声：4 颗麦克风听出方向
+    startLive();
+    SIM.person.shown = true;
+    hideBtn.setAttribute('aria-pressed', 'false');
+    SIM.ripple = SIM.now;
+    if (SIM.muted) { pNote.textContent = '静音中：麦克风断电了，它听不到。再拨一下静音开关就能叫它。'; return; }
+    wake();
+    SIM.voiceAz = SIM.person.az; SIM.voiceUntil = SIM.now + VOICE_LOOK_MS;
+    const rel = wrap(SIM.voiceAz - SIM.ball);
+    if (seen() === null && Math.abs(rel) > GAZE_DEG && !SIM.turning) turnTo(SIM.voiceAz);
+    pNote.textContent = Math.abs(rel) <= GAZE_DEG ? '声音从前面来：眼睛看过去，不用转身。'
+      : seen() !== null ? '摄像头看得到你：眼睛先瞟过去，再转身对着你。'
+      : `声音从${rel > 0 ? '右' : '左'}${Math.abs(rel) > 120 ? '后方' : '边'}来（约 ${Math.round(Math.abs(rel))}°）：4 颗麦克风听出方向，眼睛先看过去，底座电机把球转过来；转过来以后摄像头看到你，眼睛就改成跟着你。（脸转走了：上面的大球拖一下或点「侧面」「背面」就能看到）`;
+    setApp('listening', '有人叫它：醒过来，在听你说（碗沿一道淡光慢慢绕圈）。');
+    SIM.speakFace = 'happy';
+    SIM.script = [
+      [SIM.now + 2400, () => { SIM.app = 'thinking'; sNote.textContent = '你说完了，在等大脑回话（碗沿一颗光点转圈）。'; }],
+      [SIM.now + 3800, () => { SIM.app = 'speaking'; sNote.textContent = '在回答：嘴跟着声音动，碗沿常亮。'; }],
+      [SIM.now + 7000, () => { SIM.app = 'idle'; sNote.textContent = '说完了：回到平时，碗沿轻轻呼吸。'; }],
+    ];
+    markState();
+  }
+  const NOTES = {
+    idle: '平时：眼睛平静，碗沿轻轻呼吸（4 秒一呼一吸）。',
+    listening: '在听你说：碗沿整圈亮，一道淡光慢慢绕。',
+    thinking: '在想：碗沿一颗带尾巴的光点转圈，1.2 秒一圈。',
+    speaking: '在回答：嘴跟着声音动，碗沿常亮。',
+    confirm: '付款等你确认：眼睛和碗沿变成琥珀色（安全颜色，不会被音乐、氛围灯借走），一直等到你按指纹。',
+    error: '连不上网：粉红色，碗沿先快闪两下再常亮。',
+    setup: '配网中：碗沿一颗光点转圈，等你在手机上把 Wi-Fi 告诉它。',
+    sleep: '没人、没说话 90 秒就睡：整个球全黑，碗沿也灭。有人走到摄像头前或者叫它，就醒。',
+  };
+  const stateBtns = [...document.querySelectorAll('#states button')];
+  function markState() {
+    const cur = SIM.asleep ? 'sleep' : SIM.confirm ? 'confirm' : SIM.app;
+    stateBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.app === cur));
+  }
+  stateBtns.forEach(b => b.addEventListener('click', () => {
+    startLive();
+    const a = b.dataset.app;
+    SIM.confirm = a === 'confirm';
+    if (a === 'sleep') { setApp('idle'); SIM.asleep = true; SIM.person.shown = false; hideBtn.setAttribute('aria-pressed', 'true'); }
+    else { wake(); setApp(a === 'confirm' ? 'speaking' : a); }
+    if (a === 'speaking') SIM.speakFace = 'happy';
+    if (a === 'confirm') SIM.script = [[SIM.now + 2500, () => { SIM.app = 'idle'; }]];
+    sNote.textContent = NOTES[a] + (SIM.muted && a !== 'confirm' && a !== 'error' ? '（现在是静音：碗沿保持红色）' : '');
+    markState();
+  }));
+  const muteBtn = document.getElementById('s-mute');
+  muteBtn.addEventListener('click', () => {
+    startLive();
+    SIM.muted = !SIM.muted;
+    muteBtn.setAttribute('aria-pressed', SIM.muted);
+    if (SIM.muted) SIM.muteFaceUntil = SIM.now + MUTE_FACE_MS;
+    sNote.textContent = SIM.muted ? '静音：底座上的开关直接断麦克风的电（软件关不掉也打不开）。静音的样子显示 3 秒，碗沿一直红色（等你确认、出错时先显示那两种颜色）。'
+      : '取消静音：碗沿回到平时的颜色。';
+  });
+  fpBtn.addEventListener('click', () => {
+    if (!SIM.confirm) return;
+    SIM.confirm = false; SIM.app = 'speaking'; SIM.speakFace = 'happy';
+    SIM.script = [[SIM.now + 2500, () => { SIM.app = 'idle'; }]];
+    sNote.textContent = '指纹对上了：付款完成，开心一下，然后回到平时。';
+    markState();
+  });
+
+  // 俯视图：底座、4 颗麦克风、球（眼睛朝向）、摄像头视野、人
+  const dial = document.getElementById('dial');
+  let DW = 0;
+  const dialScale = () => DW / 2 / 2.5;
+  function dialPt(az, d) { const a = az * Math.PI / 180, k = dialScale(); return [DW / 2 + Math.sin(a) * d * k, DW / 2 + Math.cos(a) * d * k]; }
+  function drawDial() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(dial.clientWidth * dpr);
+    if (!w) return;
+    if (w !== DW || dial.height !== w) { DW = dial.width = dial.height = w; }
+    const c = dial.getContext('2d'), k = dialScale(), C = DW / 2;
+    c.clearRect(0, 0, DW, DW);
+    c.fillStyle = '#0f1216'; c.fillRect(0, 0, DW, DW);
+    // 摄像头视野（跟着球转）
+    const [fx, fy] = [C, C];
+    c.fillStyle = 'rgba(86,222,255,0.08)';
+    c.beginPath(); c.moveTo(fx, fy);
+    for (let a = -CAM_HALF; a <= CAM_HALF; a += 4) { const [x, y] = dialPt(SIM.ball + a, 2.45); c.lineTo(x, y); }
+    c.closePath(); c.fill();
+    // 底座（白）+ 碗沿灯
+    c.fillStyle = '#e9e9e6'; c.beginPath(); c.arc(C, C, 1.04 * k, 0, Math.PI * 2); c.fill();
+    const st = rimState();
+    for (let i = 0; i < 48; i++) {
+      const az = i * 7.5, col = st ? rimColor(st, az) : [0, 0, 0];
+      const [x, y] = dialPt(az, 1.04);
+      c.fillStyle = `rgb(${col.map(v => Math.round(40 + v * 0.85)).join(',')})`;
+      c.beginPath(); c.arc(x, y, k * 0.035, 0, Math.PI * 2); c.fill();
+    }
+    // 球
+    c.fillStyle = '#050607'; c.beginPath(); c.arc(C, C, 0.99 * k, 0, Math.PI * 2); c.fill();
+    // 眼睛（在球正前方，按看的方向挪一点）
+    const gz = engine.state.look[0] * CELL_DEG;
+    const eyeCol = live ? `rgba(86,222,255,${0.25 + 0.75 * SIM.eyes})` : 'rgba(86,222,255,0.6)';
+    for (const s of [-1, 1]) {
+      const [x, y] = dialPt(SIM.ball + gz + s * 11, 0.86);
+      c.fillStyle = eyeCol; c.beginPath(); c.arc(x, y, k * 0.09, 0, Math.PI * 2); c.fill();
+    }
+    // 麦克风（固定在碗沿，不跟球转）
+    for (const az of [45, 135, -45, -135]) {
+      const [x, y] = dialPt(az, 0.99);
+      c.fillStyle = '#ffc233'; c.beginPath(); c.arc(x, y, k * 0.05, 0, Math.PI * 2); c.fill();
+    }
+    // 挂坠（底座正前方）
+    const [px0, py0] = dialPt(0, 1.08);
+    c.fillStyle = pendFace === 'charging' ? '#ffffff' : '#9c9c98'; c.fillRect(px0 - k * 0.24, py0 - k * 0.03, k * 0.48, k * 0.08);
+    // 人
+    if (SIM.person.shown) {
+      const [x, y] = dialPt(SIM.person.az, SIM.person.d);
+      if (SIM.ripple >= 0 && SIM.now - SIM.ripple < 1200) {
+        const t = (SIM.now - SIM.ripple) / 1200;
+        c.strokeStyle = `rgba(255,255,255,${0.7 * (1 - t)})`; c.lineWidth = Math.max(1, DW / 200);
+        c.beginPath(); c.arc(x, y, k * (0.15 + 0.6 * t), 0, Math.PI * 2); c.stroke();
+      }
+      c.fillStyle = seen() !== null ? '#56deff' : '#e4e7ec';
+      c.beginPath(); c.arc(x, y, k * 0.16, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(x, y, k * 0.26, Math.PI * 0.15, Math.PI * 0.85); c.lineWidth = k * 0.07; c.strokeStyle = c.fillStyle; c.stroke();
+    }
+    c.fillStyle = '#8b929d'; c.font = `${Math.round(DW / 26)}px ${getComputedStyle(document.body).fontFamily}`;
+    c.textAlign = 'center';
+    c.fillText('↓ 正前方（你在这边看）', C, DW - DW / 40);
+    c.textAlign = 'left';
+    c.fillStyle = '#ffc233'; c.fillText('● 麦克风', DW / 40, DW / 18);
+    c.fillStyle = 'rgba(86,222,255,0.8)'; c.fillText('▲ 摄像头看得到的范围', DW / 40, DW / 18 * 2);
+  }
+  let dialDrag = null;
+  function dialAz(e) {
+    const r = dial.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+    return [Math.atan2(x, y) * 180 / Math.PI, Math.min(2.25, Math.max(1.45, Math.hypot(x, y) * 2.5))];
+  }
+  dial.addEventListener('pointerdown', e => {
+    const [az, d] = dialAz(e);
+    const [px, py] = dialPt(SIM.person.az, SIM.person.d), r = dial.getBoundingClientRect(), s = DW / r.width;
+    const near = SIM.person.shown && Math.hypot((e.clientX - r.left) * s - px, (e.clientY - r.top) * s - py) < dialScale() * 0.4;
+    dialDrag = { moved: false, near };
+    dial.setPointerCapture(e.pointerId);
+    if (!near) { SIM.person.az = az; SIM.person.d = d; callIt(); }
+  });
+  dial.addEventListener('pointermove', e => {
+    if (!dialDrag || !dialDrag.near) return;
+    startLive();
+    const [az, d] = dialAz(e);
+    SIM.person.az = az; SIM.person.d = d; dialDrag.moved = true;
+    pNote.textContent = seen() !== null ? '摄像头看得到你：在正前方 ±25° 里只动眼睛，再偏就转身跟着你。' : '摄像头看不到你（不说话它不知道你在哪）。叫它一声试试。';
+  });
+  dial.addEventListener('pointerup', () => { dialDrag = null; });
+  document.getElementById('p-call').addEventListener('click', callIt);
+  const walkBtn = document.getElementById('p-walk'), hideBtn = document.getElementById('p-hide');
+  walkBtn.addEventListener('click', () => {
+    startLive(); SIM.walking = !SIM.walking; SIM.person.shown = true;
+    walkBtn.setAttribute('aria-pressed', SIM.walking); hideBtn.setAttribute('aria-pressed', 'false');
+    pNote.textContent = SIM.walking ? '人慢慢绕着走：摄像头看得到时眼睛跟着，快出视野时转身追；走到背后看不到就不追了，叫一声才转过来。' : '人停下了。';
+  });
+  hideBtn.addEventListener('click', () => {
+    startLive(); SIM.person.shown = !SIM.person.shown; SIM.walking = false;
+    walkBtn.setAttribute('aria-pressed', 'false'); hideBtn.setAttribute('aria-pressed', !SIM.person.shown);
+    pNote.textContent = SIM.person.shown ? '人回来了。' : '人走开了：眼睛回到正前方；没人、没说话 90 秒后它会睡着。';
+  });
+
+  // 挂坠正面：白色机身、23 颗状态灯（天线那一格空着）、黑色圆顶里 17×17 小点阵
+  const pend = document.getElementById('pend');
+  let pendFace = 'charging';
+  function drawPend() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(pend.clientWidth * dpr);
+    if (!w) return;
+    if (pend.width !== w || pend.height !== w) pend.width = pend.height = w;
+    const c = pend.getContext('2d'), C = w / 2, k = w / 2 / 21;          // 1 mm = k 像素
+    c.fillStyle = '#e9ebee'; c.fillRect(0, 0, w, w);
+    const sh = c.createRadialGradient(C, C + k, 17 * k, C, C + k * 1.5, 21 * k);
+    sh.addColorStop(0, 'rgba(0,0,0,0.25)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = sh; c.beginPath(); c.arc(C, C + k, 21 * k, 0, Math.PI * 2); c.fill();
+    const body = c.createLinearGradient(C - 19 * k, C - 19 * k, C + 19 * k, C + 19 * k);
+    body.addColorStop(0, '#ffffff'); body.addColorStop(0.6, '#f3f3f1'); body.addColorStop(1, '#c9c9c6');
+    c.fillStyle = body; c.beginPath(); c.arc(C, C, 19 * k, 0, Math.PI * 2); c.fill();
+    // 灯圈：放在底座上时不亮；戴着时和碗沿同一套状态色
+    const onBase = pendFace === 'charging';
+    c.fillStyle = '#d9dbd9'; c.beginPath(); c.arc(C, C, 15.9 * k, 0, Math.PI * 2); c.fill();
+    const st = onBase ? null : rimState();
+    if (st && st.mode !== 'off') {
+      c.save(); c.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 24; i++) {
+        if (i === 0) continue;                                   // 右边天线那一格没有灯
+        const az = i * 15, col = rimColor(st, az);
+        const a = (90 - az) * Math.PI / 180;                     // 0° 在右边，逆时针
+        const x = C + Math.cos(a) * 15 * k, y = C - Math.sin(a) * 15 * k;
+        const g = c.createRadialGradient(x, y, 0, x, y, 2.4 * k);
+        const m = Math.max(...col) / 255;
+        g.addColorStop(0, `rgba(${col.map(v => Math.round(Math.min(255, v / Math.max(m, 0.01)))).join(',')},${Math.min(1, m * 1.2)})`);
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, 2.4 * k, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+    }
+    // 圆顶
+    c.save(); c.beginPath(); c.arc(C, C, 14.06 * k, 0, Math.PI * 2); c.clip();
+    const dome = c.createRadialGradient(C - 4 * k, C - 5 * k, 0, C, C, 14 * k);
+    dome.addColorStop(0, '#1f2226'); dome.addColorStop(0.6, '#08090b'); dome.addColorStop(1, '#010102');
+    c.fillStyle = dome; c.fillRect(0, 0, w, w);
+    const m = MINI[pendFace], pitch = 1.6 * k, sz = pitch * 0.8;
+    const lay = document.createElement('canvas'); lay.width = lay.height = w;
+    const lc = lay.getContext('2d');
+    lc.fillStyle = m.color;
+    const breathe = 0.55 + 0.45 * Math.sin(performance.now() / 400);
+    for (const [c0, r0, v] of m.cells) {
+      lc.globalAlpha = v * (pendFace === 'charging' && r0 === 6 ? breathe : 1) * 0.9;
+      lc.fillRect(C + (c0 - 8) * pitch - sz / 2, C + (r0 - 8) * pitch - sz / 2, sz, sz);
+    }
+    c.globalCompositeOperation = 'lighter';
+    c.filter = `blur(${Math.max(1, Math.round(k * 0.8))}px)`; c.globalAlpha = 0.6; c.drawImage(lay, 0, 0);
+    c.filter = 'none'; c.globalAlpha = 1; c.drawImage(lay, 0, 0);
+    c.globalCompositeOperation = 'screen';
+    c.fillStyle = 'rgba(255,255,255,0.5)';
+    c.beginPath(); c.ellipse(C - 5 * k, C - 7 * k, 4 * k, 1.4 * k, -0.6, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+  const pendBtns = [...document.querySelectorAll('#pend-btns button')];
+  pendBtns.forEach(b => b.addEventListener('click', () => {
+    pendFace = b.dataset.pend;
+    pendBtns.forEach(o => o.setAttribute('aria-pressed', o === b));
+    draw();
+  }));
+
+  // 碗沿灯现在的样子：互动时按上面的规则；看演示时按剧本那一段
+  const CUE_RIM = [['breathe', 60], ['solid', 140], ['off', 0], ['off', 0], ['off', 0], ['listen', 200], ['confirm', 255], ['breathe', 60]];
+  function rimState() {
+    if (live) return { mode: SIM.rim.mode, rgb: SIM.rim.rgb, b: SIM.rim.b, t: SIM.now - SIM.rim.since };
+    const t = f / FPS;
+    let cur = 0;
+    G.cues.forEach(([ct], i) => { if (t >= ct) cur = i; });
+    const [mode, b] = CUE_RIM[cur] || ['breathe', 60];
+    return { mode, rgb: EYE, b, t: (t - G.cues[cur][0]) * 1000 };
+  }
+
   // 动画一般跟着屏幕刷新走（requestAnimationFrame）；有的网页查看器会把它暂停，
   // 所以再加一个定时器兜底：超过 120 ms 没动就由定时器来推
   let lastLoop = 0;
@@ -538,11 +1019,14 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     lastLoop = performance.now();
     const dt = Math.max(0, Math.min(500, now - last)); last = now;   // 按真实时间走：网页卡的时候也不会把变形拖慢
     if (live) {
-      if (talkOn) {                                  // 模拟说话：音量一会儿大一会儿小
+      simTick(dt);
+      const speaking = SIM.app === 'speaking' && !SIM.confirm && !SIM.asleep;
+      if (talkOn || speaking) {                      // 模拟说话：音量一会儿大一会儿小
         talkT += dt;
         const v = 0.5 + 0.35 * Math.sin(talkT * 0.019) + 0.25 * Math.sin(talkT * 0.047);
         engine.talk(Math.max(0, Math.min(255, Math.round(v * 255 * (Math.sin(talkT * 0.004) > -0.6 ? 1 : 0)))));
-      }
+      } else if (wasTalking) engine.talk(0);
+      wasTalking = talkOn || speaking;
       if (tour) {
         tourNext -= dt;
         if (tourNext <= 0) {
@@ -558,7 +1042,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       acc += dt;
       const step = 1000 / FPS;
       if (acc >= step) { f = (f + Math.floor(acc / step)) % NF; acc %= step; draw(); }
-    }
+    } else if (pendFace === 'charging') draw();                // 底座上挂坠的充电图案在呼吸
+    drawDial();
+    drawPend();
     if (!fallback) requestAnimationFrame(loop);
   }
   setInterval(() => { if (performance.now() - lastLoop > 120) loop(performance.now(), true); }, 33);
