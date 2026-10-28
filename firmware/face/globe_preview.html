@@ -146,9 +146,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, W, W);
     const sh = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
-    sh.addColorStop(0, '#22262c');
-    sh.addColorStop(0.7, '#111316');
-    sh.addColorStop(1, '#08090a');
+    sh.addColorStop(0, '#15181c');                   // 熏黑球壳：几乎是黑的，只有一点点反光
+    sh.addColorStop(0.7, '#07080a');
+    sh.addColorStop(1, '#020203');
     ctx.fillStyle = sh;
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
     // 灯珠：先画到一层，再加一点模糊光晕，模拟光透过熏黑外壳
@@ -169,7 +169,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         const el = Math.hypot(ex, ez) || 1; ex /= el; ez /= el;
         let nx = y * ez, ny = z * ex - x * ez, nz = -y * ex;      // 北 = 位置 × 东
         if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
-        const h = 0.026;
+        const h = 0.027;                             // 方块边长约占间距的 3/4，中间留一条暗缝
         gx.beginPath();
         [[1, 1], [1, -1], [-1, -1], [-1, 1]].forEach(([a, c], i) => {
           const [qX, qY] = rot(x + h * (a * ex + c * nx), y + h * c * ny, z + h * (a * ez + c * nz));
@@ -177,7 +177,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         });
         gx.closePath();
         const k2 = Math.min(1, 0.45 + Z);            // 越斜看越暗
-        const disp = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2) * k2 * 0.82);   // 灯珠占空比 → 屏幕亮度；熏黑壳再暗一点
+        // 灯珠占空比 → 屏幕颜色。按效果图量出来：满亮的眼睛透过熏黑球壳是 (67,130,145) ≈ 0.57 × 眼睛颜色。
+        // 「满亮」= 平静的眼睛在功耗上限下最亮那颗灯的数值（G.full），真灯在这个亮度下已经很亮
+        const disp = v => Math.round(255 * Math.min(1, 0.57 * Math.pow(v / G.full, 0.9)) * k2);
         gx.fillStyle = `rgb(${disp(r)},${disp(g)},${disp(b)})`;
         gx.fill();
       } else if (showDots) {
@@ -185,13 +187,15 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         gx.fillRect(px - dot * 0.25, py - dot * 0.25, dot * 0.5, dot * 0.5);
       }
     }
+    // 光透过球壳会散开一点：每个方块边缘变软，整只眼睛外面有一层淡淡的光
     ctx.globalCompositeOperation = 'lighter';
-    ctx.filter = `blur(${Math.round(dot * 1.2)}px)`;
-    ctx.globalAlpha = 0.45;
-    ctx.drawImage(glow, 0, 0);                       // 一点点光晕
-    ctx.filter = 'none';
+    ctx.filter = `blur(${Math.max(1, Math.round(dot * 2.2))}px)`;
+    ctx.globalAlpha = 0.35;
+    ctx.drawImage(glow, 0, 0);
+    ctx.filter = `blur(${Math.max(1, Math.round(dot * 0.28))}px)`;
     ctx.globalAlpha = 1;
-    ctx.drawImage(glow, 0, 0);                       // 清楚的方块
+    ctx.drawImage(glow, 0, 0);
+    ctx.filter = 'none';
     // 底座的碗：碗沿在灯珠最下面一圈稍下（极角 104°），半径比球大一点；碗沿以下都被挡住
     ctx.globalCompositeOperation = 'source-over';
     const rim = [];

@@ -40,7 +40,17 @@ int main(void) {
     for (int k = 0; k < GLOBE_TOTAL; k++)
         fprintf(f, "%s%d,%d,%d", k ? "," : "", (int)(GLOBE_LEDS[k].x * 1000), (int)(GLOBE_LEDS[k].y * 1000),
                 (int)(GLOBE_LEDS[k].z * 1000));
-    fprintf(f, "],cam:%.1f,cues:[", GLOBE_CAMERA_POLAR_DEG);
+    /* 「满亮」是多少：平静的眼睛在功耗上限下，最亮那颗灯的数值。网页按它定曝光，让眼睛看起来和效果图一样亮 */
+    {
+        static globe_t t;
+        globe_init(&t, 1);
+        globe_tick(&t, 20);
+        globe_render(&t, out);
+        int full = 1;
+        for (int i = 0; i < GLOBE_TOTAL * 3; i++) if (out[i] > full) full = out[i];
+        fprintf(f, "],full:%d", full);
+    }
+    fprintf(f, ",cam:%.1f,cues:[", GLOBE_CAMERA_POLAR_DEG);
     const cue_t cues[] = {
         {0, "醒着：正前方一双大眼睛，其他地方全黑"},
         {4, "说话：嘴巴跟着声音动"},

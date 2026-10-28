@@ -51,7 +51,6 @@ float globe_eye_hue(float h) {
 
 static void build_map(void) {
     const float cp = cosf(GLOBE_FACE_POLAR_DEG * DEG), sp = sinf(GLOBE_FACE_POLAR_DEG * DEG);
-    const float s = sinf(GLOBE_FACE_HALF_DEG * DEG);
     int k = 0;
     for (int p = 0; p < GLOBE_PIECES; p++)
         for (int strand = 0; strand < 2; strand++) {
@@ -65,16 +64,11 @@ static void build_map(void) {
                 L->x = sinf(th) * sinf(az);
                 L->y = cosf(th);
                 L->z = sinf(th) * cosf(az);
-                /* 眼睛中心方向 c = (0, cos82°, sin82°)；网格「右」= x，网格「上」= u = (0, sin82°, −cos82°) */
-                float dc = L->y * cp + L->z * sp;
+                float dc = L->y * cp + L->z * sp;                 /* 和表情区域中心的夹角 */
                 L->front = acosf(clampf(dc, -1, 1)) / DEG;
-                if (L->front < GLOBE_FACE_HALF_DEG) {
-                    float px = L->x, py = L->y * sp - L->z * cp;
-                    L->gu = GLOBE_GRID_CU + px / s * GLOBE_GRID_SPAN;
-                    L->gv = GLOBE_GRID_CV - py / s * GLOBE_GRID_SPAN;
-                } else {
-                    L->gu = L->gv = -1;
-                }
+                float azd = atan2f(L->x, L->z) / DEG;             /* 从正前方往右多少度 */
+                L->gu = FACE_GRID / 2 - 0.5f + azd / GLOBE_GRID_COL_DEG;
+                L->gv = (float)(tab[i].row - GLOBE_GRID_ROW0);
             }
         }
 }
@@ -167,90 +161,23 @@ static void scene_color(const globe_t *g, globe_mode_t m, const globe_led_info_t
     hsv(g->music_hue + lat * 70 + 20 * sinf(2 * PI * phase), 0.85f, v, rgb);
 }
 
-/* 「离边多远」：把表情的亮度图模糊一下（两遍 5×5 方框，约等于半径 3 格的高斯）。
- * 形状正中间 ≈ 1，越靠边越小，边外一两格还剩一点——用来做从中间到边上的渐变和外面一圈淡淡的光晕。 */
-static float DEPTH[FACE_GRID * FACE_GRID];
-
-static void build_depth(const uint8_t *grid) {
-    static float a[FACE_GRID * FACE_GRID], b[FACE_GRID * FACE_GRID];
-    float top = 0;
-    for (int i = 0; i < FACE_GRID * FACE_GRID; i++) {
-        const uint8_t *p = &grid[i * 3];
-        a[i] = fmaxf(p[0], fmaxf(p[1], p[2]));
-        if (a[i] > top) top = a[i];
-    }
-    if (top <= 0) { memset(DEPTH, 0, sizeof(DEPTH)); return; }
-    for (int i = 0; i < FACE_GRID * FACE_GRID; i++) a[i] /= top;
-    for (int pass = 0; pass < 2; pass++) {
-        for (int y = 0; y < FACE_GRID; y++)              /* 横着 */
-            for (int x = 0; x < FACE_GRID; x++) {
-                float s = 0;
-                for (int d = -2; d <= 2; d++) { int xx = x + d; if (xx >= 0 && xx < FACE_GRID) s += a[y * FACE_GRID + xx]; }
-                b[y * FACE_GRID + x] = s / 5;
-            }
-        for (int y = 0; y < FACE_GRID; y++)              /* 竖着 */
-            for (int x = 0; x < FACE_GRID; x++) {
-                float s = 0;
-                for (int d = -2; d <= 2; d++) { int yy = y + d; if (yy >= 0 && yy < FACE_GRID) s += b[yy * FACE_GRID + x]; }
-                a[y * FACE_GRID + x] = s / 5;
-            }
-    }
-    /* 按附近（7×7 格）最深的地方归一：细的形状（静音那一道、眨眼那一条）正中间也是 1，不会整条都暗 */
-    for (int y = 0; y < FACE_GRID; y++)
-        for (int x = 0; x < FACE_GRID; x++) {
-            float m = 0;
-            for (int dy = -3; dy <= 3; dy++)
-                for (int dx = -3; dx <= 3; dx++) {
-                    int xx = x + dx, yy = y + dy;
-                    if (xx >= 0 && yy >= 0 && xx < FACE_GRID && yy < FACE_GRID) m = fmaxf(m, a[yy * FACE_GRID + xx]);
-                }
-            DEPTH[y * FACE_GRID + x] = m > 0.02f ? a[y * FACE_GRID + x] / m : 0;
-        }
-}
-
-static float depth_at(float u, float v) {
-    int u0 = (int)floorf(u), v0 = (int)floorf(v);
-    float fu = u - u0, fv = v - v0, s = 0;
-    for (int dv = 0; dv < 2; dv++)
-        for (int du = 0; du < 2; du++) {
-            int cu = u0 + du, cv = v0 + dv;
-            if (cu < 0 || cv < 0 || cu >= FACE_GRID || cv >= FACE_GRID) continue;
-            s += (du ? fu : 1 - fu) * (dv ? fv : 1 - fv) * DEPTH[cv * FACE_GRID + cu];
-        }
-    return s;
-}
-
-/* 一颗灯的颜色。网格和灯珠不是一一对齐的，所以：
- *   形状：在 4 个格子之间平滑取值，按 50% 切出「在眼睛里 / 外」，边沿着真正的形状走，整齐不参差；
- *   眼睛里面一样亮；
- *   渐变：只往外多一圈——紧贴着边的那一圈灯淡淡亮（看起来约 40%），再往外全黑。
- * 颜色取附近最亮那一格的颜色（只改亮度，不改颜色）。 */
-#define EYE_HALO 0.40f      /* 外面那一圈看起来的亮度（相对眼睛里面） */
-
+/* 一颗灯的颜色：就是表情网格里对应那一格（一格 = 一颗灯）。眼睛那一段的灯正好落在格子中心；
+ * 更靠上的几圈灯少一些、对不齐，就在左右两格之间平滑取值。 */
 static void sample_face(const uint8_t *grid, float u, float v, float rgb[3]) {
     rgb[0] = rgb[1] = rgb[2] = 0;
-    if (u < -2.5f || v < -2.5f || u > FACE_GRID + 1.5f || v > FACE_GRID + 1.5f) return;
-    int u0 = (int)floorf(u), v0 = (int)floorf(v);
-    float fu = u - u0, fv = v - v0, mix = 0, top = 0;
-    const uint8_t *brightest = 0;
-    for (int dv = -1; dv < 3; dv++)                       /* 颜色：周围 4×4 格里最亮那一格 */
-        for (int du = -1; du < 3; du++) {
-            int cu = u0 + du, cv = v0 + dv;
-            if (cu < 0 || cv < 0 || cu >= FACE_GRID || cv >= FACE_GRID) continue;
-            const uint8_t *p = &grid[(cv * FACE_GRID + cu) * 3];
-            float m = fmaxf(p[0], fmaxf(p[1], p[2])) / 255.0f;
-            if (du >= 0 && du < 2 && dv >= 0 && dv < 2) mix += (du ? fu : 1 - fu) * (dv ? fv : 1 - fv) * m;
-            if (m > top) { top = m; brightest = p; }
-        }
-    if (!brightest) return;
-    float t = clampf((mix / top - 0.4f) / 0.2f, 0, 1);
-    float inside = t * t * (3 - 2 * t);                   /* 0 外 → 1 里 */
-    float d = depth_at(u, v);
-    float h = clampf((d - 0.22f) / 0.12f, 0, 1);
-    float halo = EYE_HALO * h * h * (3 - 2 * h);         /* 外面：只有紧贴着边的那一圈灯淡淡亮，再往外就黑了 */
-    float k = inside + (1 - inside) * halo;             /* 这是「人眼看着多亮」：眼睛里面一样亮 */
-    k = k * k * sqrtf(sqrtf(k));                          /* ≈ k^2.25：换成灯珠的占空比（人眼对暗处更敏感） */
-    for (int i = 0; i < 3; i++) rgb[i] = k * brightest[i] / 255.0f;
+    int row = (int)v;
+    if (row < 0 || row >= FACE_GRID || u < -0.5f || u > FACE_GRID - 0.5f) return;
+    int u0 = (int)floorf(u);
+    float fu = u - u0;
+    if (fu < 0.02f) fu = 0;                                  /* 对齐的那几圈：浮点误差当成正好在格子上 */
+    if (fu > 0.98f) { fu = 0; u0++; }
+    for (int du = 0; du < 2; du++) {
+        int cu = u0 + du;
+        float w = du ? fu : 1 - fu;
+        if (cu < 0 || cu >= FACE_GRID || w <= 0) continue;
+        const uint8_t *p = &grid[(row * FACE_GRID + cu) * 3];
+        for (int i = 0; i < 3; i++) rgb[i] += w * p[i] / 255.0f;
+    }
 }
 
 uint32_t globe_power_mw(const uint8_t out[GLOBE_TOTAL * 3]) {
@@ -264,7 +191,6 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
     g->face.brightness = 255;
     g->face.power_cap = 0;
     face_render(&g->face, grid);
-    build_depth(grid);
     int safety = FACE_DEFS[face_shown(&g->face)].safety;
     float mix = g->mode_fade_ms ? (float)g->mode_fade_ms / GLOBE_MODE_FADE_MS : 0;   /* 旧模式还占多少 */
     float music_w = (g->mode == GLOBE_MUSIC ? 1 - mix : 0) + (g->prev_mode == GLOBE_MUSIC ? mix : 0);

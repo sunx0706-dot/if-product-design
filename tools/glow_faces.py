@@ -10,7 +10,7 @@
 import math
 
 GRID = 32
-LX, RX, EY = 8.0, 23.0, 11.8     # 两只眼睛的中心（两眼中心距 ≈ 1.67 个眼宽，和效果图一样）
+LX, RX, EY = 8.0, 23.0, 12.0     # 两只眼睛的中心（两眼中心距 ≈ 1.67 个眼宽，和效果图一样）
 SS = 4                            # 每颗像素 4×4 采样算覆盖率
 
 BLUSH_COLOR = '#FF9E80'
@@ -29,7 +29,7 @@ def oval(cx, cy, rx, ry, rot=0.0):
     return inside
 
 
-def squircle(cx, cy, rx, ry, rot=0.0, n=4.0):
+def squircle(cx, cy, rx, ry, rot=0.0, n=2.4):
     """圆角方块（超椭圆）：效果图里眼睛的样子——上下左右几乎是直边，四个角圆过去。"""
     a = math.radians(rot)
     ca, sa = math.cos(a), math.sin(a)
@@ -66,7 +66,7 @@ def both(a, b):
 
 def eye(kind, cx, cy, s=1.0, mirror=False):
     m = -1 if mirror else 1
-    rx, ry = 4.5 * s, 4.0 * s      # 一只眼睛 9×8 颗的圆角方块（按效果图）
+    rx, ry = 4.5 * s, 3.6 * s      # 一只眼睛 9×7 颗、四角切得比较圆（按效果图：每行 6/8/9/9/9/8/6 颗，角上那几颗暗一些）
     if kind == 'calm':          # 端正的圆角方块
         return squircle(cx, cy, rx, ry)
     if kind == 'wide':          # 惊讶：睁圆

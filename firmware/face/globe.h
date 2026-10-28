@@ -33,17 +33,18 @@ extern "C" {
 #define GLOBE_BANDS 8                 /* 音乐频谱分几段（低音 → 高音） */
 
 /* 正前方 = 第 0 片和第 1 片软板之间的接缝（方位角 0°）。
- * 表情：按效果图——每只眼睛是 9×8 颗灯的圆角方块，约占球宽的 1/4，两眼中间空一只眼宽多一点，
- *   眼睛中心从球顶往下 80°，眼睛下沿靠近碗沿。表情区域半径 70°，区域外（侧后方、顶上）从来不画表情。
- * 摄像头藏在球壳里面、两只眼睛正中间，和眼睛一样高：软板在接缝、第 20 和第 21 圈之间的角上切出一个约 2.4 mm 的孔，
+ * 表情：网格一格 = 一颗灯，不拉伸、不重新采样。第 17 圈到碗沿每圈都是 96 颗、上下一列一列对齐，
+ *   所以表情网格第 r 行就是第 r + 9 圈，第 c 列就是从正前方往右数第 c − 15.5 列（每列 3.75°）。
+ *   表情数据里边角那些「只盖住一部分」的格子亮度低，眼睛的圆角就是这么出来的——和效果图一模一样。
+ *   眼睛（网格第 8–16 行）落在第 17–25 圈，中心在第 21 圈（球顶往下约 79°）；区域外（侧后方、顶上）从来不画表情。
+ * 摄像头藏在球壳里面、两只眼睛正中间：软板在接缝、第 20 和第 21 圈之间的角上切出一个约 2.4 mm 的孔，
  *   摄像头从这个孔透过熏黑球壳往外看，外面看不见。这里一颗灯也没有，所以不会挡住表情。 */
 #define GLOBE_FRONT_AZ_DEG 60.0f      /* 软板坐标里正前方的方位角（第 0 片竖脊 +60° = 和第 1 片的接缝） */
 #define GLOBE_CAMERA_POLAR_DEG (20.5f * GLOBE_ROW_DEG)
-#define GLOBE_FACE_POLAR_DEG 80.0f
+#define GLOBE_GRID_ROW0 9             /* 表情网格第 0 行 = 第 9 圈 */
+#define GLOBE_GRID_COL_DEG 3.75f      /* 一列 = 360° / 96 */
+#define GLOBE_FACE_POLAR_DEG ((12.0f + GLOBE_GRID_ROW0) * GLOBE_ROW_DEG)   /* 表情区域中心（两只眼睛的中心高度） */
 #define GLOBE_FACE_HALF_DEG 70.0f
-#define GLOBE_GRID_CU 15.5f           /* 网格里两只眼睛的中心（第 15.5 列、第 12 行）对准表情区域中心 */
-#define GLOBE_GRID_CV 12.0f
-#define GLOBE_GRID_SPAN 18.0f         /* 网格中心到区域边上（70°）有几格：中间一格 ≈ 3°，眼睛约占球宽的 1/4，和效果图一样 */
 #define GLOBE_WINDOW_MS 450           /* 放歌时被叫到，窗口张开的时间 */
 #define GLOBE_MODE_FADE_MS 600        /* 底层灯效切换的渐变 */
 
@@ -58,7 +59,7 @@ typedef enum { AMBIENT_SOLID, AMBIENT_BREATHE, AMBIENT_AURORA } ambient_style_t;
 typedef struct {
     float x, y, z;          /* 单位方向：x 朝右（面对伊芙看），y 朝上，z 朝前 */
     float polar;            /* 从球顶算起的极角（度） */
-    float gu, gv;           /* 投影到表情网格的坐标（格），在眼睛区域外为 -1 */
+    float gu, gv;           /* 在表情网格里是第几列、第几行（一格 = 一颗灯） */
     float front;            /* 和眼睛中心方向的夹角（度） */
 } globe_led_info_t;
 
