@@ -54,7 +54,7 @@ def both(a, b):
 
 def eye(kind, cx, cy, s=1.0, mirror=False):
     m = -1 if mirror else 1
-    rx, ry = 4.2 * s, 3.4 * s      # 一只眼睛约 8.5×7 颗（4.2×3.4 cm）
+    rx, ry = 4.0 * s, 4.0 * s      # 一只眼睛约 8×8 颗，正圆（和效果图一样圆，不要扁）
     if kind == 'calm':          # 略向外下斜的椭圆
         return oval(cx, cy, rx, ry, -8 * m)
     if kind == 'wide':          # 惊讶：睁圆
