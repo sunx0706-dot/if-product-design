@@ -101,7 +101,7 @@ static void wake(eve_t *e) {
 void eve_init(eve_t *e, uint32_t seed) {
     memset(e, 0, sizeof(*e));
     globe_init(&e->globe, seed);
-    globe_wake(&e->globe, 1);
+    globe_boot(&e->globe);                                  /* 一通电就放开机动画 */
     e->app = EVE_APP_STARTING;
     e->speak_face = FACE_CALM;
     e->rim_mode = 0xFF;                                     /* 让第一次一定发出去 */
@@ -229,7 +229,8 @@ static face_id_t pick_face(const eve_t *e) {
 
 static void rim(eve_t *e) {
     static const uint8_t AMBER[3] = {0xFF, 0xC2, 0x33}, PINK[3] = {0xFF, 0x3D, 0x8B}, RED[3] = {0xFF, 0x4D, 0x4D};
-    if (e->confirm_pending) set_rim(e, RIM_CONFIRM, AMBER, 255);
+    if (e->globe.booting) set_rim(e, RIM_BOOT, EYE_RGB, 200);
+    else if (e->confirm_pending) set_rim(e, RIM_CONFIRM, AMBER, 255);
     else if (e->app == EVE_APP_ERROR) set_rim(e, RIM_ERROR, PINK, 255);
     else if (e->muted) set_rim(e, RIM_SOLID, RED, 120);       /* 静音：固定红色（和静音表情同色），一眼看得出麦克风关了 */
     else if (e->app == EVE_APP_SETUP || e->app == EVE_APP_STARTING) set_rim(e, RIM_SPIN, EYE_RGB, 160);
@@ -278,8 +279,10 @@ void eve_tick(eve_t *e, uint32_t now) {
     /* 灯光模式 */
     globe_set_mode(&e->globe, e->music ? GLOBE_MUSIC : e->ambient ? GLOBE_AMBIENT : GLOBE_FACE);
     if (!e->asleep) globe_wake(&e->globe, 1);
-    face_set(&e->globe.face, pick_face(e));
-    look(e);
+    if (!e->globe.booting) {                                /* 开机动画自己管表情和眼睛往哪看 */
+        face_set(&e->globe.face, pick_face(e));
+        look(e);
+    }
     rim(e);
     set_amp(e, !e->asleep || e->music);
 

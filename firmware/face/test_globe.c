@@ -89,6 +89,32 @@ int main(void) {
     assert(globe_eye_hue(200) == 200);
     assert(globe_eye_hue(40) == 72 && globe_eye_hue(340) == 306 && globe_eye_hue(10) == 72);
 
+    /* 开机动画：先全黑；光从碗沿流进来时下半球亮、眼睛还没出来；聚成光点时只有正前方亮；放完就是平静的眼睛 */
+    {
+        static globe_t b;
+        globe_init(&b, 7);
+        globe_boot(&b);
+        uint32_t t = 0;
+        int lit_low = 0, lit_far = 0, lit_front = 0;
+        while (t < GLOBE_BOOT_MS + 400) {
+            globe_tick(&b, 20);
+            t += 20;
+            globe_render(&b, out);
+            int lit = 0;
+            for (int k = 0; k < GLOBE_TOTAL; k++) {
+                int on = out[k * 3] | out[k * 3 + 1] | out[k * 3 + 2];
+                lit += on != 0;
+                if (t == 1700 && on && GLOBE_LEDS[k].polar > GLOBE_FACE_POLAR_DEG + 10) lit_low++;
+                if (t == 2600 && on && GLOBE_LEDS[k].front > 20) lit_far++;
+                if (t == 2600 && on && GLOBE_LEDS[k].front < 8) lit_front++;
+            }
+            if (t <= GLOBE_BOOT_POUR_MS) assert(lit == 0);
+        }
+        assert(lit_low > 20 && lit_far == 0 && lit_front > 3);
+        assert(!b.booting && b.eyes == 1.0f && b.face.current == FACE_CALM);
+        assert(globe_power_mw(out) <= GLOBE_CAP_FACE_MW);
+    }
+
     printf("球面层测试通过\n");
     return 0;
 }

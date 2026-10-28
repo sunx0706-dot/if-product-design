@@ -66,12 +66,16 @@ int main(void) {
     T = 1;
     eve_tick(&E, T);
 
-    /* 1. 开机：转圈的碗沿灯，每 500 ms 给底座一次心跳 */
+    /* 1. 开机：先放开机动画（碗沿一起放），放完还没连上网就转圈；每 500 ms 给底座一次心跳 */
     link_msg_t m;
     drain(MSG_RIM, &m);
-    assert(link_get_u8(&m, 0) == RIM_SPIN);
+    assert(link_get_u8(&m, 0) == RIM_BOOT && E.globe.booting);
     run(2000);
     assert(drain(MSG_PING, NULL) >= 4);
+    run(GLOBE_BOOT_MS - 1800);
+    assert(!E.globe.booting && E.globe.face.current == FACE_CALM);
+    drain(MSG_RIM, &m);
+    assert(link_get_u8(&m, 0) == RIM_SPIN);
 
     /* 2. 连上了、没人：眼睛亮着，过 90 秒睡着；睡着后眼睛灭完，灯珠电源全断，碗沿灭 */
     eve_app_state(&E, EVE_APP_IDLE);

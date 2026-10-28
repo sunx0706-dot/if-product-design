@@ -113,11 +113,43 @@ void globe_music_levels(globe_t *g, const uint8_t levels[GLOBE_BANDS]) {
 
 void globe_wake(globe_t *g, int on) { g->awake = on ? 1 : 0; }
 
+void globe_boot(globe_t *g) {
+    g->booting = 1;
+    g->boot_ms = 0;
+    g->awake = 1;
+    g->eyes = 0;
+    face_set(&g->face, FACE_CALM);
+    face_set_gaze(&g->face, 0, 0);
+    g->face.blink_in_ms = 60000;               /* 动画里自己安排眨眼 */
+}
+
+static float ease(float u) {                   /* 慢进慢出 */
+    u = u < 0 ? 0 : u > 1 ? 1 : u;
+    return u * u * (3 - 2 * u);
+}
+
+/* 开机：眨眼、左右看看都按时间表来 */
+static void boot_tick(globe_t *g, uint32_t dt_ms) {
+    uint32_t t0 = g->boot_ms, t1 = g->boot_ms + dt_ms;
+    g->boot_ms = t1;
+#define AT(ms) (t0 < (ms) && t1 >= (ms))
+    if (AT(3500)) g->face.blink_in_ms = 1;
+    if (AT(3850)) face_set_gaze(&g->face, -2.0f, 0);
+    if (AT(4200)) face_set_gaze(&g->face, 2.0f, 0);
+    if (AT(4500)) face_set_gaze(&g->face, 0, 0);
+#undef AT
+    if (t1 >= GLOBE_BOOT_MS) {
+        g->booting = 0;
+        g->face.blink_in_ms = 3000;
+    }
+}
+
 static float approach(float v, float target, float step) {
     return v < target ? fminf(target, v + step) : fmaxf(target, v - step);
 }
 
 void globe_tick(globe_t *g, uint32_t dt_ms) {
+    if (g->booting) boot_tick(g, dt_ms);
     face_tick(&g->face, dt_ms);
     g->t_ms += dt_ms;
     g->mode_fade_ms = dt_ms >= g->mode_fade_ms ? 0 : g->mode_fade_ms - dt_ms;
@@ -126,6 +158,35 @@ void globe_tick(globe_t *g, uint32_t dt_ms) {
     int scene = g->mode != GLOBE_FACE;
     g->window = approach(g->window, g->awake && scene ? 1.0f : 0.0f, (float)dt_ms / GLOBE_WINDOW_MS);
     g->eyes = approach(g->eyes, g->awake ? 1.0f : 0.0f, (float)dt_ms / 300.0f);
+    if (g->booting) g->eyes = g->boot_ms >= GLOBE_BOOT_OPEN_MS ? 1.0f : 0.0f;    /* 开机时眼睛怎么出现由下面的「睁开」决定 */
+}
+
+/* 开机动画里某颗灯的光（人眼亮度 0–1，颜色是眼睛的青色），和这颗灯的眼睛露出多少（0–1，从中线往上下睁开） */
+static float boot_light(const globe_t *g, const globe_led_info_t *L, float *reveal) {
+    float t = (float)g->boot_ms, v = 0;
+    float bottom = GLOBE_ROWS * GLOBE_ROW_DEG;
+    if (t >= GLOBE_BOOT_POUR_MS && t < GLOBE_BOOT_DOT_MS + 200) {
+        /* 流进来：一道光带从碗沿往上走到眼睛的高度，同时从一整圈收拢到正前方 */
+        float u = ease((t - GLOBE_BOOT_POUR_MS) / (GLOBE_BOOT_DOT_MS - GLOBE_BOOT_POUR_MS));
+        float band_p = bottom + (GLOBE_FACE_POLAR_DEG - bottom) * u;
+        float az = atan2f(L->x, L->z) * 180.0f / PI;
+        float wa = 180.0f * powf(1 - u, 1.5f) + 10.0f;
+        float spread = expf(-powf(az / wa, 2));
+        float ring = expf(-powf((L->polar - band_p) / 7.0f, 2)) * spread;
+        float trail = L->polar > band_p ? 0.25f * expf(-(L->polar - band_p) / 12.0f) * (1 - u) * spread : 0;
+        float in = ease((t - GLOBE_BOOT_POUR_MS) / 300.0f), out = 1 - ease((t - GLOBE_BOOT_DOT_MS) / 200.0f);
+        v = fmaxf(v, (0.5f * ring + trail) * in * out);
+    }
+    if (t >= GLOBE_BOOT_DOT_MS - 150) {
+        /* 光点：在两眼中间呼吸一下，眼睛睁开时散掉 */
+        float k = (t - GLOBE_BOOT_DOT_MS) / 1000.0f;
+        float r = 4.5f + 2.0f * sinf(PI * clampf(k / 0.45f, 0, 1));
+        float env = ease((t - GLOBE_BOOT_DOT_MS + 150) / 250.0f) * (1 - ease((t - GLOBE_BOOT_OPEN_MS - 100) / 400.0f));
+        v = fmaxf(v, 0.75f * expf(-powf(L->front / r, 2)) * env);
+    }
+    float open = ease((t - GLOBE_BOOT_OPEN_MS) / 450.0f) * 6.0f;            /* 睁开到离中线多少行 */
+    *reveal = clampf(open - fabsf(L->gv - 12.0f) + 0.5f, 0, 1);
+    return v;
 }
 
 /* 底层灯效：某个模式下某颗灯的颜色（0–1，按人眼亮度，后面再做 gamma） */
@@ -210,9 +271,16 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
             for (int i = 0; i < 3; i++) a[i] = a[i] * (1 - mix) + b[i] * mix;
         }
         float hole = clampf((L->front - radius) / 8.0f, 0, 1) * duck;
-        float face[3] = {0, 0, 0};
-        if (L->front < GLOBE_FACE_HALF_DEG && g->eyes > 0) {
+        float face[3] = {0, 0, 0}, reveal = 1;
+        if (g->booting) {
+            static const float EYE[3] = {0x56 / 255.0f, 0xDE / 255.0f, 0xFF / 255.0f};
+            float v = boot_light(g, L, &reveal);
+            for (int i = 0; i < 3; i++) a[i] = fmaxf(a[i], v * EYE[i]);
+            hole = 1;
+        }
+        if (L->front < GLOBE_FACE_HALF_DEG && g->eyes > 0 && reveal > 0) {
             sample_face(grid, L->gu, L->gv, face);
+            for (int i = 0; i < 3; i++) face[i] *= reveal;
             if (tint_w > 0) {
                 float lum = fmaxf(face[0], fmaxf(face[1], face[2]));
                 for (int i = 0; i < 3; i++) face[i] = face[i] * (1 - tint_w) + lum * tint[i] * tint_w;

@@ -60,25 +60,28 @@ int main(void) {
     fprintf(f, "]");
     fprintf(f, ",cam:%.1f,cues:[", GLOBE_CAMERA_POLAR_DEG);
     const cue_t cues[] = {
-        {0, "醒着：正前方一双大眼睛，其他地方全黑"},
-        {4, "说话：嘴巴跟着声音动"},
-        {7, "睡着：整个球全黑"},
-        {8.5f, "氛围灯：整球亮（极光）"},
-        {14, "放歌：整球按纬度一圈圈往下流，跟着节拍闪"},
-        {21, "放歌时叫它：正前方开一个黑窗口，眼睛用音乐的颜色睁开"},
-        {27, "需要确认时：琥珀色是安全颜色，不会被音乐借走"},
-        {30, "说完了：窗口合上，音乐继续"},
+        {0, "开机：碗沿一个光点绕一圈，光从底下流进球里，在正前方聚成一点，睁开眼睛，左右看看"},
+        {5, "醒着：正前方一双大眼睛，其他地方全黑"},
+        {9, "说话：嘴巴跟着声音动"},
+        {12, "睡着：整个球全黑"},
+        {13.5f, "氛围灯：整球亮（极光）"},
+        {19, "放歌：整球按纬度一圈圈往下流，跟着节拍闪"},
+        {26, "放歌时叫它：正前方开一个黑窗口，眼睛用音乐的颜色睁开"},
+        {32, "需要确认时：琥珀色是安全颜色，不会被音乐借走"},
+        {35, "说完了：窗口合上，音乐继续"},
     };
     int nc = sizeof(cues) / sizeof(cues[0]);
     for (int i = 0; i < nc; i++) fprintf(f, "%s[%.1f,\"%s\"]", i ? "," : "", cues[i].t, cues[i].label);
     fprintf(f, "],frames:\"");
-    const float END = 34;
+    const float END = 39, BOOT = 5;                      /* 前 5 秒是开机动画 */
+    globe_boot(&g);
     uint8_t lv[GLOBE_BANDS];
     int frames = 0;
     for (uint32_t t = 0; t < END * 1000; t += 1000 / FPS) {
-        float s = t / 1000.0f;
+        float s = t / 1000.0f - BOOT;
         /* 剧本 */
-        if (s < 4) { face_set(&g.face, FACE_CALM); }
+        if (s < 0) { }
+        else if (s < 4) { face_set(&g.face, FACE_CALM); }
         else if (s < 7) { face_set(&g.face, FACE_HAPPY); face_set_talk(&g.face, (uint8_t)(120 + 120 * sinf(t * 0.017f))); }
         else if (s < 8.5f) { face_set_talk(&g.face, 0); globe_wake(&g, 0); }
         else if (s < 14) { globe_set_ambient(&g, 120, 90, 255, AMBIENT_AURORA); globe_set_mode(&g, GLOBE_AMBIENT); }

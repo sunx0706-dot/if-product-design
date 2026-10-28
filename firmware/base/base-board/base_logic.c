@@ -80,7 +80,7 @@ static void handle(base_t *b, const link_msg_t *m) {
         b->vel = 0;
         break;
     case MSG_RIM:
-        b->rim_mode = link_get_u8(m, 0) <= RIM_SPIN ? link_get_u8(m, 0) : RIM_OFF;
+        b->rim_mode = link_get_u8(m, 0) <= RIM_BOOT ? link_get_u8(m, 0) : RIM_OFF;
         for (int i = 0; i < 3; i++) b->rim_rgb[i] = link_get_u8(m, 1 + i);
         b->rim_bright = link_get_u8(m, 4);
         b->rim_since = b->now;
@@ -287,6 +287,18 @@ void rim_render(uint8_t mode, const uint8_t rgb[3], uint8_t bright, uint32_t t, 
             c = PINK;
             k = (t < 800 && (t / 200) % 2 == 1) ? 0.0f : 1.0f;
             break;
+        case RIM_BOOT: {                           /* 开机：黑一下 → 一颗带尾巴的光点从正前方出发绕一圈 → 整圈亮一下再慢慢暗下去（光「流进」球里） */
+            if (t < 400) break;
+            if (t < 1200) {
+                float head = RIM_LEDS * (t - 400) / 800.0f;
+                float d = head - i;
+                k = d >= 0.0f && d < 5.0f ? 1.0f - d / 5.0f : 0.0f;
+            } else if (t < 2400) {
+                float u = (t - 1200) / 1200.0f;
+                k = 0.6f * (1.0f - u) * (1.0f - u);
+            }
+            break;
+        }
         case RIM_SPIN: {                           /* 一颗光点转圈（配网、更新时用） */
             int head = (int)((t / 60) % RIM_LEDS);
             k = i == head ? 1.0f : 0.0f;
