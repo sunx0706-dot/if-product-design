@@ -26,7 +26,7 @@
 extern "C" {
 #endif
 
-#define FACE_MORPH_MS 280       /* 两个表情之间变形的时长 */
+#define FACE_MORPH_MS 180       /* 两个表情之间变形的时长 */
 #define FACE_BLINK_MS 170       /* 一次眨眼：合上 70 ms，张开 100 ms */
 #define FACE_BLINK_MIN_MS 2500  /* 两次眨眼的最短间隔 */
 #define FACE_BLINK_MAX_MS 6000  /* 两次眨眼的最长间隔 */

@@ -536,7 +536,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   let lastLoop = 0;
   function loop(now, fallback) {
     lastLoop = performance.now();
-    const dt = Math.max(0, Math.min(100, now - last)); last = now;
+    const dt = Math.max(0, Math.min(500, now - last)); last = now;   // 按真实时间走：网页卡的时候也不会把变形拖慢
     if (live) {
       if (talkOn) {                                  // 模拟说话：音量一会儿大一会儿小
         talkT += dt;

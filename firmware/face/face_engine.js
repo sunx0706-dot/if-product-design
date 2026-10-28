@@ -1,7 +1,7 @@
 // 网页预览用的表情引擎：和 face_engine.c 一行一行对应（同样的参数、同样的变形、同样的画法）。
 // 用 node test_face_js.mjs 检查它和 C 版算出来的一模一样。
 (function (root) {
-  const MORPH_MS = 280, BLINK_MS = 170, TALK_LIFT = 2.2, GAZE_MAX = 3.0;
+  const MORPH_MS = 180, BLINK_MS = 170, TALK_LIFT = 2.2, GAZE_MAX = 3.0;
 
   function create(data) {
     const G = data.grid, SS = data.ss, EYE = data.eye_fields, MOUTH = data.mouth_fields;
