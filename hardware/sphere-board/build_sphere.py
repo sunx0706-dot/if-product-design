@@ -155,7 +155,7 @@ def p4(B):
             '66': 'BOOT'}
     for n in P4_3V3:
         pads[n] = '+3V3'
-    u = B.place_new('ESP32-P4', 'U3', 'ESP32-P4NRW32X', P4X, P4Y, 180, pads, '', 'ESP32-P4NRW32X')
+    u = B.place_new('ESP32-P4', 'U3', 'ESP32-P4NRW32X', P4X, P4Y, 180, pads, 'C54540373', 'ESP32-P4NRW32X')
     for i in range(3):                           # 散热焊盘上 3×3 过孔到地层
         for j in range(3):
             B.via(P4X + (i - 1) * 2.7, P4Y + (j - 1) * 2.7, 'GND')
@@ -316,7 +316,7 @@ def wifi(B):
     """ESP32-C5 模组：SDIO 4 线接 P4（esp-hosted），CMD 和 4 根数据线必须有 51k 上拉。"""
     pads = {'1': 'GND', '28': 'GND', '29': 'GND', '2': '+3V3', '3': 'C5_EN', '10': 'SD_D0', '9': 'SD_D1', '14': 'SD_D2',
             '13': 'SD_D3', '11': 'SD_CLK', '12': 'SD_CMD', '15': 'C5_BOOT', '24': 'C5_RXD', '25': 'C5_TXD'}
-    B.place_new('ESP32-C5-WROOM-1', 'U5', 'ESP32-C5-WROOM-1-N16R8', C5X, C5Y, 270, pads, '', 'ESP32-C5-WROOM-1-N16R8')
+    B.place_new('ESP32-C5-WROOM-1', 'U5', 'ESP32-C5-WROOM-1-N16R8', C5X, C5Y, 270, pads, 'C53054799', 'ESP32-C5-WROOM-1-N16R8')
     for i, net in enumerate(('SD_CMD', 'SD_D0', 'SD_D1', 'SD_D2', 'SD_D3')):
         res(B, f'R{20 + i}', '51k', 11.0, -4.0 + i * 1.3, 0, '+3V3', net, '')
     res(B, 'R25', '10k', 11.0, 3.0, 0, '+3V3', 'C5_EN', 'C25744')
@@ -365,8 +365,8 @@ def leds(B):
     # 灯珠电源开关：P4 输出高 → 2N7002 导通 → 把 AO3401A 的栅极拉低 → 5V 接通；P4 不管（上电、复位）时默认断开
     for q, (net, en, x, y) in enumerate((('LED5V_F', 'LED_PWR_F', -27.0, -14.0), ('LED5V_B', 'LED_PWR_B', 15.5, 14.0))):
         g = f'LED_G{q}'
-        B.place('Package_TO_SOT_SMD', 'SOT-23', f'Q{1 + 2 * q}', 'AO3401A', x, y, 0, {'1': g, '2': '+5V', '3': net}, '', 'AO3401A')
-        B.place('Package_TO_SOT_SMD', 'SOT-23', f'Q{2 + 2 * q}', '2N7002', x + 4.0, y, 0, {'1': en, '2': 'GND', '3': g}, '', '2N7002')
+        B.place('Package_TO_SOT_SMD', 'SOT-23', f'Q{1 + 2 * q}', 'AO3401A', x, y, 0, {'1': g, '2': '+5V', '3': net}, 'C15127', 'AO3401A')
+        B.place('Package_TO_SOT_SMD', 'SOT-23', f'Q{2 + 2 * q}', '2N7002', x + 4.0, y, 0, {'1': en, '2': 'GND', '3': g}, 'C8545', '2N7002')
         res(B, f'R{40 + 2 * q}', '100k', x, y + 2.6, 0, '+5V', g, 'C25741')
         res(B, f'R{41 + 2 * q}', '100k', x + 4.0, y + 2.6, 0, en, 'GND', 'C25741')
     cap(B, 'C35', '22uF', -29.0, -9.0, 0, 'LED5V_F')

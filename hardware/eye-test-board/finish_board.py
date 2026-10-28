@@ -70,7 +70,8 @@ def bom_cpl(board):
         pos = fp.GetPosition()
         rot = (fp.GetOrientationDegrees() + JLC_ROT.get(fpname, 0)) % 360
         # 嘉立创坐标：毫米，y 轴向上
-        cpl.append([ref, f'{pcbnew.ToMM(pos.x):.3f}mm', f'{-pcbnew.ToMM(pos.y):.3f}mm', 'Top', f'{rot:.0f}'])
+        side = 'Bottom' if fp.IsFlipped() else 'Top'      # 背面的件（比如碗沿板的麦克风）要标 Bottom，否则会被贴到正面
+        cpl.append([ref, f'{pcbnew.ToMM(pos.x):.3f}mm', f'{-pcbnew.ToMM(pos.y):.3f}mm', side, f'{rot:.0f}'])
     with open(OUT / 'eye_test_board_bom.csv', 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f)
         w.writerow(['Comment', 'Designator', 'Footprint', 'LCSC Part #', 'Manufacturer Part'])

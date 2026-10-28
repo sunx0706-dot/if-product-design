@@ -277,7 +277,7 @@ def build():
         x, y = polar(R_MIC, deg)
         fp = place_on(B, 'Sensor_Audio', 'InvenSense_ICS-43434-6_3.5x2.65mm', f'MK{i + 1}', 'ICS-43434', x, y,
                       tangent_rot(deg) + 180, {'1': 'M_WS', '2': lr, '3': 'GND', '4': 'M_BCLK', '5': 'MIC_VDD', '6': data},
-                      '', 'ICS-43434', bottom=True)
+                      'C5656610', 'ICS-43434', bottom=True)
         for pad in fp.Pads():                  # 地焊盘挤在别的焊盘中间，直接整块连到铺地（不用十字花）
             if pad.GetNetname() == 'GND':
                 pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
