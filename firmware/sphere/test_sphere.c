@@ -1,0 +1,194 @@
+/* 在电脑上测试球里主控的行为：make test */
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "sphere_logic.h"
+
+static eve_t E;
+static uint32_t T;
+static uint8_t px[GLOBE_TOTAL * 3];
+
+/* 收走发给底座的帧，数一数某种消息有几条，最后一条放进 last */
+static int drain(uint8_t type, link_msg_t *last) {
+    uint8_t f[LINK_MAX_FRAME];
+    link_rx_t rx;
+    link_rx_init(&rx);
+    link_msg_t m;
+    int n, count = 0;
+    while ((n = eve_pop_tx(&E, f)) > 0)
+        for (int i = 0; i < n; i++)
+            if (link_rx_byte(&rx, f[i], &m) && m.type == type) {
+                count++;
+                if (last) *last = m;
+            }
+    return count;
+}
+
+/* 底座发来一条消息 */
+static void from_base(link_msg_t *m) {
+    uint8_t f[LINK_MAX_FRAME];
+    size_t n = link_encode(m, f);
+    for (size_t i = 0; i < n; i++) eve_rx_byte(&E, f[i]);
+}
+
+static void status(uint8_t flags, float angle, uint16_t budget) {
+    link_msg_t m;
+    link_msg_init(&m, MSG_STATUS, 0);
+    link_put_u8(&m, flags);
+    link_put_i16(&m, (int16_t)lroundf(angle * 10));
+    link_put_u8(&m, FAULT_NONE);
+    link_put_u16(&m, budget);
+    from_base(&m);
+}
+
+static void run(uint32_t ms) {                 /* 每 20 ms 一帧，底座每 500 ms 报一次状态 */
+    for (uint32_t t = 0; t < ms; t += 20) {
+        T += 20;
+        if (T % 500 == 0) status(E.muted ? ST_MUTED : 0, E.base_angle, 20000);
+        if (E.music) {                         /* 放歌时喂一点假的频谱 */
+            uint8_t lv[GLOBE_BANDS] = {200, 180, 150, 130, 120, 100, 90, 80};
+            eve_music_levels(&E, lv);
+        }
+        eve_tick(&E, T);
+    }
+}
+
+static int lit(void) {
+    eve_render(&E, px);
+    int n = 0;
+    for (int k = 0; k < GLOBE_TOTAL; k++) n += (px[k * 3] | px[k * 3 + 1] | px[k * 3 + 2]) != 0;
+    return n;
+}
+
+int main(void) {
+    eve_init(&E, 7);
+    T = 1;
+    eve_tick(&E, T);
+
+    /* 1. 开机：转圈的碗沿灯，每 500 ms 给底座一次心跳 */
+    link_msg_t m;
+    drain(MSG_RIM, &m);
+    assert(link_get_u8(&m, 0) == RIM_SPIN);
+    run(2000);
+    assert(drain(MSG_PING, NULL) >= 4);
+
+    /* 2. 连上了、没人：眼睛亮着，过 90 秒睡着；睡着后眼睛灭完，灯珠电源全断，碗沿灭 */
+    eve_app_state(&E, EVE_APP_IDLE);
+    run(1000);
+    assert(!E.asleep && E.led_front_on && !E.led_back_on && lit() > 50);
+    run(EVE_SLEEP_AFTER_MS);
+    run(1000);
+    assert(E.asleep && !E.led_front_on && !E.led_back_on && lit() == 0);
+    drain(MSG_RIM, &m);
+    assert(link_get_u8(&m, 0) == RIM_OFF);
+
+    /* 3. 有人走过来：醒，眼睛看过去（人在右前方 10°，眼睛往右挪约 2.7 格） */
+    eve_person(&E, 1, 10.0f);
+    run(600);
+    assert(!E.asleep && E.led_front_on && lit() > 50);
+    face_pose_t p;
+    face_pose(&E.globe.face, &p);
+    assert(p.l.cx > FACE_DEFS[FACE_CALM].l.cx + 2.0f);
+
+    /* 4. 人在右边 60°：转身面对他（底座现在在 30°，转到 90°） */
+    status(0, 30.0f, 20000);
+    drain(MSG_TURN_TO, NULL);
+    eve_person(&E, 1, 60.0f);
+    run(40);
+    assert(drain(MSG_TURN_TO, &m) == 1 && link_get_i16(&m, 0) == 900);
+    run(40);
+    assert(drain(MSG_TURN_TO, NULL) == 0);                 /* 正在转，不重复发 */
+    eve_person(&E, 0, 0);
+
+    /* 5. 对话：听 → 想 → 说（大脑说「开心」）；说话时嘴跟着音量动；碗沿跟着变 */
+    eve_app_state(&E, EVE_APP_LISTENING);
+    run(400);
+    assert(E.globe.face.current == FACE_LISTENING);
+    drain(MSG_RIM, &m);
+    assert(link_get_u8(&m, 0) == RIM_LISTEN && link_get_u8(&m, 1) == 0x56);
+    eve_app_state(&E, EVE_APP_THINKING);
+    run(400);
+    assert(E.globe.face.current == FACE_THINKING);
+    assert(eve_emotion(&E, "happy") == FACE_HAPPY);
+    eve_app_state(&E, EVE_APP_SPEAKING);
+    eve_talk_level(&E, 200);
+    run(400);
+    assert(E.globe.face.current == FACE_HAPPY && E.globe.face.talk_level == 200);
+    assert(eve_emotion(&E, "laughing") == FACE_LAUGH);   /* 小智的标准表情名也认 */
+    assert(eve_emotion(&E, "nope") == -1);
+    assert(eve_emotion(&E, "mute") == -1);               /* 静音、出错只由硬件决定 */
+    eve_app_state(&E, EVE_APP_IDLE);
+    eve_talk_level(&E, 120);
+    assert(E.globe.face.talk_level == 0);                /* 不在说话时不动嘴 */
+    run(400);
+    assert(E.globe.face.current == FACE_CALM);
+
+    /* 6. 底座说只能给 9 W：扣掉主板 2.5 W 和一组灯珠待机 2 W，灯发光最多 4.5 W */
+    status(0, 90.0f, 9000);
+    run(40);
+    assert(E.globe.budget_mw == 9000 - EVE_BOARD_MW - EVE_LED_IDLE_MW);
+
+    /* 7. 拨静音：静音的样子 3 秒，然后回平静 */
+    link_msg_init(&m, MSG_MUTE, 0);
+    link_put_u8(&m, 1);
+    from_base(&m);
+    run(500);
+    assert(E.globe.face.current == FACE_MUTE && face_is_safety(&E.globe.face));
+    run(EVE_MUTE_FACE_MS);
+    assert(E.globe.face.current == FACE_CALM);
+    link_msg_init(&m, MSG_MUTE, 0);
+    link_put_u8(&m, 0);
+    from_base(&m);
+    run(EVE_MUTE_FACE_MS + 500);
+
+    /* 8. 付款等确认：琥珀色、请底座验指纹；指纹对了 → 开心 */
+    drain(MSG_FP_VERIFY, NULL);
+    eve_app_state(&E, EVE_APP_SPEAKING);
+    assert(eve_emotion(&E, "confirm") == FACE_CONFIRM);
+    assert(drain(MSG_FP_VERIFY, NULL) == 1);
+    run(200);
+    assert(E.globe.face.current == FACE_CONFIRM);
+    drain(MSG_RIM, &m);
+    assert(link_get_u8(&m, 0) == RIM_CONFIRM && link_get_u8(&m, 1) == 0xFF && link_get_u8(&m, 2) == 0xC2);
+    eve_app_state(&E, EVE_APP_IDLE);
+    run(200);
+    assert(E.globe.face.current == FACE_CONFIRM);        /* 说完了也一直等你确认 */
+    link_msg_init(&m, MSG_FP_RESULT, 0);
+    link_put_u8(&m, FP_MATCH);
+    link_put_u8(&m, 1);
+    link_put_u16(&m, 180);
+    from_base(&m);
+    run(200);
+    assert(!E.confirm_pending && E.globe.face.current == FACE_HAPPY);
+
+    /* 9. 氛围灯：整球亮，后面那片灯珠也通电；关掉后后面那片断电 */
+    eve_ambient(&E, 1, 255, 150, 80, AMBIENT_BREATHE);
+    run(1000);
+    assert(E.led_back_on && E.globe.mode == GLOBE_AMBIENT);
+    eve_ambient(&E, 0, 0, 0, 0, AMBIENT_SOLID);
+    run(1000);
+    assert(!E.led_back_on && E.led_front_on);
+
+    /* 10. 放歌时睡着了也不断电（整球在流动） */
+    eve_music(&E, 1);
+    run(EVE_SLEEP_AFTER_MS + 1000);
+    assert(E.asleep && E.led_front_on && E.led_back_on && lit() > 300);
+    assert(E.amp_on);
+    eve_music(&E, 0);
+    run(2000);
+    assert(lit() == 0);
+
+    /* 11. 挂坠充满了：告诉底座停止充电 */
+    drain(MSG_QI, NULL);
+    eve_pendant_full(&E, 1);
+    run(40);
+    assert(drain(MSG_QI, &m) == 1 && link_get_u8(&m, 0) == 1);
+
+    /* 12. 底座掉线（2 秒没状态）：不再发转身 */
+    for (int i = 0; i < 200; i++) { T += 20; eve_tick(&E, T); }
+    assert(!E.base_online);
+
+    printf("球里主控行为：全部通过\n");
+    return 0;
+}
