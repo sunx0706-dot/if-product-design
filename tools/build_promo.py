@@ -42,5 +42,10 @@ if '--mp4' in sys.argv:
     # 可以先录到别的地方（录完再拷回来，录的过程中仓库里的文件一直是完整的）：--mp4 输出路径
     k = sys.argv.index('--mp4')
     mp4 = pathlib.Path(sys.argv[k + 1]).resolve() if len(sys.argv) > k + 1 else ROOT / 'video' / '伊芙IF_宣传片_1080p.mp4'
-    subprocess.run(['node', str(ROOT / 'tools' / 'render_promo.js'), str(html), str(OUT), str(mp4)], check=True)
+    raw = OUT / 'promo_raw.mp4'
+    subprocess.run(['node', str(ROOT / 'tools' / 'render_promo.js'), str(html), str(OUT), str(raw)], check=True)
+    # 胶片颗粒每帧都变，直接存会有 160 MB；按颗粒优化重新压一遍，约 14 MB，画质看不出差别
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(raw), '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-tune', 'grain',
+                    '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', str(mp4)], check=True)
+    raw.unlink()
     print(mp4)
