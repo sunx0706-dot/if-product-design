@@ -110,6 +110,18 @@ def pair(kind_l, kind_r=None, dx=0.0, dy=0.0, dy_l=0.0, dy_r=0.0, s_l=1.0, s_r=1
     return union(eye(kind_l, LX + dx, EY + dy + dy_l, s_l), eye(kind_r, RX + dx, EY + dy + dy_r, s_r, mirror=True))
 
 
+def side_glow(dx=0.0, dy=0.0):
+    """眼睛外侧（左眼的左边、右眼的右边）中间多 2 颗暗一点的灯，像效果图里光往外渗出来一点。"""
+    def cells(col, row0):
+        return lambda x, y: col - 0.5 <= x < col + 0.5 and row0 - 0.5 <= y < row0 + 1.5
+    edge = 5                                          # 眼睛占中心左右各 4 列，紧挨着的就是第 5 列
+    row0 = round(EY + dy) - 1                         # 中间偏上那两行
+    return union(cells(round(LX + dx - edge), row0), cells(round(RX + dx + edge), row0))
+
+
+SIDE_GLOW = 0.45                  # 外侧那 2 颗的亮度（相对眼睛）
+
+
 BLUSH = union(oval(LX - 1.2, EY + 5.2, 1.9, 0.8), oval(RX + 1.2, EY + 5.2, 1.9, 0.8))
 
 # 嘴：平时没有，只在说话或强烈情绪时短暂出现
@@ -134,7 +146,7 @@ C = {
 
 # 情绪：名字 → (主形状, 颜色, 额外形状[(形状, 颜色, 亮度)])
 FACES = {
-    'calm': (pair('calm'), C['calm'], []),
+    'calm': (pair('calm'), C['calm'], [(side_glow(0, 0), C['calm'], SIDE_GLOW)]),
     'happy': (pair('happy'), C['happy'], []),
     'joy': (pair('joy', dy=-0.3), C['joy'], []),
     'curious': (pair('small', 'big', dy_l=0.4, dy_r=-0.6), C['curious'], []),
@@ -146,12 +158,12 @@ FACES = {
     'blink': (pair('blink'), C['blink'], []),
     'focus': (pair('focus'), C['focus'], []),
     'shy': (pair('happy', dy=0.4, dx=1.0), C['shy'], [(BLUSH, BLUSH_COLOR, 0.55)]),
-    'look_left': (pair('calm', dx=-2.5), C['look'], []),
-    'look_up': (pair('calm', dy=-1.8, dx=1.0), C['look'], []),
+    'look_left': (pair('calm', dx=-2.5), C['look'], [(side_glow(-2.5, 0), C['look'], SIDE_GLOW)]),
+    'look_up': (pair('calm', dy=-1.8, dx=1.0), C['look'], [(side_glow(1.0, -1.8), C['look'], SIDE_GLOW)]),
     'anxious': (union(pair('small', dy=-0.4), oval(RX + 4.6, EY - 4.2, 0.7, 1.1)), C['anxious'], []),
     'bored': (pair('squint', dx=-2.2, dy=0.4), C['bored'], []),
     'content': (pair('closed'), C['content'], [(BLUSH, BLUSH_COLOR, 0.5)]),
-    'look_up_left': (pair('calm', dx=-2.2, dy=-1.8), C['look'], []),
+    'look_up_left': (pair('calm', dx=-2.2, dy=-1.8), C['look'], [(side_glow(-2.2, -1.8), C['look'], SIDE_GLOW)]),
     'shy_away': (pair('small', dx=2.6, dy=1.0), C['shy'], [(BLUSH, BLUSH_COLOR, 0.6)]),
     # 安全状态：样子和颜色固定，不参与随机变化
     'confirm': (union(capsule(LX, EY - 2.2, LX, EY + 2.2, 1.8), capsule(RX, EY - 2.2, RX, EY + 2.2, 1.8)), C['confirm'], []),
@@ -159,9 +171,9 @@ FACES = {
                     capsule(RX - 2.2, EY - 2.2, RX + 2.2, EY + 2.2, 1.4), capsule(RX - 2.2, EY + 2.2, RX + 2.2, EY - 2.2, 1.4)), C['error'], []),
     'mute': (union(capsule(LX - 3, EY + 1, LX + 3, EY + 1, 1.3), capsule(RX - 3, EY + 1, RX + 3, EY + 1, 1.3)), C['mute'], []),
     # 有嘴的时候
-    'talk_a': (union(pair('calm', dy=-2.2), talk(0.5)), C['talk'], []),
-    'talk_b': (union(pair('calm', dy=-2.2), talk(0.9)), C['talk'], []),
-    'talk_c': (union(pair('calm', dy=-2.2), talk(1.3)), C['talk'], []),
+    'talk_a': (union(pair('calm', dy=-2.2), talk(0.5)), C['talk'], [(side_glow(0, -2.2), C['talk'], SIDE_GLOW)]),
+    'talk_b': (union(pair('calm', dy=-2.2), talk(0.9)), C['talk'], [(side_glow(0, -2.2), C['talk'], SIDE_GLOW)]),
+    'talk_c': (union(pair('calm', dy=-2.2), talk(1.3)), C['talk'], [(side_glow(0, -2.2), C['talk'], SIDE_GLOW)]),
     'laugh': (union(pair('joy', dy=-2.6), LAUGH), C['joy'], []),
     'wow': (union(pair('wide', dy=-2.4), SMALL_O), C['surprised'], []),
 }
@@ -258,7 +270,7 @@ FACES.update({
     'lol': (union(pair('joy', dy=-2.6), LAUGH), C['joy'], [(union(drop(LX - 3.6, EY - 0.4, 0.8), drop(RX + 3.6, EY - 0.4, 0.8)), TEAR_COLOR, 0.9)]),                        # 笑哭
     'awkward': (pair('squint', dx=1.6), C['calm'], [(SWEAT, SWEAT_COLOR, 0.95)]),                             # 尴尬
     'speechless': (union(pair('focus', dx=-1.6, dy=UP), DOTS), C['speechless'], []),                         # 无语
-    'thinking': (pair('calm', dx=-1.8, dy=-1.6), C['puzzled'], [(THINK_DOTS, C['puzzled'], 0.9)]),            # 思考
+    'thinking': (pair('calm', dx=-1.8, dy=-1.6), C['puzzled'], [(side_glow(-1.8, -1.6), C['puzzled'], SIDE_GLOW), (THINK_DOTS, C['puzzled'], 0.9)]),            # 思考
     'question': (pair('squint', 'calm', dy_r=-0.5), C['puzzled'], [(QUESTION, C['puzzled'], 1.0)]),           # 疑问
     'exclaim': (pair('wide'), C['surprised'], [(EXCLAIM, C['surprised'], 1.0)]),                              # 发现了
     'sleeping': (pair('closed', dy=0.8), C['sleepy'], [(ZZZ, C['sleepy'], 0.85)]),                            # 睡着
