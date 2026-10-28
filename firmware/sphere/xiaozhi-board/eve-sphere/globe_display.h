@@ -30,6 +30,7 @@ public:
     void SetAmbient(bool on, uint8_t r, uint8_t g, uint8_t b, ambient_style_t style);
     void SetMusic(bool on);
     void SetBrightness(uint8_t brightness);
+    void PowerOff();                              // 关机：放关机动画，放完全黑；碰一下底座指纹区再开机
     void SetPendantFull(bool full);
     void SetPerson(bool present, float az_deg);   // 摄像头找人的结果
 

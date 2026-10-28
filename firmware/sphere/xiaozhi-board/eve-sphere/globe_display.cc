@@ -101,6 +101,11 @@ void GlobeDisplay::SetAmbient(bool on, uint8_t r, uint8_t g, uint8_t b, ambient_
     eve_ambient(&eve_, on, r, g, b, style);
 }
 
+void GlobeDisplay::PowerOff() {
+    DisplayLockGuard lock(this);
+    eve_shutdown(&eve_);
+}
+
 void GlobeDisplay::SetMusic(bool on) {
     DisplayLockGuard lock(this);
     eve_music(&eve_, on);

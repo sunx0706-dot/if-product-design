@@ -125,6 +125,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         <h3>它现在在做什么</h3>
         <div class="live" role="group" aria-label="状态" id="states">
           <button type="button" id="s-boot">开机</button>
+          <button type="button" id="s-off">说「关机」</button>
           <button type="button" data-app="idle">平时</button>
           <button type="button" data-app="listening">在听你说</button>
           <button type="button" data-app="thinking">在想</button>
@@ -132,7 +133,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
           <button type="button" data-app="confirm">付款等你确认</button>
           <button type="button" data-app="error">连不上网</button>
           <button type="button" data-app="setup">配网中</button>
-          <button type="button" data-app="sleep">没人，睡着了</button>
+          <button type="button" data-app="sleep">没人，休息</button>
         </div>
         <div class="live">
           <button type="button" id="s-mute" aria-pressed="false">底座静音开关</button>
@@ -409,6 +410,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         if (t < 2400) { const u = (t - 1200) / 1200; return 0.6 * (1 - u) * (1 - u); }
         return 0;
       }
+      case 'shutdown': {                           // 关机：光沉回碗沿（整圈慢慢亮）→ 收成光点往回绕一圈 → 灭
+        if (t >= 1800 && t < 2600) { const u = (t - 1800) / 800; return 0.6 * u * u; }
+        if (t >= 2600 && t < 3400) { const d = i - (L - L * (t - 2600) / 800); return d >= 0 && d < 5 ? (1 - d / 5) * (1 - (t - 2600) / 800) : 0; }
+        return 0;
+      }
       case 'spin': { const d = Math.abs(i - Math.floor(t / 60) % L); return Math.max(0, 1 - Math.min(d, L - d)); }
       default: return 0;
     }
@@ -649,7 +655,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const t = f / FPS;
     let cur = 0;
     G.cues.forEach(([ct], i) => { if (t >= ct) cur = i; });
-    document.getElementById('r-cap').textContent = (live || cur < 4 ? '3' : '11') + ' W';
+    document.getElementById('r-cap').textContent = (live || cur < 4 || cur === 9 ? '3' : '11') + ' W';
     cueBtns.forEach((b, i) => b.classList.toggle('now', !live && i === cur));
     scrub.value = f;
     document.getElementById('time').textContent = live ? '表情库' : t.toFixed(1) + ' s';
@@ -753,6 +759,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     return Math.abs(rel) <= CAM_HALF ? rel : null;
   }
   function pickFace() {
+    if (SIM.asleep) return 'sleeping';
     if (SIM.muted && SIM.now < SIM.muteFaceUntil) return 'mute';
     if (SIM.confirm) return 'confirm';
     switch (SIM.app) {
@@ -774,7 +781,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     else if (SIM.app === 'error') setRim('error', PINK, 255);
     else if (SIM.muted) setRim('solid', RED, 120);
     else if (SIM.app === 'setup') setRim('spin', EYE, 160);
-    else if (SIM.asleep) setRim('off', EYE, 0);
+    else if (SIM.asleep) setRim('breathe', EYE, 25);
     else if (SIM.app === 'listening') setRim('listen', EYE, 200);
     else if (SIM.app === 'thinking') setRim('think', EYE, 180);
     else if (SIM.app === 'speaking') setRim('solid', EYE, 140);
@@ -807,7 +814,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     if (f !== SIM.picked) { SIM.picked = f; engine.set(f); markFace(); }
     look();
     rimRule();
-    SIM.eyes += ((SIM.asleep ? 0 : 1) - SIM.eyes) * Math.min(1, dt / 250);
+    const breath = 0.06 + 0.14 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (SIM.now % 6000) / 6000));   // 休息：6 秒一呼一吸
+    SIM.eyes += ((SIM.asleep ? breath : 1) - SIM.eyes) * Math.min(1, dt / 400);
     fpBtn.disabled = !SIM.confirm;
   }
   function callIt() {                                 // 人在 person.az 那里叫了一声：4 颗麦克风听出方向
@@ -840,7 +848,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     confirm: '付款等你确认：眼睛和碗沿变成琥珀色（安全颜色，不会被音乐、氛围灯借走），一直等到你按指纹。',
     error: '连不上网：粉红色，碗沿先快闪两下再常亮。',
     setup: '配网中：碗沿一颗光点转圈，等你在手机上把 Wi-Fi 告诉它。',
-    sleep: '没人、没说话 90 秒就睡：整个球全黑，碗沿也灭。有人走到摄像头前或者叫它，就醒。',
+    sleep: '休息（不是关机）：没人、没说话 90 秒，闭上眼睛，暗暗地慢慢呼吸，碗沿也很暗地呼吸。有人走到摄像头前或者叫它，就醒。只有关机才全黑。',
   };
   const stateBtns = [...document.querySelectorAll('#states button')];
   function markState() {
@@ -861,6 +869,10 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   document.getElementById('s-boot').addEventListener('click', () => {   // 开机动画是球里固件算的，放演示的前 5 秒
     stopLive(); f = 0; acc = 0; playing = true; playBtn.textContent = '暂停'; draw();
     sNote.textContent = '开机：碗沿先醒（一个光点绕一圈），光从底下流进球里、往正前方收拢，聚成一点呼吸一下，从中线睁开眼睛，眨一下、左右看看。挂坠的灯圈也跟着绕一圈。';
+  });
+  document.getElementById('s-off').addEventListener('click', () => {    // 关机动画也是固件算的：放演示的最后一段
+    stopLive(); f = Math.round(G.cues[G.cues.length - 1][0] * FPS); acc = 0; playing = true; playBtn.textContent = '暂停'; draw();
+    sNote.textContent = '关机（只在你明确说「关机」时）：开机倒过来——眼睛慢慢闭成一条线，收成一个光点，光沉回碗沿绕一圈，全黑。关机后碰一下底座右前方的指纹区才会开机。';
   });
   const muteBtn = document.getElementById('s-mute');
   muteBtn.addEventListener('click', () => {
@@ -1042,7 +1054,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   }));
 
   // 碗沿灯现在的样子：互动时按上面的规则；看演示时按剧本那一段
-  const CUE_RIM = [['boot', 200], ['breathe', 60], ['solid', 140], ['off', 0], ['off', 0], ['off', 0], ['listen', 200], ['confirm', 255], ['breathe', 60]];
+  const CUE_RIM = [['boot', 200], ['breathe', 60], ['solid', 140], ['breathe', 25], ['off', 0], ['off', 0], ['listen', 200], ['confirm', 255], ['off', 0], ['shutdown', 200]];
   function rimState() {
     if (live) return { mode: SIM.rim.mode, rgb: SIM.rim.rgb, b: SIM.rim.b, t: SIM.now - SIM.rim.since };
     const t = f / FPS;

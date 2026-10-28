@@ -72,9 +72,17 @@ private:
         person_ = new PersonDetector(camera_, [this](bool present, float az) { display_->SetPerson(present, az); });
     }
 
-    // 语音能控制的：氛围灯、放歌时的灯效、亮度
+    // 语音能控制的：氛围灯、放歌时的灯效、亮度、关机
     void InitializeTools() {
         auto& mcp = McpServer::GetInstance();
+        mcp.AddTool("self.power.off",
+                    "关机。只在用户明确说「关机」时调用；说「休息」「睡觉」「安静一会儿」不要关机（伊芙自己会休息）。"
+                    "关机后整个球全黑、不再说话，要碰一下底座右前方的指纹区才会开机。调用前先简短道别",
+                    PropertyList(),
+                    [this](const PropertyList&) -> ReturnValue {
+                        display_->PowerOff();
+                        return true;
+                    });
         mcp.AddTool("self.light.ambient",
                     "整个球当氛围灯。on: 开 / 关；color: 颜色，#RRGGBB；style: solid 常亮 / breathe 呼吸 / aurora 极光",
                     PropertyList({Property("on", kPropertyTypeBoolean, true), Property("color", kPropertyTypeString, std::string("#FF9650")),

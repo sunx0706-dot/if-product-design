@@ -80,7 +80,7 @@ static void handle(base_t *b, const link_msg_t *m) {
         b->vel = 0;
         break;
     case MSG_RIM:
-        b->rim_mode = link_get_u8(m, 0) <= RIM_BOOT ? link_get_u8(m, 0) : RIM_OFF;
+        b->rim_mode = link_get_u8(m, 0) <= RIM_SHUTDOWN ? link_get_u8(m, 0) : RIM_OFF;
         for (int i = 0; i < 3; i++) b->rim_rgb[i] = link_get_u8(m, 1 + i);
         b->rim_bright = link_get_u8(m, 4);
         b->rim_since = b->now;
@@ -296,6 +296,17 @@ void rim_render(uint8_t mode, const uint8_t rgb[3], uint8_t bright, uint32_t t, 
             } else if (t < 2400) {
                 float u = (t - 1200) / 1200.0f;
                 k = 0.6f * (1.0f - u) * (1.0f - u);
+            }
+            break;
+        }
+        case RIM_SHUTDOWN: {                       /* 关机：开机倒过来——光沉回碗沿（整圈慢慢亮起来）→ 收成一个光点往回绕一圈 → 灭 */
+            if (t >= 1800 && t < 2600) {
+                float u = (t - 1800) / 800.0f;
+                k = 0.6f * u * u;
+            } else if (t >= 2600 && t < 3400) {
+                float head = RIM_LEDS - RIM_LEDS * (t - 2600) / 800.0f;
+                float d = i - head;
+                k = d >= 0.0f && d < 5.0f ? (1.0f - d / 5.0f) * (1.0f - (t - 2600) / 800.0f) : 0.0f;
             }
             break;
         }

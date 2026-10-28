@@ -115,6 +115,54 @@ int main(void) {
         assert(globe_power_mw(out) <= GLOBE_CAP_FACE_MW);
     }
 
+    /* 休息：不是全黑，眼睛暗暗地亮着、慢慢呼吸；功耗比醒着小得多 */
+    {
+        static globe_t r;
+        globe_init(&r, 3);
+        globe_wake(&r, 1);
+        for (int k = 0; k < 50; k++) globe_tick(&r, 20);
+        globe_render(&r, out);
+        uint32_t awake_mw = globe_power_mw(out);
+        face_set(&r.face, FACE_SLEEPING);
+        globe_rest(&r, 1);
+        uint32_t lo = 1u << 30, hi = 0;
+        for (int k = 0; k < 600; k++) {                     /* 12 秒：两个呼吸 */
+            globe_tick(&r, 20);
+            if (k < 100) continue;
+            globe_render(&r, out);
+            uint32_t mw = globe_power_mw(out);
+            if (mw < lo) lo = mw;
+            if (mw > hi) hi = mw;
+        }
+        assert(lo > 0 && hi > lo * 2 && hi < awake_mw / 2);
+    }
+
+    /* 关机：闭眼 → 光点 → 光沉回碗沿 → 全黑；全黑以后一直黑，开机才再亮 */
+    {
+        static globe_t d;
+        globe_init(&d, 5);
+        globe_wake(&d, 1);
+        for (int k = 0; k < 50; k++) globe_tick(&d, 20);
+        globe_shutdown(&d);
+        int front_only = 1, sunk = 0;
+        for (uint32_t t = 20; t <= GLOBE_SHUTDOWN_MS + 200; t += 20) {
+            globe_tick(&d, 20);
+            globe_render(&d, out);
+            for (int k = 0; k < GLOBE_TOTAL; k++) {
+                int on = out[k * 3] | out[k * 3 + 1] | out[k * 3 + 2];
+                if (t == 1300 && on && GLOBE_LEDS[k].front > 15) front_only = 0;
+                if (t == 2300 && on && GLOBE_LEDS[k].polar > GLOBE_FACE_POLAR_DEG + 10) sunk++;
+            }
+        }
+        assert(front_only && sunk > 10 && d.off);
+        for (int i = 0; i < GLOBE_TOTAL * 3; i++) assert(out[i] == 0);
+        globe_tick(&d, 5000);
+        globe_render(&d, out);
+        assert(globe_power_mw(out) == 0);
+        globe_boot(&d);
+        assert(!d.off && d.booting);
+    }
+
     printf("球面层测试通过\n");
     return 0;
 }

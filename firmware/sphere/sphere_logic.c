@@ -92,10 +92,28 @@ int eve_emotion(eve_t *e, const char *name) {
 
 static void wake(eve_t *e) {
     e->last_activity = e->now;
+    if (e->off) return;                                     /* 关机了：说话、有人走过都不醒，只有碰指纹区才开机 */
     if (e->asleep) {
         e->asleep = 0;
-        globe_wake(&e->globe, 1);
+        globe_rest(&e->globe, 0);
     }
+}
+
+void eve_shutdown(eve_t *e) {
+    if (e->off || e->globe.shutting) return;
+    e->music = e->ambient = 0;
+    e->confirm_pending = 0;
+    e->asleep = 0;
+    globe_rest(&e->globe, 0);
+    globe_shutdown(&e->globe);
+}
+
+static void power_on(eve_t *e) {                            /* 关机后碰一下指纹区：重新开机 */
+    e->off = 0;
+    e->asleep = 0;
+    e->app = EVE_APP_IDLE;
+    e->last_activity = e->now;
+    globe_boot(&e->globe);
 }
 
 void eve_init(eve_t *e, uint32_t seed) {
@@ -161,7 +179,10 @@ void eve_ambient(eve_t *e, int on, uint8_t r, uint8_t g, uint8_t b, ambient_styl
 
 void eve_pendant_full(eve_t *e, int full) { e->pendant_full = full ? 1 : 0; }
 
-void eve_touch(eve_t *e) { wake(e); }
+void eve_touch(eve_t *e) {
+    if (e->off) power_on(e);
+    else wake(e);
+}
 
 static void on_base(eve_t *e, const link_msg_t *m) {
     e->base_seen = e->now ? e->now : 1;
@@ -200,7 +221,7 @@ static void on_base(eve_t *e, const link_msg_t *m) {
         }
         break;
     case MSG_FP_TOUCH:
-        wake(e);
+        eve_touch(e);
         break;
     default:
         break;
@@ -215,6 +236,7 @@ void eve_rx_byte(eve_t *e, uint8_t b) {
 /* ---- 每一拍 ---- */
 
 static face_id_t pick_face(const eve_t *e) {
+    if (e->asleep) return FACE_SLEEPING;                              /* 休息：闭着眼睛 */
     if (e->muted && e->now < e->mute_face_until) return FACE_MUTE;     /* 刚拨了静音 */
     if (e->confirm_pending) return FACE_CONFIRM;
     switch (e->app) {
@@ -229,12 +251,14 @@ static face_id_t pick_face(const eve_t *e) {
 
 static void rim(eve_t *e) {
     static const uint8_t AMBER[3] = {0xFF, 0xC2, 0x33}, PINK[3] = {0xFF, 0x3D, 0x8B}, RED[3] = {0xFF, 0x4D, 0x4D};
-    if (e->globe.booting) set_rim(e, RIM_BOOT, EYE_RGB, 200);
+    if (e->off) set_rim(e, RIM_OFF, EYE_RGB, 0);
+    else if (e->globe.shutting) set_rim(e, RIM_SHUTDOWN, EYE_RGB, 200);
+    else if (e->globe.booting) set_rim(e, RIM_BOOT, EYE_RGB, 200);
     else if (e->confirm_pending) set_rim(e, RIM_CONFIRM, AMBER, 255);
     else if (e->app == EVE_APP_ERROR) set_rim(e, RIM_ERROR, PINK, 255);
     else if (e->muted) set_rim(e, RIM_SOLID, RED, 120);       /* 静音：固定红色（和静音表情同色），一眼看得出麦克风关了 */
     else if (e->app == EVE_APP_SETUP || e->app == EVE_APP_STARTING) set_rim(e, RIM_SPIN, EYE_RGB, 160);
-    else if (e->asleep) set_rim(e, RIM_OFF, EYE_RGB, 0);
+    else if (e->asleep) set_rim(e, RIM_BREATHE, EYE_RGB, 25);   /* 休息：很暗的呼吸 */
     else if (e->app == EVE_APP_LISTENING) set_rim(e, RIM_LISTEN, EYE_RGB, 200);
     else if (e->app == EVE_APP_THINKING) set_rim(e, RIM_THINK, EYE_RGB, 180);
     else if (e->app == EVE_APP_SPEAKING) set_rim(e, RIM_SOLID, EYE_RGB, 140);
@@ -271,20 +295,21 @@ void eve_tick(eve_t *e, uint32_t now) {
     int busy = e->app == EVE_APP_LISTENING || e->app == EVE_APP_THINKING || e->app == EVE_APP_SPEAKING ||
                e->confirm_pending || e->person;
     if (busy) e->last_activity = now;
-    if (!e->asleep && !busy && now - e->last_activity >= EVE_SLEEP_AFTER_MS) {
-        e->asleep = 1;
-        globe_wake(&e->globe, 0);
+    if (!e->asleep && !e->off && !e->globe.shutting && !busy && now - e->last_activity >= EVE_SLEEP_AFTER_MS) {
+        e->asleep = 1;                                      /* 休息：闭上眼睛，暗暗地呼吸（不是全黑） */
+        globe_rest(&e->globe, 1);
     }
+    if (e->globe.off && !e->off) e->off = 1;                 /* 关机动画放完了 */
 
     /* 灯光模式 */
     globe_set_mode(&e->globe, e->music ? GLOBE_MUSIC : e->ambient ? GLOBE_AMBIENT : GLOBE_FACE);
-    if (!e->asleep) globe_wake(&e->globe, 1);
-    if (!e->globe.booting) {                                /* 开机动画自己管表情和眼睛往哪看 */
+    if (!e->off && !e->globe.shutting) globe_wake(&e->globe, 1);
+    if (!e->globe.booting && !e->globe.shutting && !e->off) {   /* 开机、关机动画自己管表情和眼睛往哪看 */
         face_set(&e->globe.face, pick_face(e));
         look(e);
     }
     rim(e);
-    set_amp(e, !e->asleep || e->music);
+    set_amp(e, !e->off && (!e->asleep || e->music));
 
     /* 用电：底座给的预算扣掉主板自己和灯珠待机，剩下的给灯发光 */
     uint32_t leds_on = (uint32_t)e->led_front_on + (uint32_t)e->led_back_on;
@@ -299,7 +324,7 @@ void eve_tick(eve_t *e, uint32_t now) {
 
     /* 灯珠电源：前两片在要亮眼睛或整球灯效时通电；后一片只在整球灯效时通电；睡着、眼睛灭完了全断 */
     int scene = e->globe.mode != GLOBE_FACE || e->globe.mode_fade_ms > 0;
-    e->led_front_on = scene || e->globe.eyes > 0.0f;
+    e->led_front_on = !e->off && (scene || e->globe.eyes > 0.0f || e->globe.shutting || e->globe.booting);
     e->led_back_on = scene;
 
     /* 心跳、用电、挂坠 */

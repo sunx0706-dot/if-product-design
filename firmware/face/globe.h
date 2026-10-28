@@ -47,12 +47,16 @@ extern "C" {
 #define GLOBE_FACE_HALF_DEG 70.0f
 #define GLOBE_WINDOW_MS 450           /* 放歌时被叫到，窗口张开的时间 */
 #define GLOBE_MODE_FADE_MS 600        /* 底层灯效切换的渐变 */
-/* 开机动画（一共 4.8 秒）：先黑一下 → 碗沿一个光点绕一圈（底座那边画）→ 光从碗沿「倒」进球里，一圈圈往上流、
- * 往正前方收拢 → 在两眼中间聚成一个小光点，呼吸一下 → 从中线上下睁开成一双眼睛 → 眨一下，左右看看，看向你 */
-#define GLOBE_BOOT_MS 4800
+/* 开机动画（一共 6.5 秒）：先黑一下 → 碗沿一个光点绕一圈（底座那边画）→ 光从碗沿「倒」进球里，一圈圈往上流、
+ * 往正前方收拢 → 在两眼中间聚成一个小光点，呼吸一下 → 眼睛从中线慢慢睁开一半、停一下（像刚睡醒），再完全睁开
+ * → 眨一下，左右看看，看向你 */
+#define GLOBE_BOOT_MS 6500
 #define GLOBE_BOOT_POUR_MS 1200       /* 光开始流进球里 */
 #define GLOBE_BOOT_DOT_MS 2400        /* 聚成光点 */
-#define GLOBE_BOOT_OPEN_MS 2800       /* 开始睁眼 */
+#define GLOBE_BOOT_OPEN_MS 3000       /* 开始睁眼 */
+/* 关机动画（3.2 秒，开机倒过来放）：眼睛慢慢闭成一条线 → 收成一个光点 → 光往下沉、散开回到碗沿 → 全黑。
+ * 只有关机才全黑；平时休息（没人、没说话）是闭着眼睛的暗暗的呼吸光 */
+#define GLOBE_SHUTDOWN_MS 3200
 
 /* 功耗：WS2812B-2020 每个颜色通道全亮约 12 mA（5 V）。下面是灯珠的「发光」功耗上限，不含灯珠芯片自身的静态电流 */
 #define GLOBE_MA_PER_CHANNEL 12.0f
@@ -86,6 +90,11 @@ typedef struct {
     uint32_t t_ms;
     uint32_t boot_ms;                 /* 开机动画放到第几毫秒 */
     int booting;                      /* 1 = 正在放开机动画 */
+    uint32_t shut_ms;                 /* 关机动画放到第几毫秒 */
+    int shutting;                     /* 1 = 正在放关机动画 */
+    int off;                          /* 1 = 关机了（全黑），globe_boot 再开 */
+    int rest;                         /* 1 = 休息：眼睛暗下来、慢慢呼吸（表情由调用的人设成「睡着了」） */
+    float rest_mix;                   /* 休息的程度 0–1（渐变过去） */
 } globe_t;
 
 extern globe_led_info_t GLOBE_LEDS[GLOBE_TOTAL];   /* globe_init 时算好，按输出顺序 */
@@ -95,6 +104,8 @@ void globe_set_mode(globe_t *g, globe_mode_t m);
 void globe_set_ambient(globe_t *g, uint8_t r, uint8_t gg, uint8_t b, ambient_style_t style);
 void globe_music_levels(globe_t *g, const uint8_t levels[GLOBE_BANDS]);   /* 每帧喂一次频谱 */
 void globe_boot(globe_t *g);                /* 放开机动画（放完自动变成醒着、平静的眼睛） */
+void globe_shutdown(globe_t *g);            /* 放关机动画，放完全黑（g->off = 1） */
+void globe_rest(globe_t *g, int on);        /* 休息：眼睛暗下来慢慢呼吸（不是全黑） */
 void globe_wake(globe_t *g, int on);        /* 显示 / 收起眼睛 */
 void globe_tick(globe_t *g, uint32_t dt_ms);
 void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]);

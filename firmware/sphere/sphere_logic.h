@@ -46,7 +46,8 @@ typedef enum {
 typedef struct {
     globe_t globe;
     eve_app_t app;
-    int asleep;
+    int asleep;                       /* 休息：没人、没说话一阵子了。眼睛闭上、暗暗地呼吸（不是全黑） */
+    int off;                          /* 关机了：全黑、喇叭关；按一下底座指纹区才开机 */
     uint32_t now, last_activity;
     face_id_t speak_face;             /* 这次说话用的表情（大脑给的） */
     int confirm_pending;              /* 正在等你确认（付款、发消息） */
@@ -89,6 +90,7 @@ void eve_music(eve_t *e, int on);
 void eve_music_levels(eve_t *e, const uint8_t levels[GLOBE_BANDS]);
 void eve_ambient(eve_t *e, int on, uint8_t r, uint8_t g, uint8_t b, ambient_style_t style);
 void eve_pendant_full(eve_t *e, int full);
+void eve_shutdown(eve_t *e);                         /* 关机（语音说「关机」）：放关机动画，放完全黑 */
 void eve_touch(eve_t *e);                            /* 有人碰了 / 按了：当作有动静 */
 void eve_rx_byte(eve_t *e, uint8_t b);
 int eve_pop_tx(eve_t *e, uint8_t frame[LINK_MAX_FRAME]);   /* 有要发给底座的帧就返回长度，没有返回 0 */

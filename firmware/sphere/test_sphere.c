@@ -77,15 +77,15 @@ int main(void) {
     drain(MSG_RIM, &m);
     assert(link_get_u8(&m, 0) == RIM_SPIN);
 
-    /* 2. 连上了、没人：眼睛亮着，过 90 秒睡着；睡着后眼睛灭完，灯珠电源全断，碗沿灭 */
+    /* 2. 连上了、没人：眼睛亮着，过 90 秒休息；休息不是全黑：闭着眼睛暗暗地呼吸，碗沿很暗地呼吸 */
     eve_app_state(&E, EVE_APP_IDLE);
     run(1000);
     assert(!E.asleep && E.led_front_on && !E.led_back_on && lit() > 50);
     run(EVE_SLEEP_AFTER_MS);
     run(1000);
-    assert(E.asleep && !E.led_front_on && !E.led_back_on && lit() == 0);
+    assert(E.asleep && E.led_front_on && !E.led_back_on && lit() > 0 && E.globe.face.current == FACE_SLEEPING);
     drain(MSG_RIM, &m);
-    assert(link_get_u8(&m, 0) == RIM_OFF);
+    assert(link_get_u8(&m, 0) == RIM_BREATHE && link_get_u8(&m, 4) == 25);
 
     /* 3. 有人走过来：醒，眼睛看过去（人在右前方 10°，眼睛往右挪约 2.7 格） */
     eve_person(&E, 1, 10.0f);
@@ -215,7 +215,7 @@ int main(void) {
     assert(E.amp_on);
     eve_music(&E, 0);
     run(2000);
-    assert(lit() == 0);
+    assert(lit() > 0 && lit() < 300 && !E.led_back_on);   /* 歌停了：回到休息的样子（只剩闭着的眼睛） */
 
     /* 11. 挂坠充满了：告诉底座停止充电 */
     drain(MSG_QI, NULL);
@@ -226,6 +226,29 @@ int main(void) {
     /* 12. 底座掉线（2 秒没状态）：不再发转身 */
     for (int i = 0; i < 200; i++) { T += 20; eve_tick(&E, T); }
     assert(!E.base_online);
+
+    /* 13. 说「关机」：放关机动画，放完全黑、灯珠和喇叭断电、碗沿灭；说话、有人走过都不醒；碰一下指纹区才开机 */
+    eve_app_state(&E, EVE_APP_IDLE);
+    eve_shutdown(&E);
+    run(200);
+    drain(MSG_RIM, &m);
+    assert(link_get_u8(&m, 0) == RIM_SHUTDOWN);
+    run(GLOBE_SHUTDOWN_MS + 200);
+    assert(E.off && lit() == 0 && !E.led_front_on && !E.led_back_on && !E.amp_on);
+    drain(MSG_RIM, &m);
+    assert(link_get_u8(&m, 0) == RIM_OFF);
+    eve_app_state(&E, EVE_APP_LISTENING);
+    eve_person(&E, 1, 0);
+    run(1000);
+    assert(E.off && lit() == 0);
+    eve_person(&E, 0, 0);
+    eve_app_state(&E, EVE_APP_IDLE);
+    link_msg_init(&m, MSG_FP_TOUCH, 0);
+    from_base(&m);
+    run(100);
+    assert(!E.off && E.globe.booting && E.led_front_on);
+    run(GLOBE_BOOT_MS + 200);
+    assert(!E.globe.booting && lit() > 50);
 
     printf("球里主控行为：全部通过\n");
     return 0;

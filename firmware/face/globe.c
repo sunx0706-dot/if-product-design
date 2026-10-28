@@ -114,6 +114,9 @@ void globe_music_levels(globe_t *g, const uint8_t levels[GLOBE_BANDS]) {
 void globe_wake(globe_t *g, int on) { g->awake = on ? 1 : 0; }
 
 void globe_boot(globe_t *g) {
+    g->off = g->shutting = 0;
+    g->rest = 0;
+    g->rest_mix = 0;
     g->booting = 1;
     g->boot_ms = 0;
     g->awake = 1;
@@ -128,15 +131,30 @@ static float ease(float u) {                   /* 慢进慢出 */
     return u * u * (3 - 2 * u);
 }
 
+void globe_shutdown(globe_t *g) {
+    if (g->off || g->shutting) return;
+    g->booting = 0;
+    g->shutting = 1;
+    g->shut_ms = 0;
+    g->mode = g->prev_mode = GLOBE_FACE;       /* 氛围灯、音乐一起收掉 */
+    g->mode_fade_ms = 0;
+    g->window = 0;
+    g->face.blink_in_ms = 60000;
+    face_set_talk(&g->face, 0);
+    face_set_gaze(&g->face, 0, 0);
+}
+
+void globe_rest(globe_t *g, int on) { g->rest = on ? 1 : 0; }
+
 /* 开机：眨眼、左右看看都按时间表来 */
 static void boot_tick(globe_t *g, uint32_t dt_ms) {
     uint32_t t0 = g->boot_ms, t1 = g->boot_ms + dt_ms;
     g->boot_ms = t1;
 #define AT(ms) (t0 < (ms) && t1 >= (ms))
-    if (AT(3500)) g->face.blink_in_ms = 1;
-    if (AT(3850)) face_set_gaze(&g->face, -2.0f, 0);
-    if (AT(4200)) face_set_gaze(&g->face, 2.0f, 0);
-    if (AT(4500)) face_set_gaze(&g->face, 0, 0);
+    if (AT(4900)) g->face.blink_in_ms = 1;
+    if (AT(5300)) face_set_gaze(&g->face, -2.0f, 0);
+    if (AT(5700)) face_set_gaze(&g->face, 2.0f, 0);
+    if (AT(6100)) face_set_gaze(&g->face, 0, 0);
 #undef AT
     if (t1 >= GLOBE_BOOT_MS) {
         g->booting = 0;
@@ -150,6 +168,11 @@ static float approach(float v, float target, float step) {
 
 void globe_tick(globe_t *g, uint32_t dt_ms) {
     if (g->booting) boot_tick(g, dt_ms);
+    if (g->shutting) {
+        g->shut_ms += dt_ms;
+        if (g->shut_ms >= GLOBE_SHUTDOWN_MS) { g->shutting = 0; g->off = 1; g->awake = 0; g->eyes = 0; }
+    }
+    g->rest_mix = approach(g->rest_mix, g->rest ? 1.0f : 0.0f, (float)dt_ms / 1200.0f);
     face_tick(&g->face, dt_ms);
     g->t_ms += dt_ms;
     g->mode_fade_ms = dt_ms >= g->mode_fade_ms ? 0 : g->mode_fade_ms - dt_ms;
@@ -159,33 +182,61 @@ void globe_tick(globe_t *g, uint32_t dt_ms) {
     g->window = approach(g->window, g->awake && scene ? 1.0f : 0.0f, (float)dt_ms / GLOBE_WINDOW_MS);
     g->eyes = approach(g->eyes, g->awake ? 1.0f : 0.0f, (float)dt_ms / 300.0f);
     if (g->booting) g->eyes = g->boot_ms >= GLOBE_BOOT_OPEN_MS ? 1.0f : 0.0f;    /* 开机时眼睛怎么出现由下面的「睁开」决定 */
+    if (g->shutting) g->eyes = 1.0f;                                               /* 关机时眼睛由「闭上」决定 */
 }
 
-/* 开机动画里某颗灯的光（人眼亮度 0–1，颜色是眼睛的青色），和这颗灯的眼睛露出多少（0–1，从中线往上下睁开） */
+/* 开机、关机动画用的三种光（人眼亮度 0–1）：
+ * 光带：u = 0 在碗沿一整圈，u = 1 收拢到眼睛的高度、只剩正前方一小段；光点：两眼中间半径 r 度的一团；
+ * 眼睛露出多少：从中线往上下睁开到 rows 行 */
+static float pour_light(const globe_led_info_t *L, float u) {
+    float bottom = GLOBE_ROWS * GLOBE_ROW_DEG;
+    float band_p = bottom + (GLOBE_FACE_POLAR_DEG - bottom) * u;
+    float az = atan2f(L->x, L->z) * 180.0f / PI;
+    float spread = expf(-powf(az / (180.0f * powf(1 - u, 1.5f) + 10.0f), 2));
+    float ring = expf(-powf((L->polar - band_p) / 7.0f, 2)) * spread;
+    float trail = L->polar > band_p ? 0.25f * expf(-(L->polar - band_p) / 12.0f) * (1 - u) * spread : 0;
+    return 0.5f * ring + trail;
+}
+
+static float dot_light(const globe_led_info_t *L, float r) { return 0.75f * expf(-powf(L->front / r, 2)); }
+
+static float eye_reveal(const globe_led_info_t *L, float rows) {
+    return clampf(rows - fabsf(L->gv - 12.0f) + 0.5f, 0, 1) * clampf(rows * 2.0f, 0, 1);   /* rows = 0 时中线也是黑的 */
+}
+
+/* 开机：光流进来 → 光点呼吸 → 睁开一半停一下 → 完全睁开 */
 static float boot_light(const globe_t *g, const globe_led_info_t *L, float *reveal) {
     float t = (float)g->boot_ms, v = 0;
-    float bottom = GLOBE_ROWS * GLOBE_ROW_DEG;
     if (t >= GLOBE_BOOT_POUR_MS && t < GLOBE_BOOT_DOT_MS + 200) {
-        /* 流进来：一道光带从碗沿往上走到眼睛的高度，同时从一整圈收拢到正前方 */
         float u = ease((t - GLOBE_BOOT_POUR_MS) / (GLOBE_BOOT_DOT_MS - GLOBE_BOOT_POUR_MS));
-        float band_p = bottom + (GLOBE_FACE_POLAR_DEG - bottom) * u;
-        float az = atan2f(L->x, L->z) * 180.0f / PI;
-        float wa = 180.0f * powf(1 - u, 1.5f) + 10.0f;
-        float spread = expf(-powf(az / wa, 2));
-        float ring = expf(-powf((L->polar - band_p) / 7.0f, 2)) * spread;
-        float trail = L->polar > band_p ? 0.25f * expf(-(L->polar - band_p) / 12.0f) * (1 - u) * spread : 0;
         float in = ease((t - GLOBE_BOOT_POUR_MS) / 300.0f), out = 1 - ease((t - GLOBE_BOOT_DOT_MS) / 200.0f);
-        v = fmaxf(v, (0.5f * ring + trail) * in * out);
+        v = pour_light(L, u) * in * out;
     }
     if (t >= GLOBE_BOOT_DOT_MS - 150) {
-        /* 光点：在两眼中间呼吸一下，眼睛睁开时散掉 */
         float k = (t - GLOBE_BOOT_DOT_MS) / 1000.0f;
-        float r = 4.5f + 2.0f * sinf(PI * clampf(k / 0.45f, 0, 1));
-        float env = ease((t - GLOBE_BOOT_DOT_MS + 150) / 250.0f) * (1 - ease((t - GLOBE_BOOT_OPEN_MS - 100) / 400.0f));
-        v = fmaxf(v, 0.75f * expf(-powf(L->front / r, 2)) * env);
+        float r = 4.5f + 2.0f * sinf(PI * clampf(k / 0.5f, 0, 1));
+        float env = ease((t - GLOBE_BOOT_DOT_MS + 150) / 250.0f) * (1 - ease((t - GLOBE_BOOT_OPEN_MS - 100) / 500.0f));
+        v = fmaxf(v, dot_light(L, r) * env);
     }
-    float open = ease((t - GLOBE_BOOT_OPEN_MS) / 450.0f) * 6.0f;            /* 睁开到离中线多少行 */
-    *reveal = clampf(open - fabsf(L->gv - 12.0f) + 0.5f, 0, 1);
+    float rows = 2.4f * ease((t - GLOBE_BOOT_OPEN_MS) / 500.0f)                 /* 先睁开一半…… */
+               + 3.6f * ease((t - GLOBE_BOOT_OPEN_MS - 700) / 700.0f);          /* ……停一下，再完全睁开 */
+    *reveal = eye_reveal(L, rows);
+    return v;
+}
+
+/* 关机：开机倒过来——慢慢闭眼 → 收成光点 → 光沉回碗沿 */
+static float shutdown_light(const globe_t *g, const globe_led_info_t *L, float *reveal) {
+    float t = (float)g->shut_ms, v = 0;
+    *reveal = eye_reveal(L, 6.0f * (1 - ease((t - 200) / 900.0f)));
+    if (t >= 850 && t < 1800) {
+        float env = ease((t - 850) / 250.0f) * (1 - ease((t - 1450) / 300.0f));
+        v = dot_light(L, 5.5f - 1.5f * ease((t - 1100) / 500.0f)) * env;
+    }
+    if (t >= 1400 && t < 2900) {
+        float u = 1 - ease((t - 1450) / 1200.0f);
+        float in = ease((t - 1400) / 250.0f), out = 1 - ease((t - 2500) / 400.0f);
+        v = fmaxf(v, pour_light(L, u) * in * out);
+    }
     return v;
 }
 
@@ -262,6 +313,13 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
     float radius = g->window * (GLOBE_FACE_HALF_DEG + 8) - 8;             /* 窗口半径（度），边缘 8° 软过渡 */
     float duck = 1 - 0.35f * g->window;                                   /* 被叫到时音乐声音变小，灯也收一点 */
     float scale = g->brightness / 255.0f;
+    /* 休息：眼睛暗到 6–20%，6 秒一呼一吸 */
+    float breath = 0.06f + 0.14f * (0.5f - 0.5f * cosf(2 * PI * (g->t_ms % 6000) / 6000.0f));
+    float rest_k = 1 - g->rest_mix * (1 - breath);
+    if (g->off) {
+        for (int i = 0; i < GLOBE_TOTAL * 3; i++) out[i] = 0;
+        return;
+    }
     for (int k = 0; k < GLOBE_TOTAL; k++) {
         const globe_led_info_t *L = &GLOBE_LEDS[k];
         float a[3], b[3], c[3];
@@ -272,9 +330,9 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
         }
         float hole = clampf((L->front - radius) / 8.0f, 0, 1) * duck;
         float face[3] = {0, 0, 0}, reveal = 1;
-        if (g->booting) {
+        if (g->booting || g->shutting) {
             static const float EYE[3] = {0x56 / 255.0f, 0xDE / 255.0f, 0xFF / 255.0f};
-            float v = boot_light(g, L, &reveal);
+            float v = g->booting ? boot_light(g, L, &reveal) : shutdown_light(g, L, &reveal);
             for (int i = 0; i < 3; i++) a[i] = fmaxf(a[i], v * EYE[i]);
             hole = 1;
         }
@@ -288,7 +346,7 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
         }
         for (int i = 0; i < 3; i++) {
             float s = a[i] * hole;
-            c[i] = s * s * sqrtf(s) /* ≈ s^2.5：人眼亮度 → 灯珠占空比 */ + face[i] * g->eyes;
+            c[i] = s * s * sqrtf(s) /* ≈ s^2.5：人眼亮度 → 灯珠占空比 */ + face[i] * g->eyes * rest_k;
             out[k * 3 + i] = (uint8_t)(clampf(c[i] * scale, 0, 1) * 255.0f + 0.5f);
         }
     }
