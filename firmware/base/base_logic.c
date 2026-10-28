@@ -43,7 +43,7 @@ int base_pop_tx(base_t *b, uint8_t *frame) {
 void base_init(base_t *b, float start_angle_deg) {
     memset(b, 0, sizeof(*b));
     link_rx_init(&b->rx);
-    b->pos = b->target = b->measured = start_angle_deg;
+    b->pos = b->target = b->measured = b->out_pos = start_angle_deg;
     b->speed = 0.5f;
     b->rim_bright = 160;
 }
@@ -131,11 +131,15 @@ void base_fp_done(base_t *b, uint8_t result, uint8_t id, uint16_t score) {
 
 void base_fp_touch(base_t *b) { reply(b, MSG_FP_TOUCH); }
 
+static void hold(base_t *b) {                     /* 停在电机现在的位置 */
+    b->pos = b->target = b->out_pos;
+    b->vel = b->out_vel = 0;
+    b->moving = 0;
+}
+
 void base_motor_fault(base_t *b) {
     b->motor_fault = 1;
-    b->moving = 0;
-    b->vel = 0;
-    b->target = b->pos;
+    hold(b);
 }
 
 /* 梯形速度规划：加速、匀速、减速，到点停稳 */
@@ -155,6 +159,19 @@ static void plan(base_t *b, float dt) {
     if (fabsf(b->target - b->pos) < 0.05f && fabsf(b->vel) < ACCEL_DPS2 * dt * 1.5f) {
         b->pos = b->target;
         b->vel = 0;
+    }
+    /* 再让电机的目标「柔柔地」跟着规划走（临界阻尼，不会冲过头）：加速度不再一下子从 0 跳到最大，
+     * 起步和停下都是慢慢带起来、慢慢收住，看起来不卡顿 */
+    const float w = SMOOTH_W;
+    for (float left = dt; left > 0.0f; left -= 0.004f) {
+        float h = left < 0.004f ? left : 0.004f;
+        float a = w * w * (b->pos - b->out_pos) - 2.0f * w * b->out_vel;
+        b->out_vel += a * h;
+        b->out_pos += b->out_vel * h;
+    }
+    if (b->pos == b->target && b->vel == 0.0f && fabsf(b->target - b->out_pos) < 0.02f && fabsf(b->out_vel) < 0.5f) {
+        b->out_pos = b->target;
+        b->out_vel = 0;
     }
 }
 
@@ -177,9 +194,7 @@ void base_tick(base_t *b, uint32_t now, float measured_deg, int mute_switch_on, 
     /* 球掉线：停下、灭灯、关功放 */
     if (b->online && now - b->last_ping > PING_TIMEOUT_MS) {
         b->online = 0;
-        b->target = b->pos;
-        b->vel = 0;
-        b->moving = 0;
+        hold(b);
         b->rim_mode = RIM_OFF;
         b->amp_on = 0;
     }
@@ -198,11 +213,11 @@ void base_tick(base_t *b, uint32_t now, float measured_deg, int mute_switch_on, 
     }
 
     if (!b->motor_fault) plan(b, dt);
-    if (b->moving && b->pos == b->target && b->vel == 0.0f) {
+    if (b->moving && b->out_pos == b->target && b->out_vel == 0.0f) {
         b->moving = 0;
         link_msg_t m;
         link_msg_init(&m, MSG_ARRIVED, b->seq++);
-        float a = fmodf(b->pos, 360.0f);
+        float a = fmodf(b->out_pos, 360.0f);
         if (a > 180.0f) a -= 360.0f;
         if (a < -180.0f) a += 360.0f;
         link_put_i16(&m, (int16_t)lroundf(a * 10.0f));
@@ -226,7 +241,7 @@ void base_tick(base_t *b, uint32_t now, float measured_deg, int mute_switch_on, 
         send(b, &m);
     }
 
-    b->out.motor_target_deg = b->pos;
+    b->out.motor_target_deg = b->out_pos;
     b->out.motor_on = (uint8_t)(b->online && !b->motor_fault);
     b->out.amp_on = b->amp_on;
     b->out.qi_on = (uint8_t)(b->pendant && !b->pendant_full);

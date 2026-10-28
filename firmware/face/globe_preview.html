@@ -372,6 +372,23 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.restore();
   }
 
+  // 柔光：把一层先缩小再放大回来（浏览器放大时会自动抹匀），效果像模糊，但比 blur 滤镜快几十倍
+  const glowTmp = [document.createElement('canvas'), document.createElement('canvas')];
+  function softGlow(ctx, src, x, y, w, h, div, alpha) {
+    const a = glowTmp[0], b = glowTmp[1];
+    const w1 = Math.max(1, Math.round(src.width / 2)), h1 = Math.max(1, Math.round(src.height / 2));
+    const w2 = Math.max(1, Math.round(src.width / div)), h2 = Math.max(1, Math.round(src.height / div));
+    if (a.width !== w1 || a.height !== h1) { a.width = w1; a.height = h1; }
+    if (b.width !== w2 || b.height !== h2) { b.width = w2; b.height = h2; }
+    const ac = a.getContext('2d'), bc = b.getContext('2d');
+    ac.imageSmoothingQuality = bc.imageSmoothingQuality = ctx.imageSmoothingQuality = 'high';
+    ac.clearRect(0, 0, w1, h1); ac.drawImage(src, 0, 0, w1, h1);
+    bc.clearRect(0, 0, w2, h2); bc.drawImage(a, 0, 0, w2, h2);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(b, x, y, w, h);
+    ctx.globalAlpha = 1;
+  }
+
   // 碗沿状态光：底座 rim_render（base_logic.c）的网页版。i = 第几颗灯（可以带小数），一圈 24 颗
   const AMBER = [255, 194, 51], PINK = [255, 61, 139];
   function rimK(mode, t, i) {
@@ -405,11 +422,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const ww = o.ov.width / o.scale, hh = o.ov.height / o.scale;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.filter = `blur(${Math.max(3, Math.round(W / 90))}px)`;           // 光打在白色外壁上散开
-    ctx.drawImage(o.ov, o.x, o.y, ww, hh);
-    ctx.drawImage(o.ov, o.x, o.y, ww, hh);
-    ctx.filter = `blur(${Math.max(1, Math.round(W / 300))}px)`;
-    ctx.drawImage(o.ov, o.x, o.y, ww, hh);
+    softGlow(ctx, o.ov, o.x, o.y, ww, hh, 8, 1);                          // 光打在白色外壁上散开
+    softGlow(ctx, o.ov, o.x, o.y, ww, hh, 8, 1);
+    softGlow(ctx, o.ov, o.x, o.y, ww, hh, 2, 1);
     ctx.filter = 'none';
     ctx.drawImage(o.ov, o.x, o.y, ww, hh);
     ctx.restore();
@@ -496,13 +511,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     }
     // 光透过球壳会散开一点：每个方块边缘变软，整只眼睛外面有一层淡淡的光
     ctx.globalCompositeOperation = 'lighter';
-    ctx.filter = `blur(${Math.max(1, Math.round(dot * 2.6))}px)`;
-    ctx.globalAlpha = 0.5;
-    ctx.drawImage(glowC, 0, 0);
-    ctx.filter = `blur(${Math.max(1, Math.round(dot * 0.35))}px)`;
-    ctx.globalAlpha = 1;
-    ctx.drawImage(glowC, 0, 0);
-    ctx.filter = 'none';
+    softGlow(ctx, glowC, 0, 0, W, W, Math.max(4, Math.round(dot * 2.2)), 0.5);
+    softGlow(ctx, glowC, 0, 0, W, W, 2, 1);
     // 球壳的光泽：边缘一圈环境反光（越靠边越亮），右边一道弧形窗户倒影，左上一个小高光
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
@@ -576,7 +586,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   const mini = document.getElementById('mini'), miniCv = document.getElementById('mini-cv'), glowMini = document.createElement('canvas');
   let WM = 0;
   function size() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);                        // 大球最多按 1.5 倍清晰度画：再高看不出区别，转动时却会掉帧
     W = Math.round(ball.clientWidth * dpr);
     cv.width = cv.height = glowMain.width = glowMain.height = W;
     WM = Math.round(220 * dpr);
@@ -675,7 +685,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   function stopLive() {
     live = false; talkOn = false; tour = false;
     engine.talk(0);
-    Object.assign(SIM, { ball: 0, target: 0, turning: false, eyes: 1, asleep: false, confirm: false, app: 'idle', script: [], picked: '' });
+    Object.assign(SIM, { ball: 0, target: 0, ref: 0, vel: 0, ov: 0, turning: false, eyes: 1, asleep: false, confirm: false, app: 'idle', script: [], picked: '' });
     engine.gazeTo(0, 0);
     stateBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
     document.getElementById('l-talk').setAttribute('aria-pressed', 'false');
@@ -702,12 +712,31 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   const SIM = {
     app: 'idle', confirm: false, muted: false, asleep: false, muteFaceUntil: 0, now: 0,
     person: { shown: true, az: 0, d: 1.8 }, walking: false, voiceAz: 0, voiceUntil: 0, ripple: -1,
-    ball: 0, target: 0, turning: false, speakFace: 'happy', picked: '', eyes: 1, script: [],
+    ball: 0, target: 0, turning: false, ref: 0, vel: 0, ov: 0, speakFace: 'happy', picked: '', eyes: 1, script: [],
     rim: { mode: 'breathe', rgb: EYE, b: 60, since: 0 },
   };
   const sNote = document.getElementById('s-note'), pNote = document.getElementById('p-note');
   const fpBtn = document.getElementById('s-fp');
-  function turnTo(az) { SIM.target = az; SIM.turning = true; }
+  function turnTo(az) { SIM.target = SIM.ref + wrap(az - SIM.ref); SIM.turning = true; }   // 走近路
+  // 电机：和底座程序（base_logic.c）一样，先按梯形速度规划（最快 180°/s、加速度 360°/s²），
+  // 再让球「柔柔地」跟着规划走（临界阻尼）：起步、停下都是慢慢带起来、慢慢收住
+  function motor(dt) {
+    const s = dt / 1000, err = SIM.target - SIM.ref, stop = SIM.vel * SIM.vel / 720;
+    const want = Math.abs(err) <= stop + Math.abs(SIM.vel) * s ? 0 : Math.sign(err) * 180;
+    const dv = 360 * s;
+    SIM.vel = SIM.vel < want ? Math.min(SIM.vel + dv, want) : Math.max(SIM.vel - dv, want);
+    let step = SIM.vel * s;
+    if ((err > 0 && step > err) || (err < 0 && step < err)) step = err;
+    SIM.ref += step;
+    if (Math.abs(SIM.target - SIM.ref) < 0.05 && Math.abs(SIM.vel) < dv * 1.5) { SIM.ref = SIM.target; SIM.vel = 0; }
+    for (let left = s; left > 0; left -= 0.004) {
+      const h = Math.min(left, 0.004), a = 196 * (SIM.ref - SIM.ball) - 28 * SIM.ov;     // SMOOTH_W = 14
+      SIM.ov += a * h; SIM.ball += SIM.ov * h;
+    }
+    if (SIM.ref === SIM.target && SIM.vel === 0 && Math.abs(SIM.target - SIM.ball) < 0.02 && Math.abs(SIM.ov) < 0.5) {
+      SIM.ball = SIM.target; SIM.ov = 0; SIM.turning = false;
+    }
+  }
   function seen() {                                  // 摄像头（视角 62°）看得到人吗；看得到就给出人相对球正前方的角度
     if (!SIM.person.shown) return null;
     const rel = wrap(SIM.person.az - SIM.ball);
@@ -763,12 +792,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     while (SIM.script.length && SIM.script[0][0] <= SIM.now) SIM.script.shift()[1]();
     if (SIM.walking && SIM.person.shown) SIM.person.az = wrap(SIM.person.az + dt * 0.03);
     if (seen() !== null) wake();
-    // 电机：先加速、快到了减速，最快 180°/s
-    if (SIM.turning) {
-      const d = wrap(SIM.target - SIM.ball), v = Math.sign(d) * Math.min(180, Math.abs(d) * 4 + 20);
-      if (Math.abs(d) < 0.6 || Math.abs(v * dt / 1000) >= Math.abs(d)) { SIM.ball = SIM.target; SIM.turning = false; }
-      else SIM.ball = wrap(SIM.ball + v * dt / 1000);
-    }
+    if (SIM.turning) motor(dt);
     const f = pickFace();
     if (f !== SIM.picked) { SIM.picked = f; engine.set(f); markFace(); }
     look();
@@ -941,6 +965,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   // 挂坠正面：白色机身、23 颗状态灯（天线那一格空着）、黑色圆顶里 17×17 小点阵
   const pend = document.getElementById('pend');
   let pendFace = 'charging';
+  const pendLay = document.createElement('canvas');
   function drawPend() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(pend.clientWidth * dpr);
     if (!w) return;
@@ -978,8 +1003,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     dome.addColorStop(0, '#1f2226'); dome.addColorStop(0.6, '#08090b'); dome.addColorStop(1, '#010102');
     c.fillStyle = dome; c.fillRect(0, 0, w, w);
     const m = MINI[pendFace], pitch = 1.6 * k, sz = pitch * 0.8;
-    const lay = document.createElement('canvas'); lay.width = lay.height = w;
-    const lc = lay.getContext('2d');
+    if (pendLay.width !== w) pendLay.width = pendLay.height = w;
+    const lay = pendLay, lc = lay.getContext('2d');
+    lc.clearRect(0, 0, w, w);
     lc.fillStyle = m.color;
     const breathe = 0.55 + 0.45 * Math.sin(performance.now() / 400);
     for (const [c0, r0, v] of m.cells) {
@@ -987,8 +1013,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       lc.fillRect(C + (c0 - 8) * pitch - sz / 2, C + (r0 - 8) * pitch - sz / 2, sz, sz);
     }
     c.globalCompositeOperation = 'lighter';
-    c.filter = `blur(${Math.max(1, Math.round(k * 0.8))}px)`; c.globalAlpha = 0.6; c.drawImage(lay, 0, 0);
-    c.filter = 'none'; c.globalAlpha = 1; c.drawImage(lay, 0, 0);
+    softGlow(c, lay, 0, 0, w, w, Math.max(3, Math.round(k)), 0.6);
+    c.drawImage(lay, 0, 0);
     c.globalCompositeOperation = 'screen';
     c.fillStyle = 'rgba(255,255,255,0.5)';
     c.beginPath(); c.ellipse(C - 5 * k, C - 7 * k, 4 * k, 1.4 * k, -0.6, 0, Math.PI * 2); c.fill();

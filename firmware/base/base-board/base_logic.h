@@ -30,6 +30,7 @@ extern "C" {
 #define MUTE_DEBOUNCE_MS 30
 #define MAX_SPEED_DPS 180.0f      /* 速度 100% 时每秒 180° */
 #define ACCEL_DPS2 360.0f
+#define SMOOTH_W 14.0f          /* 起步、停下的柔和程度（越小越柔，跟得越慢；14 ≈ 晚 0.15 秒） */
 #define ARRIVE_DEG 1.5f
 #define TX_QUEUE 8
 
@@ -55,6 +56,7 @@ typedef struct {
 
     /* 转动 */
     float pos, vel;               /* 规划出来的位置（连续角度）和速度 */
+    float out_pos, out_vel;       /* 真正给电机的位置：跟着规划走，但起步、停下更柔 */
     float target;                 /* 目标（连续角度） */
     float speed;                  /* 0–1 */
     uint8_t moving, motor_fault;
