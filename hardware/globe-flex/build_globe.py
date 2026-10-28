@@ -1,4 +1,4 @@
-"""伊芙球面灯珠软板（Globe Flex v0.1）：用脚本生成 KiCad 电路板（2 层柔性板，一片 600 颗，整球 3 片一样的）。
+"""伊芙球面灯珠软板（Globe Flex v0.1）：用脚本生成 KiCad 电路板（2 层柔性板，一片 610 颗，整球 3 片一样的）。
 
 外形和灯珠位置见 geometry.py。电路：
   正面（F.Cu）：灯珠、数据线、每圈灯珠外侧的 5V 电源轨
@@ -8,8 +8,8 @@
   上圈从竖脊左边开始往左走到头 → 拐到下圈 → 下圈从左到右一口气走完 → 拐回上圈右头 → 往左走回竖脊右边。
   上圈（往左走）：5V 脚朝球顶一侧，地脚朝两圈中间；下圈（往右走）：5V 朝赤道一侧，地也朝中间 → 中间一排地过孔，5V 轨在带的两边。
 带和带之间：在竖脊上打孔下到背面跳线通道，走到下一条带再上来。
-A 路：尾巴 → 背面一直上到最上面一条带 → 往下一条一条走到第 9 条（第 1–18 圈，316 颗）。
-B 路：尾巴 → 最下面一条带（第 27 圈，单圈）→ 往上走到第 10 条（第 19–27 圈，284 颗）。
+A 路：尾巴 → 背面一直上到最上面一条带 → 往下一条一条走到第 9 条（第 1–18 圈，322 颗）。
+B 路：尾巴 → 最下面一条带（第 27 圈，单圈）→ 往上走到第 10 条（第 19–27 圈，288 颗）。
 尾巴末端是 6 根金手指（5V、5V、地、地、A、B），插到球里转接板的 FPC 插座上。
 
 用法：python3 build_globe.py → freerouting 不需要（全部由脚本走线）→ python3 finish_globe.py
@@ -429,6 +429,9 @@ def main():
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
         B.zone(layer, 'GND', [tuple(p) for p in coords[:-1]])
     out = HERE / 'globe_flex.kicad_pcb'
+    for t in list(B.b.GetTracks()):                # 拐弯处偶尔生成 0 长度的线段，删掉
+        if t.GetClass() == 'PCB_TRACK' and t.GetStart() == t.GetEnd():
+            B.b.Remove(t)
     B.b.Save(str(out))
     board = pcbnew.LoadBoard(str(out))
     board.BuildConnectivity()

@@ -10,7 +10,7 @@
 import math
 
 GRID = 32
-LX, RX, EY = 9.3, 21.7, 11.8     # 两只眼睛的中心
+LX, RX, EY = 8.0, 23.0, 11.8     # 两只眼睛的中心（两眼中心距 ≈ 1.67 个眼宽，和效果图一样）
 SS = 4                            # 每颗像素 4×4 采样算覆盖率
 
 BLUSH_COLOR = '#FF9E80'
@@ -26,6 +26,18 @@ def oval(cx, cy, rx, ry, rot=0.0):
         dx, dy = x - cx, y - cy
         u, v = dx * ca + dy * sa, -dx * sa + dy * ca
         return (u / rx) ** 2 + (v / ry) ** 2 <= 1
+    return inside
+
+
+def squircle(cx, cy, rx, ry, rot=0.0, n=4.0):
+    """圆角方块（超椭圆）：效果图里眼睛的样子——上下左右几乎是直边，四个角圆过去。"""
+    a = math.radians(rot)
+    ca, sa = math.cos(a), math.sin(a)
+
+    def inside(x, y):
+        dx, dy = x - cx, y - cy
+        u, v = dx * ca + dy * sa, -dx * sa + dy * ca
+        return abs(u / rx) ** n + abs(v / ry) ** n <= 1
     return inside
 
 
@@ -54,11 +66,11 @@ def both(a, b):
 
 def eye(kind, cx, cy, s=1.0, mirror=False):
     m = -1 if mirror else 1
-    rx, ry = 4.0 * s, 4.0 * s      # 一只眼睛约 8×8 颗，正圆（和效果图一样圆，不要扁）
-    if kind == 'calm':          # 略向外下斜的椭圆
-        return oval(cx, cy, rx, ry, -8 * m)
+    rx, ry = 4.5 * s, 4.0 * s      # 一只眼睛 9×8 颗的圆角方块（按效果图）
+    if kind == 'calm':          # 端正的圆角方块
+        return squircle(cx, cy, rx, ry)
     if kind == 'wide':          # 惊讶：睁圆
-        return oval(cx, cy - 0.4, 3.9 * s, 4.1 * s)
+        return squircle(cx, cy - 0.4, rx, ry * 1.12)
     if kind == 'happy':         # 月牙：椭圆减去下面一块
         return minus(oval(cx, cy, rx, ry), oval(cx, cy + 2.9 * s, rx * 1.12, ry * 1.05))   # 月牙加粗
     if kind == 'joy':           # 大笑：更弯、更粗的月牙
@@ -70,17 +82,17 @@ def eye(kind, cx, cy, s=1.0, mirror=False):
     if kind == 'blink':
         return oval(cx, cy + 0.6, rx * 1.1, 0.65)
     if kind == 'sad':           # 难过：内侧眼皮往下压，外侧低
-        return both(oval(cx, cy + 0.4, rx, ry * 0.95, 10 * m), below(cx, cy - 0.6, -0.45 * m))
+        return both(squircle(cx, cy + 0.4, rx, ry * 0.95, 10 * m), below(cx, cy - 0.6, -0.45 * m))
     if kind == 'angry':         # 生气：内侧眼皮压低
-        return both(oval(cx, cy, rx, ry), below(cx, cy - 0.3, 0.55 * m))
+        return both(squircle(cx, cy, rx, ry), below(cx, cy - 0.3, 0.55 * m))
     if kind == 'squint':        # 眯眼、认真
-        return both(oval(cx, cy, rx, ry), below(cx, cy - 0.2, 0))
+        return both(squircle(cx, cy, rx, ry), below(cx, cy - 0.2, 0))
     if kind == 'focus':         # 专注：上下都收，像一条宽缝
-        return both(both(oval(cx, cy, rx * 1.05, ry), below(cx, cy - 1.4, 0)), above(cx, cy + 1.4, 0))
+        return both(both(squircle(cx, cy, rx * 1.05, ry), below(cx, cy - 1.4, 0)), above(cx, cy + 1.4, 0))
     if kind == 'small':
-        return oval(cx, cy + 0.3, rx * 0.72, ry * 0.72)
+        return squircle(cx, cy + 0.3, rx * 0.72, ry * 0.72)
     if kind == 'big':
-        return oval(cx, cy - 0.3, rx * 1.15, ry * 1.2)
+        return squircle(cx, cy - 0.3, rx * 1.15, ry * 1.2)
     raise ValueError(kind)
 
 

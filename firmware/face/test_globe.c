@@ -19,7 +19,7 @@ static void run(globe_t *g, int ms, const uint8_t *levels) {
 int main(void) {
     globe_t g;
     globe_init(&g, 7);
-    assert(GLOBE_TOTAL == 1800);
+    assert(GLOBE_TOTAL == 1830);
 
     /* 摄像头方向：正前方、两只眼睛中间 */
     float cp = cosf(GLOBE_CAMERA_POLAR_DEG * 3.14159265f / 180), sp = sinf(GLOBE_CAMERA_POLAR_DEG * 3.14159265f / 180);

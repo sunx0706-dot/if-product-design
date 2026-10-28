@@ -65,7 +65,7 @@ static void build_map(void) {
                 L->x = sinf(th) * sinf(az);
                 L->y = cosf(th);
                 L->z = sinf(th) * cosf(az);
-                /* 眼睛中心方向 c = (0, cos76°, sin76°)；网格「右」= x，网格「上」= u = (0, sin76°, −cos76°) */
+                /* 眼睛中心方向 c = (0, cos82°, sin82°)；网格「右」= x，网格「上」= u = (0, sin82°, −cos82°) */
                 float dc = L->y * cp + L->z * sp;
                 L->front = acosf(clampf(dc, -1, 1)) / DEG;
                 if (L->front < GLOBE_FACE_HALF_DEG) {
@@ -167,19 +167,29 @@ static void scene_color(const globe_t *g, globe_mode_t m, const globe_led_info_t
     hsv(g->music_hue + lat * 70 + 20 * sinf(2 * PI * phase), 0.85f, v, rgb);
 }
 
+/* 网格和灯珠不是一一对齐的：先在 4 个格子之间平滑取值，算出这颗灯被形状盖住了多少，
+ * 再按 50% 一刀切成「亮 / 不亮」（中间留一点点过渡）。这样眼睛的边沿着真正的形状走，整齐，不会一格一格地参差。 */
 static void sample_face(const uint8_t *grid, float u, float v, float rgb[3]) {
     rgb[0] = rgb[1] = rgb[2] = 0;
     if (u < -0.5f || v < -0.5f || u > FACE_GRID - 0.5f || v > FACE_GRID - 0.5f) return;
     int u0 = (int)floorf(u), v0 = (int)floorf(v);
-    float fu = u - u0, fv = v - v0;
+    float fu = u - u0, fv = v - v0, mix[3] = {0, 0, 0}, top = 0;
+    const uint8_t *brightest = 0;
     for (int dv = 0; dv < 2; dv++)
         for (int du = 0; du < 2; du++) {
             int cu = u0 + du, cv = v0 + dv;
             if (cu < 0 || cv < 0 || cu >= FACE_GRID || cv >= FACE_GRID) continue;
             float w = (du ? fu : 1 - fu) * (dv ? fv : 1 - fv);
             const uint8_t *p = &grid[(cv * FACE_GRID + cu) * 3];
-            for (int i = 0; i < 3; i++) rgb[i] += w * p[i] / 255.0f;
+            for (int i = 0; i < 3; i++) mix[i] += w * p[i] / 255.0f;
+            float m = fmaxf(p[0], fmaxf(p[1], p[2])) / 255.0f;
+            if (m > top) { top = m; brightest = p; }
         }
+    if (!brightest) return;
+    float cover = fmaxf(mix[0], fmaxf(mix[1], mix[2])) / top;          /* 0–1：被形状盖住多少 */
+    float t = clampf((cover - 0.4f) / 0.2f, 0, 1);
+    float k = t * t * (3 - 2 * t);
+    for (int i = 0; i < 3; i++) rgb[i] = k * brightest[i] / 255.0f;
 }
 
 uint32_t globe_power_mw(const uint8_t out[GLOBE_TOTAL * 3]) {

@@ -54,7 +54,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 <div class="wrap">
   <header>
     <h1>伊芙球面预览</h1>
-    <p>整球 1800 颗灯珠，每一帧的颜色都由真正的固件代码（globe.c）算出来。拖动可以转球。表情只在正前方那一面；摄像头藏在球壳里、两只眼睛中间，外面看不见。</p>
+    <p>整球 1830 颗灯珠，每一帧的颜色都由真正的固件代码（globe.c）算出来。拖动可以转球。表情只在正前方那一面；摄像头藏在球壳里、两只眼睛中间，外面看不见。</p>
   </header>
   <div class="main">
     <section class="stage">
@@ -151,7 +151,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     sh.addColorStop(1, '#08090a');
     ctx.fillStyle = sh;
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
-    // 灯珠：先画到一层，再模糊叠加，模拟光透过熏黑外壳
+    // 灯珠：先画到一层，再加一点模糊光晕，模拟光透过熏黑外壳
     gx.clearRect(0, 0, W, W);
     let lit = 0, sum = 0;
     const dot = R * 0.034;
@@ -163,22 +163,35 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       if (Z <= 0.02) continue;                       // 背面的灯被球挡住
       const px = cx + X * R, py = cy - Y * R;
       if (r | g | b) {
-        const k2 = Math.min(1, 0.35 + Z);            // 越斜看越暗
-        const s = 2.2;                               // 屏幕上把暗的灯提亮一点，方便看
-        gx.fillStyle = `rgb(${Math.min(255, r * s * k2)},${Math.min(255, g * s * k2)},${Math.min(255, b * s * k2)})`;
-        gx.beginPath(); gx.arc(px, py, dot * (0.6 + 0.4 * Z), 0, Math.PI * 2); gx.fill();
+        // 每颗灯画成一个小方块（像效果图里那样一格一格），方块沿经纬线摆
+        const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2];
+        let ex = z, ez = -x;
+        const el = Math.hypot(ex, ez) || 1; ex /= el; ez /= el;
+        let nx = y * ez, ny = z * ex - x * ez, nz = -y * ex;      // 北 = 位置 × 东
+        if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        const h = 0.026;
+        gx.beginPath();
+        [[1, 1], [1, -1], [-1, -1], [-1, 1]].forEach(([a, c], i) => {
+          const [qX, qY] = rot(x + h * (a * ex + c * nx), y + h * c * ny, z + h * (a * ez + c * nz));
+          i ? gx.lineTo(cx + qX * R, cy - qY * R) : gx.moveTo(cx + qX * R, cy - qY * R);
+        });
+        gx.closePath();
+        const k2 = Math.min(1, 0.45 + Z);            // 越斜看越暗
+        const disp = v => Math.round(255 * Math.pow(v / 255, 1 / 2.2) * k2 * 0.82);   // 灯珠占空比 → 屏幕亮度；熏黑壳再暗一点
+        gx.fillStyle = `rgb(${disp(r)},${disp(g)},${disp(b)})`;
+        gx.fill();
       } else if (showDots) {
         gx.fillStyle = 'rgba(140,150,165,0.35)';
         gx.fillRect(px - dot * 0.25, py - dot * 0.25, dot * 0.5, dot * 0.5);
       }
     }
     ctx.globalCompositeOperation = 'lighter';
-    ctx.filter = `blur(${Math.round(dot * 1.6)}px)`;
-    ctx.drawImage(glow, 0, 0);
+    ctx.filter = `blur(${Math.round(dot * 1.2)}px)`;
+    ctx.globalAlpha = 0.45;
+    ctx.drawImage(glow, 0, 0);                       // 一点点光晕
     ctx.filter = 'none';
-    ctx.globalAlpha = 0.85;
-    ctx.drawImage(glow, 0, 0);
     ctx.globalAlpha = 1;
+    ctx.drawImage(glow, 0, 0);                       // 清楚的方块
     // 底座的碗：碗沿在灯珠最下面一圈稍下（极角 104°），半径比球大一点；碗沿以下都被挡住
     ctx.globalCompositeOperation = 'source-over';
     const rim = [];
