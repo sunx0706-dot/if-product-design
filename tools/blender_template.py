@@ -65,8 +65,8 @@ PENDANT_FACE = 'charging'  # 挂坠圆顶的小点阵。放在底座上时一直
                            # 戴在身上时的表情：'calm' / 'happy' / 'sleepy' / 'surprised'
 PENDANT_RING = 0.0      # 挂坠灯圈亮度：放在底座上待机时不亮（0）；戴着工作时约 5
 FP_ANGLE = 40           # 指纹区：从正面往右转多少度
-FP_Z = 4.3              # 指纹区中心离桌面的高度
-FP_D = 1.1              # 指纹区直径（11 mm）
+FP_Z = 3.3              # 指纹区中心离桌面的高度（放 Ø22 的 R502-A 模块，再高背后会碰到转动的球）
+FP_D = 1.6              # 指纹区直径（16 mm：R502-A 感应面约 15.5 mm）
 CHAMFER = 0.3           # 槽口上沿 45° 斜倒角的宽度（3 mm）：手指从上方一勾就能把挂坠拿出来
 
 SHELL_ROUGH = 0.04      # 球壳外表面的粗糙度。定稿：亮面（0.04）；0.4 是哑光磨砂，仅供对比
@@ -666,7 +666,7 @@ def build():
     to_object('指纹区', cylinder(FP_D / 2, 0.04, align_z(fp_n, fp_c + fp_n * 0.01), segs=64), body, [M['fp']])
     to_object('指纹金属环', revolve([(FP_D / 2 + 0.01 + 0.025 * math.cos(2 * math.pi * i / 10), 0.03 + 0.025 * math.sin(2 * math.pi * i / 10))
                                      for i in range(10)], 64, align_z(fp_n, fp_c)), body, [M['fp_ring']])
-    report.append(f'指纹区：底座右前方 {FP_ANGLE}°、离桌面 {FP_Z} cm，直径 {FP_D * 10:.0f} mm；背后离球面约 {(outer_r(FP_Z) - sphere_r_at(FP_Z)) * 10 - 3:.0f} mm')
+    report.append(f'指纹区：底座右前方 {FP_ANGLE}°、离桌面 {FP_Z} cm，直径 {FP_D * 10:.0f} mm（背后模块离球多远见下面的内部结构检查）')
 
     # 出声孔：藏在底部阴影缝里（主体底面一圈）
     holes = bmesh.new()
