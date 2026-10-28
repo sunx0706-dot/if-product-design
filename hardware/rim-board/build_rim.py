@@ -65,6 +65,49 @@ def edge(B):
     return pts, inner
 
 
+def to_polar(p):
+    x, y = pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)
+    return math.hypot(x, y), math.degrees(math.atan2(y, x))
+
+
+def arc(r, a0, a1, step=0.25):
+    """沿圆弧走线；经过麦克风进声孔（r = 80 mm）附近时往外 / 往里让开一点。"""
+    n = max(1, int(abs(a1 - a0) / step))
+    pts = []
+    for k in range(n + 1):
+        a = a0 + (a1 - a0) * k / n
+        near = min(abs(((a - m) + 180) % 360 - 180) for m in MIC_ANGLES)
+        rr = r
+        if near < 1.2:
+            rr = 80.95 if r > 80 else 79.05
+        pts.append(polar(rr, a))
+    return pts
+
+
+def route_leds(B, leds):
+    """灯珠这一圈的线由脚本直接画：
+    - 5V：外排 5V 焊盘旁打孔，落在内层 2 的 5V 环线上（r = 80.85）
+    - 地：内排地焊盘旁打孔到内层 1 整层地（孔放在 r = 79.95，正好在内层 2 两条环线中间的空当里）
+    - 数据：上一颗的「数据出」（外排）沿外排走，到两颗灯中间往里拐到内排，再进下一颗的「数据进」
+      （拐弯的位置避开碗沿上的麦克风进声孔）"""
+    dv = math.degrees(1.85 / R_LED)               # 过孔离灯中心 1.85 mm（沿圆周）
+    for k, (deg, pads) in enumerate(leds):
+        (r1, a1), (r2, a2), (r3, a3), (r4, a4) = pads['1'], pads['2'], pads['3'], pads['4']
+        assert r1 > r3 and a1 < a3, '灯珠方向不对：数据出应在外排、朝下一颗'
+        B.track([polar(r4, a4), polar(80.85, deg + dv)], '+5V', 0.3)
+        B.via(*polar(80.85, deg + dv), '+5V', size=0.5)
+        B.track([polar(r2, a2), polar(79.95, deg - dv)], 'GND', 0.3)
+        B.via(*polar(79.95, deg - dv), 'GND', size=0.5)
+        if k + 1 < len(leds):
+            ndeg, npads = leds[k + 1]
+            (rn, an) = npads['3']
+            mid = (deg + ndeg) / 2
+            if any(abs(((mid - m) + 180) % 360 - 180) < 2.0 for m in MIC_ANGLES):
+                mid += 3.5
+            net = f'RL{k + 1}'
+            B.track(arc(r1, a1, mid) + arc(rn, mid, an), net, 0.2)
+
+
 def place_on(B, lib, name, ref, value, x, y, rot, pads, lcsc='', mpn='', bottom=False):
     fp = B.place(lib, name, ref, value, x, y, rot, pads, lcsc, mpn)
     if bottom:
@@ -91,7 +134,7 @@ def build():
     place_on(B, 'Connector_JST', 'JST_SH_BM10B-SRSS-TB_1x10-1MP_P1.00mm_Vertical', 'J1', 'TO BASE', cx, cy, 180,
              {'1': '+5V', '2': 'GND', '3': 'MIC_VDD', '4': 'MUTE_LED', '5': 'I2S_BCLK', '6': 'I2S_WS', '7': 'MIC_D0',
               '8': 'MIC_D1', '9': 'RIM_LED', '10': 'GND'}, '', 'SH1.0 10P 立贴', bottom=True)
-    base.cap(B, 'C1', '10uF', *polar(79.0, 101), tangent_rot(101), '+5V')
+    base.cap(B, 'C1', '10uF', *polar(79.0, 90), tangent_rot(90), '+5V')
 
     # 时钟缓冲（背面）：由 MIC_VDD 供电，静音时一起断电
     x, y = polar(79.3, 76)
@@ -116,25 +159,30 @@ def build():
         place_on(B, 'Capacitor_SMD', 'C_0402_1005Metric', f'C{3 + i}', '100nF', x, y, tangent_rot(deg + 3.2),
                  {'1': 'MIC_VDD', '2': 'GND'}, 'C1525', '0402 100nF 16V', bottom=True)
 
-    # 24 颗状态灯（正面），从插座右边开始顺时针串起来
+    # 24 颗状态灯（正面），从插座右边开始顺时针串起来。
+    # 每颗灯：外排是「数据出、5V」，内排是「数据进、地」；数据出朝下一颗那边。
+    leds = []
     for i in range(N_LED):
         deg = 90 - 7.5 - 15 * i
         x, y = polar(R_LED, deg)
         din = 'RIM_LED' if i == 0 else f'RL{i}'
         dout = f'RL{i + 1}' if i < N_LED - 1 else ''
-        B.place('LED_SMD', 'LED_WS2812B-2020_PLCC4_2.0x2.0mm', f'D{i + 1}', 'WS2812B-2020', x, y, tangent_rot(deg),
-                {'1': dout, '2': 'GND', '3': din, '4': '+5V'}, 'C52917434', 'WS2812B-2020-V6')
-        if i % 2 == 0:
-            x, y = polar(R_LED, deg - 4.0)
-            B.place('Capacitor_SMD', 'C_0402_1005Metric', f'C{10 + i // 2}', '100nF', x, y, tangent_rot(deg - 4.0),
-                    {'1': '+5V', '2': 'GND'}, 'C1525', '0402 100nF 16V')
+        fp = B.place('LED_SMD', 'LED_WS2812B-2020_PLCC4_2.0x2.0mm', f'D{i + 1}', 'WS2812B-2020', x, y, tangent_rot(deg) + 180,
+                     {'1': dout, '2': 'GND', '3': din, '4': '+5V'}, 'C52917434', 'WS2812B-2020-V6')
+        pads = {}
+        for p in fp.Pads():
+            r, a = to_polar(p)
+            pads[p.GetNumber()] = (r, deg + ((a - deg + 180) % 360 - 180))   # 角度接着 deg 连续（不在 ±180° 跳）
+        leds.append((deg, pads))
+    route_leds(B, leds)
 
-    # 静音红灯（正面、正前方）：电直接来自静音开关
-    x, y = polar(R_LED, -90)
-    B.place('LED_SMD', 'LED_0603_1608Metric', 'D25', 'RED', x, y, 0, {'1': 'GND', '2': 'MUTE_LED_K'}, '', '0603 红色 LED')
-    x, y = polar(R_LED, -86.5)
-    B.place('Resistor_SMD', 'R_0402_1005Metric', 'R3', '330', x, y, tangent_rot(-86.5), {'1': 'MUTE_LED', '2': 'MUTE_LED_K'},
+    # 静音红灯（正面、正前方，内圈）：电直接来自静音开关。它的线沿正面最内圈从插座那边绕过来
+    x, y = polar(78.2, -90)
+    B.place('LED_SMD', 'LED_0603_1608Metric', 'D25', 'RED', x, y, tangent_rot(-90), {'1': 'GND', '2': 'MUTE_LED_K'}, '', '0603 红色 LED')
+    x, y = polar(78.2, -93.5)
+    B.place('Resistor_SMD', 'R_0402_1005Metric', 'R3', '330', x, y, tangent_rot(-93.5), {'1': 'MUTE_LED_K', '2': 'MUTE_LED'},
             '', '0402 330Ω 1%')
+    B.track([polar(77.55, a) for a in range(96, 264)], 'MUTE_LED', 0.2)
 
     # 正面、背面、内层 1 都铺地
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu, pcbnew.In1_Cu):
