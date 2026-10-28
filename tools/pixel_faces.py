@@ -15,7 +15,7 @@ MOUTH = EYE_TOP + EYE_H + 2                  # 嘴所在行（不被碗沿挡住
 
 # 情绪色：避开三种安全色（确认琥珀、出错粉、静音红）的近似色相
 C = {
-    'calm': '#7FE8FF', 'happy': '#FFA77A', 'anxious': '#FF9F6B', 'curious': '#5CC8FF',
+    'calm': '#56DEFF', 'happy': '#FFA77A', 'anxious': '#FF9F6B', 'curious': '#5CC8FF',
     'excited': '#B8F36B', 'sad': '#9FA8FF', 'bored': '#9CA3AF', 'sleepy': '#818CF8',
     'content': '#86EFAC', 'puzzled': '#F0ABFC', 'think': '#A78BFA', 'shy': '#FFBFA0',
     'confirm': '#FFC233', 'error': '#FF3D8B', 'mute': '#FF4D4D',

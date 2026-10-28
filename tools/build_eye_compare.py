@@ -12,7 +12,7 @@ from pixel_faces import defs  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GRID = 32
-CYAN, PEACH, LILAC = '#7FE8FF', '#FFA77A', '#F0ABFC'
+CYAN, PEACH, LILAC = '#56DEFF', '#FFA77A', '#F0ABFC'
 
 # 方案：眼宽、眼高、两眼间距、瞳孔边长（单位：颗，5 mm 一颗）
 OPTIONS = [
@@ -153,7 +153,7 @@ def build():
     for o in OPTIONS:
         hl = o['tag'] == '选定'
         tag = (f'<span style="font-size: 13px; padding: 2px 8px; border-radius: 6px; margin-left: 8px; '
-               f'background: {"#12303A; color: #7FE8FF" if hl else "#1A2130; color: #8E9AAF"}">{o["tag"]}</span>') if o['tag'] else ''
+               f'background: {"#12303A; color: #56DEFF" if hl else "#1A2130; color: #8E9AAF"}">{o["tag"]}</span>') if o['tag'] else ''
         smalls = '\n'.join([small(o, 'calm', CYAN, '平静'), small(o, 'happy', PEACH, '开心'),
                             small(o, 'roll', LILAC, '眼珠打转'), small(o, 'glance', CYAN, '瞟一眼')])
         cols.append(f'''<div style="flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 16px 18px; border-radius: 16px; background: #10141C;{" outline: 1px solid #2F5C68;" if hl else ""}">

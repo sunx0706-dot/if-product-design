@@ -447,10 +447,10 @@ def build():
         'base': base_material(BASE_FINISH),
         'felt': material('毛毡唇边（浅灰，和底座接近）', hex_rgb('#BDB6AB'), rough=1.0),
         'mic_hole': material('麦克风孔', (0.02, 0.02, 0.022), rough=1.0),
-        'rim_light': material('碗沿状态光', (1, 1, 1), emission=hex_rgb('#7FE8FF'), strength=RIM_LIGHT_BRIGHTNESS),
+        'rim_light': material('碗沿状态光', (1, 1, 1), emission=hex_rgb('#56DEFF'), strength=RIM_LIGHT_BRIGHTNESS),
         'pendant': material('挂坠机身（暖白）', hex_rgb('#ECE6DC'), rough=0.38),
         'pendant_dome': material('挂坠圆顶（黑色亮面）', (0.006, 0.006, 0.008), rough=0.06),
-        'pendant_light': material('挂坠灯圈', (0.6, 0.62, 0.6), emission=hex_rgb('#7FE8FF'), strength=PENDANT_RING),
+        'pendant_light': material('挂坠灯圈', (0.6, 0.62, 0.6), emission=hex_rgb('#56DEFF'), strength=PENDANT_RING),
         'board': material('电路板', hex_rgb('#2E7D4F'), rough=0.6),
         'metal': material('金属件', hex_rgb('#8AA0C0'), rough=0.3, metal=1.0),
         'part': material('零件占位', hex_rgb('#C9D1DC'), rough=0.6),
@@ -667,7 +667,7 @@ def build():
 
     # 底部缝里的待机光：洒到桌面上
     if GLOW_BRIGHTNESS > 0:
-        M['glow'] = material('底部待机光', (1, 1, 1), emission=hex_rgb('#7FE8FF'), strength=GLOW_BRIGHTNESS)
+        M['glow'] = material('底部待机光', (1, 1, 1), emission=hex_rgb('#56DEFF'), strength=GLOW_BRIGHTNESS)
         to_object('底部待机光', ring(FOOT_R + 0.2, FOOT_H - 0.05, 0.05), body, [M['glow']])
 
     # 碗沿：毛毡唇边、状态光、麦克风孔

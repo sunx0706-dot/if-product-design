@@ -45,7 +45,7 @@ def page(title, body):
 def header(num, title, desc, width):
     return f'''<div style="display: flex; justify-content: space-between; align-items: flex-end">
 <div style="display: flex; flex-direction: column; gap: 14px">
-<div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; letter-spacing: 0.18em; color: #7FE8FF">{num}</div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; letter-spacing: 0.18em; color: #56DEFF">{num}</div>
 <h2 style="margin: 0; font-size: 44px; font-weight: 300; letter-spacing: .01em; background: linear-gradient(180deg, #FFFFFF 35%, #AEB8C8); -webkit-background-clip: text; background-clip: text; color: transparent">{title}</h2>
 </div>
 <p style="margin: 0; font-size: 16px; line-height: 1.7; color: #B7C1D1; max-width: {width}px; text-align: right; font-weight: 300">{desc}</p>
@@ -80,8 +80,8 @@ PUZZLED_VARIANTS = [('puzzled', '眯一只眼'), ('look_up', '往上想'), ('cur
 
 # 碗沿状态光：和挂坠同一套颜色
 RIM_STATES = [
-    ('待机', '没设图片时轻呼吸', '<ellipse rx="30" ry="9" fill="none" stroke="#7FE8FF" stroke-opacity=".3" stroke-width="3"></ellipse>'),
-    ('聆听', '整圈常亮', '<ellipse rx="30" ry="9" fill="none" stroke="#7FE8FF" stroke-width="3"></ellipse>'),
+    ('待机', '没设图片时轻呼吸', '<ellipse rx="30" ry="9" fill="none" stroke="#56DEFF" stroke-opacity=".3" stroke-width="3"></ellipse>'),
+    ('聆听', '整圈常亮', '<ellipse rx="30" ry="9" fill="none" stroke="#56DEFF" stroke-width="3"></ellipse>'),
     ('思考', '一段光流动', '<ellipse rx="30" ry="9" fill="none" stroke="#2A3345" stroke-width="3"></ellipse>'
                       '<ellipse rx="30" ry="9" fill="none" stroke="#A78BFA" stroke-width="3" stroke-dasharray="30 92" stroke-linecap="round"></ellipse>'),
     ('执行', '进度弧', '<ellipse rx="30" ry="9" fill="none" stroke="#2A3345" stroke-width="3"></ellipse>'

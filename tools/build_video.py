@@ -59,7 +59,7 @@ def unit_svg():
 <linearGradient id="rimTop" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#F7F3ED"></stop><stop offset="1" stop-color="#CFC8BD"></stop></linearGradient>
 <radialGradient id="pw" cx="40%" cy="32%" r="80%"><stop offset="0" stop-color="#FBF8F3"></stop><stop offset=".7" stop-color="#E6E0D6"></stop><stop offset="1" stop-color="#BDB6AB"></stop></radialGradient>
 <radialGradient id="pd" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#2E3440"></stop><stop offset=".5" stop-color="#0C0E13"></stop><stop offset="1" stop-color="#020304"></stop></radialGradient>
-<radialGradient id="footGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7FE8FF" stop-opacity=".55"></stop><stop offset="1" stop-color="#7FE8FF" stop-opacity="0"></stop></radialGradient>
+<radialGradient id="footGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#56DEFF" stop-opacity=".55"></stop><stop offset="1" stop-color="#56DEFF" stop-opacity="0"></stop></radialGradient>
 <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"></feGaussianBlur></filter>
 <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"></feGaussianBlur></filter>
 <clipPath id="above"><path d="M-300 -300H300V{clip_y:.1f}H{OPENING * 20:.1f}A{OPENING * 20:.1f} {OPENING * 20 * 0.147:.1f} 0 0 1 {-OPENING * 20:.1f} {clip_y:.1f}H-300Z"></path></clipPath>
@@ -77,7 +77,7 @@ def unit_svg():
 <ellipse cx="-70" cy="-108" rx="54" ry="20" transform="rotate(-32 -70 -108)" fill="#fff" opacity=".14"></ellipse>
 <circle r="160" fill="url(#rimShade)"></circle>
 </g>
-<path id="rim-light" d="M{P(-TOP_R, 6.2)}A{TOP_R * 20:.1f} {ry:.1f} 0 0 0 {TOP_R * 20:.1f} {clip_y:.1f}" fill="none" stroke="#7FE8FF" stroke-width="2.5" opacity="0"></path>
+<path id="rim-light" d="M{P(-TOP_R, 6.2)}A{TOP_R * 20:.1f} {ry:.1f} 0 0 0 {TOP_R * 20:.1f} {clip_y:.1f}" fill="none" stroke="#56DEFF" stroke-width="2.5" opacity="0"></path>
 <path d="M-43 106A43 43 0 0 1 43 106A46 52 0 0 0 -43 106Z" fill="#B9B2A6"></path>
 <circle cx="0" cy="106" r="43" fill="#0E1117"></circle>
 <g id="pocket-pendant" transform="translate(0 106) scale(.38)">
@@ -101,8 +101,8 @@ def pendant_svg():
 <path d="M-64 -80C-90 -150 -115 -230 -140 -400M64 -80C90 -150 115 -230 140 -400" stroke="#3E4656" stroke-width="5" fill="none" stroke-linecap="round"></path>
 {lug}
 <circle r="100" fill="url(#pw2)"></circle>
-<circle id="p-ring-glow" r="79" fill="#7FE8FF" opacity="0" filter="url(#g2)"></circle>
-<circle id="p-ring" r="77" fill="none" stroke="#7FE8FF" stroke-width="4" opacity="0"></circle>
+<circle id="p-ring-glow" r="79" fill="#56DEFF" opacity="0" filter="url(#g2)"></circle>
+<circle id="p-ring" r="77" fill="none" stroke="#56DEFF" stroke-width="4" opacity="0"></circle>
 <circle r="74" fill="url(#pd2)"></circle>
 <g id="p-eyes" opacity="0">{svg_paths('calm', 0, 0, 74, 'g2')}</g>
 <ellipse cx="-26" cy="-32" rx="26" ry="11" transform="rotate(-30 -26 -32)" fill="#fff" opacity=".18"></ellipse>

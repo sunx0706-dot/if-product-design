@@ -31,7 +31,7 @@ def style_keynote():
     return f'''<div style="width: 1600px; height: 900px; position: relative; background: radial-gradient(ellipse 45% 70% at 72% 50%, #262B33, #000 70%); color: #F5F5F7; font-family: 'Noto Sans SC', sans-serif">
 <img src="{IMG}/front.png" alt="" style="position: absolute; left: 900px; top: 140px; width: 560px">
 <div style="position: absolute; left: 130px; top: 230px">
-<div style="{MONO}; font-size: 20px; letter-spacing: .3em; color: #7FE8FF">市场</div>
+<div style="{MONO}; font-size: 20px; letter-spacing: .3em; color: #56DEFF">市场</div>
 <div style="font-size: 190px; font-weight: 200; line-height: 1; margin-top: 30px; letter-spacing: -.02em">1.54 亿</div>
 <div style="font-size: 34px; font-weight: 300; color: #A1A9B6; margin-top: 30px; line-height: 1.6">2025 年全球卖出的智能音箱和屏。<br>它们都还只会回答问题。</div></div></div>'''
 
@@ -51,13 +51,13 @@ def style_data():
     bars = [(2025, 1.43), (2026, 1.64), (2027, 1.88), (2028, 2.16), (2029, 2.48), (2030, 2.86)]
     cols = ''.join(f'''<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px">
 <div style="font-size: 22px; color: {"#F5F5F7" if y == 2030 else "#6E7787"}; {MONO}">{v:.2f}</div>
-<div style="width: 70px; height: {v * 150:.0f}px; border-radius: 10px 10px 0 0; background: {"linear-gradient(180deg, #7FE8FF, #2A6F86)" if y == 2030 else "linear-gradient(180deg, #2C3440, #1A1F27)"}; {"box-shadow: 0 0 60px rgba(127,232,255,.35)" if y == 2030 else ""}"></div>
+<div style="width: 70px; height: {v * 150:.0f}px; border-radius: 10px 10px 0 0; background: {"linear-gradient(180deg, #56DEFF, #2A6F86)" if y == 2030 else "linear-gradient(180deg, #2C3440, #1A1F27)"}; {"box-shadow: 0 0 60px rgba(86,222,255,.35)" if y == 2030 else ""}"></div>
 <div style="font-size: 20px; color: #6E7787; {MONO}">{y}</div></div>''' for y, v in bars)
     kpis = ''.join(f'<div style="padding: 26px 30px; border-radius: 20px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08)"><div style="font-size: 18px; color: #6E7787">{k}</div><div style="font-size: 48px; font-weight: 300; margin-top: 8px; {MONO}">{v}</div></div>'
                    for k, v in (('年复合增长', '14.7%'), ('2030 规模', '$2.86B')))
     grid = 'background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 80px 80px'
     return f'''<div style="width: 1600px; height: 900px; position: relative; background: #07090C; {grid}; color: #F5F5F7; font-family: 'Noto Sans SC', sans-serif; padding: 100px 120px; box-sizing: border-box">
-<div style="{MONO}; font-size: 20px; letter-spacing: .3em; color: #7FE8FF">陪伴机器人市场 · 十亿美元</div>
+<div style="{MONO}; font-size: 20px; letter-spacing: .3em; color: #56DEFF">陪伴机器人市场 · 十亿美元</div>
 <div style="font-size: 64px; font-weight: 300; margin-top: 22px">五年翻一倍。</div>
 <div style="display: flex; gap: 60px; margin-top: 60px; height: 520px">
 <div style="flex: 1; display: flex; gap: 20px; align-items: flex-end; padding-bottom: 30px; border-bottom: 1px solid #222832">{cols}</div>
@@ -106,8 +106,8 @@ def x9b():
         dots += (f'<div style="position: absolute; left: {px:.0f}px; top: {py:.0f}px; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; white-space: nowrap">'
                  f'<span style="width: 10px; height: 10px; border-radius: 5px; background: {c}"></span><span style="font-size: 13px; color: {"#FF8A8A" if c == "#FF4D4D" else SUB}">{n}</span></div>')
     # 伊芙横跨两端：家里的球 + 随身挂坠，同一个能办事的代理
-    me = f'''<div style="position: absolute; left: {40 + .1 * (W - 80):.0f}px; width: {.8 * (W - 80):.0f}px; top: {H - 40 - .82 * (H - 80) - 22:.0f}px; height: 44px; border-radius: 22px; background: linear-gradient(90deg, rgba(127,232,255,.28), rgba(127,232,255,.12) 50%, rgba(127,232,255,.28)); border: 1px solid rgba(127,232,255,.6); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; box-sizing: border-box; box-shadow: 0 0 40px rgba(127,232,255,.2)">
-<span style="font-size: 13px; color: #7FE8FF">● 家里的球</span><span style="font-size: 15px; font-weight: 500; color: #F5F5F7">伊芙 IF · 同一个代理</span><span style="font-size: 13px; color: #7FE8FF">随身挂坠 ●</span></div>'''
+    me = f'''<div style="position: absolute; left: {40 + .1 * (W - 80):.0f}px; width: {.8 * (W - 80):.0f}px; top: {H - 40 - .82 * (H - 80) - 22:.0f}px; height: 44px; border-radius: 22px; background: linear-gradient(90deg, rgba(86,222,255,.28), rgba(86,222,255,.12) 50%, rgba(86,222,255,.28)); border: 1px solid rgba(86,222,255,.6); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; box-sizing: border-box; box-shadow: 0 0 40px rgba(86,222,255,.2)">
+<span style="font-size: 13px; color: #56DEFF">● 家里的球</span><span style="font-size: 15px; font-weight: 500; color: #F5F5F7">伊芙 IF · 同一个代理</span><span style="font-size: 13px; color: #56DEFF">随身挂坠 ●</span></div>'''
     plot = f'''<div style="position: relative; width: {W}px; height: {H}px; border-radius: 20px; background: #0F1319; border: 1px solid #1E2430">
 <div style="position: absolute; left: 40px; right: 40px; top: {H / 2}px; height: 1px; background: #232A36"></div>
 <div style="position: absolute; top: 40px; bottom: 40px; left: {W / 2}px; width: 1px; background: #232A36"></div>
@@ -138,7 +138,7 @@ def x9c():
                ('Alexa+', '亚马逊把音箱升级成能办事的代理，按月 $19.99 收费（Prime 会员免费）。', '「能办事的家庭代理」被巨头验证了需求，也说明要差异化。')]
     les = ''.join(f'''<div style="display: grid; grid-template-columns: 150px 1fr 330px; gap: 24px; padding: 16px 0; border-bottom: 1px solid #1A2029">
 <div style="font-size: 16px; color: #F5F5F7">{n}</div><div style="font-size: 13.5px; font-weight: 300; line-height: 1.7; color: {SUB}">{d}</div>
-<div style="font-size: 13.5px; line-height: 1.7; color: #7FE8FF">→ {l}</div></div>''' for n, d, l in lessons)
+<div style="font-size: 13.5px; line-height: 1.7; color: #56DEFF">→ {l}</div></div>''' for n, d, l in lessons)
     src = ('来源：TechInsights 智能音箱出货预测；Mordor Intelligence、Straits Research 市场规模；GII 陪伴机器人报告；WARC、企业新闻稿（中国 AI 玩具）；'
            'Tom\'s Guide、TechRadar、Fast Company（Humane / Rabbit）；各产品官网与 2026 年 AI 硬件汇总文章。')
     body = (SHELL.format(gap=28)

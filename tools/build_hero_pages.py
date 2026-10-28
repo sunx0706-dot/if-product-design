@@ -36,7 +36,7 @@ def product(src, left, top, width, glow=True, shadow=True, label=''):
     sh = (f'<div style="position: absolute; left: {left + width * .14:.0f}px; top: {top + width * 1.0:.0f}px; width: {width * .72:.0f}px; height: {width * .07:.0f}px; '
           'border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0,0,0,.85), rgba(0,0,0,0) 70%)"></div>') if shadow else ''
     gl = (f'<div style="position: absolute; left: {left + width * .08:.0f}px; top: {top + width * .96:.0f}px; width: {width * .84:.0f}px; height: {width * .12:.0f}px; '
-          'border-radius: 50%; background: radial-gradient(ellipse at center, rgba(127,232,255,.22), rgba(127,232,255,0) 70%)"></div>') if glow else ''
+          'border-radius: 50%; background: radial-gradient(ellipse at center, rgba(86,222,255,.22), rgba(86,222,255,0) 70%)"></div>') if glow else ''
     halo = (f'<div style="position: absolute; left: {left - width * .15:.0f}px; top: {top - width * .2:.0f}px; width: {width * 1.3:.0f}px; height: {width * 1.3:.0f}px; '
             'border-radius: 50%; background: radial-gradient(circle, rgba(170,195,225,.10), rgba(170,195,225,0) 62%)"></div>')
     return (halo + sh + gl + f'<img src="{IMG}/{src}" alt="{label}" style="position: absolute; left: {left}px; top: {top}px; width: {width}px; '
@@ -44,7 +44,7 @@ def product(src, left, top, width, glow=True, shadow=True, label=''):
 
 
 def eyebrow(t):
-    return f"<div style=\"font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: .32em; color: #7FE8FF\">{t}</div>"
+    return f"<div style=\"font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: .32em; color: #56DEFF\">{t}</div>"
 
 
 def headline(t, size=64, weight=300):

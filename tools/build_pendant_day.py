@@ -10,7 +10,7 @@ from build_dc import main as build_dc  # noqa: E402
 from build_faces import SHELL, header, page  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CYAN, GREEN, AMBER, LILAC = '#7FE8FF', '#34D399', '#FFC233', '#C9A7FF'
+CYAN, GREEN, AMBER, LILAC = '#56DEFF', '#34D399', '#FFC233', '#C9A7FF'
 
 DEFS = '''<radialGradient id="pw" cx="40%" cy="32%" r="80%"><stop offset="0" stop-color="#FBF8F3"></stop><stop offset=".7" stop-color="#E6E0D6"></stop><stop offset="1" stop-color="#BDB6AB"></stop></radialGradient>
 <radialGradient id="pd" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#2E3440"></stop><stop offset=".5" stop-color="#0C0E13"></stop><stop offset="1" stop-color="#020304"></stop></radialGradient>

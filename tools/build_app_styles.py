@@ -41,7 +41,7 @@ def glass_style():
 
 # ---------- B · 点阵（Nothing 式，呼应球上的像素眼） ----------
 
-def dot_eyes(size=8, gap=3, color='#7FE8FF'):
+def dot_eyes(size=8, gap=3, color='#56DEFF'):
     eye = [(r, c) for r in range(6) for c in range(6) if not ((r in (0, 5)) and (c in (0, 5)))]
     step = size + gap
     w = 6 * step
@@ -78,7 +78,7 @@ def product_style():
     body = f'''<div style="display: flex; justify-content: space-between; align-items: flex-end; padding: 0 6px"><div><div style="font-size: 26px; font-weight: 700">伊芙</div>
 <div style="font-size: 11.5px; color: {SUB}; margin-top: 2px"><span style="color: #30D158">●</span> 在线 · 客厅 · 一切正常</div></div>{ic('gear', SUB, 22)}</div>
 <div style="position: relative; height: 230px; display: flex; justify-content: center; align-items: flex-end">
-<div style="position: absolute; bottom: 4px; width: 200px; height: 24px; border-radius: 50%; background: radial-gradient(ellipse, rgba(127,232,255,.28), rgba(0,0,0,0) 70%)"></div>
+<div style="position: absolute; bottom: 4px; width: 200px; height: 24px; border-radius: 50%; background: radial-gradient(ellipse, rgba(86,222,255,.28), rgba(0,0,0,0) 70%)"></div>
 <img src="{IMG}" alt="伊芙" style="width: 210px; position: relative"></div>
 <div style="display: flex; justify-content: space-around; margin-top: 4px">{btn('card', '充值')}{btn('home', '家居')}{btn('task', '记录')}{btn('pin', '挂坠')}</div>
 <div style="margin: 6px -12px 0; border-radius: 22px 22px 0 0; background: #1C1C1E; padding: 8px 18px 0; height: 120px">

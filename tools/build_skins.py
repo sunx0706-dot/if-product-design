@@ -52,8 +52,8 @@ def topper(kind):
                 + ''.join(f'<path d="M{x} -150v40" stroke="#000" stroke-opacity=".14" stroke-width="3"></path>' for x in range(-80, 81, 20))
                 + '<circle cx="0" cy="-168" r="20" fill="#E7DCCB"></circle>')
     if kind == 'antenna':
-        return ('<path d="M0 -160V-205" stroke="#C9CED6" stroke-width="4"></path><circle cx="0" cy="-212" r="10" fill="#7FE8FF"></circle>'
-                '<circle cx="0" cy="-212" r="16" fill="#7FE8FF" opacity=".25"></circle><ellipse cx="0" cy="-160" rx="16" ry="5" fill="#C9CED6"></ellipse>')
+        return ('<path d="M0 -160V-205" stroke="#C9CED6" stroke-width="4"></path><circle cx="0" cy="-212" r="10" fill="#56DEFF"></circle>'
+                '<circle cx="0" cy="-212" r="16" fill="#56DEFF" opacity=".25"></circle><ellipse cx="0" cy="-160" rx="16" ry="5" fill="#C9CED6"></ellipse>')
     if kind == 'sprout':
         return ('<path d="M0 -160C0 -185 4 -195 0 -205" stroke="#5FA35A" stroke-width="5" fill="none"></path>'
                 '<path d="M0 -200C-30 -225 -55 -205 -45 -190C-30 -185 -10 -192 0 -200Z" fill="#7CC46F"></path>'
@@ -76,7 +76,7 @@ def unit(uid, main, dark, tex=None, top=None, face='calm', size=210):
 <clipPath id="ab{uid}"><path d="M-300 -300H300V{clip_y:.1f}H{OPENING * 20:.1f}A{OPENING * 20:.1f} {OPENING * 20 * 0.147:.1f} 0 0 1 {-OPENING * 20:.1f} {clip_y:.1f}H-300Z"></path></clipPath>
 {texture(tex, uid)}
 </defs>
-<ellipse cx="0" cy="{CZ * 20:.0f}" rx="130" ry="18" fill="#7FE8FF" opacity=".18" filter="url(#ss)"></ellipse>
+<ellipse cx="0" cy="{CZ * 20:.0f}" rx="130" ry="18" fill="#56DEFF" opacity=".18" filter="url(#ss)"></ellipse>
 <rect x="{-fr * 20:.1f}" y="{(CZ - fz) * 20:.1f}" width="{fr * 40:.1f}" height="{fz * 20:.1f}" rx="4" fill="#111318"></rect>
 <path d="{body_path(TOP_R, 6.2, C1, C2, BOTTOM)}" fill="url(#sl{uid})"></path>{tex_fill}{stitch}
 <ellipse cx="0" cy="{clip_y:.1f}" rx="{TOP_R * 20:.1f}" ry="{ry:.1f}" fill="#E6E0D6"></ellipse>
@@ -95,7 +95,7 @@ def pendant_ring(color, name):
     return f'''<div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
 <svg viewBox="-50 -50 100 100" width="76" height="76" role="img" aria-label="挂坠圈 {name}">
 <circle r="45" fill="{color}"></circle><circle r="45" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="1.5"></circle>
-<circle r="37" fill="#F3EEE6"></circle><circle r="29" fill="none" stroke="#7FE8FF" stroke-width="2.4"></circle><circle r="27" fill="url(#sdome)"></circle>
+<circle r="37" fill="#F3EEE6"></circle><circle r="29" fill="none" stroke="#56DEFF" stroke-width="2.4"></circle><circle r="27" fill="url(#sdome)"></circle>
 </svg><div style="font-size: 12px; color: #B7C1D1">{name}</div></div>'''
 
 

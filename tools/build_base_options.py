@@ -12,7 +12,7 @@ from pixel_faces import render_path  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CZ = 8.2
-CYAN = '#7FE8FF'
+CYAN = '#56DEFF'
 
 
 def P(r, z):
@@ -111,7 +111,7 @@ def build():
     cols = []
     for o in OPTIONS:
         hl = o['tag'] == '推荐'
-        tag = (f'<span style="font-size: 13px; padding: 2px 8px; border-radius: 6px; margin-left: 8px; background: #12303A; color: #7FE8FF">{o["tag"]}</span>'
+        tag = (f'<span style="font-size: 13px; padding: 2px 8px; border-radius: 6px; margin-left: 8px; background: #12303A; color: #56DEFF">{o["tag"]}</span>'
                if o['tag'] else '')
         notes = ''.join(f'<li>{n}</li>' for n in o['notes'])
         cols.append(f'''<div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 20px; border-radius: 16px; background: #10141C;{" outline: 1px solid #2F5C68;" if hl else ""}">

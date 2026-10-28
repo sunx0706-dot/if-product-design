@@ -28,7 +28,7 @@ def build():
     for title, names in GROUPS:
         cells = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 2px; width: 104px">{face_svg(n, 92, NAMES[n])}'
                         f'<div style="font-size: 12px; color: {"#F5F5F7" if title.startswith("第二批") else "#A1A9B6"}">{NAMES[n]}</div></div>' for n in names)
-        blocks.append(f'<div><div style="font-size: 13px; letter-spacing: .1em; color: #7FE8FF; margin-bottom: 6px">{title} · {len(names)}</div>'
+        blocks.append(f'<div><div style="font-size: 13px; letter-spacing: .1em; color: #56DEFF; margin-bottom: 6px">{title} · {len(names)}</div>'
                       f'<div style="display: flex; flex-wrap: wrap; gap: 4px 6px">{cells}</div></div>')
     body = (SHELL.format(gap=14)
             + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{defs()}</defs></svg>\n'

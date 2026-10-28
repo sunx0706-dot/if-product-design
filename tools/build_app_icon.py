@@ -43,7 +43,7 @@ def splash():
     """启动封面：棚拍风格，用真实渲染图。顶光打在伊芙上，底部一圈光晕，文字收小。"""
     return '''<div style="width: 300px; height: 620px; border-radius: 42px; background: #05070A; padding: 9px; box-sizing: border-box; box-shadow: 0 0 0 1.5px #2A3345, 0 30px 60px rgba(0,0,0,.5)">
 <div style="position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: radial-gradient(ellipse 70% 45% at 50% 40%, #262C35, #0C0F14 60%, #000 100%)">
-<div style="position: absolute; left: 50%; top: 376px; width: 230px; height: 30px; margin-left: -115px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(127,232,255,.30), rgba(127,232,255,0) 70%)"></div>
+<div style="position: absolute; left: 50%; top: 376px; width: 230px; height: 30px; margin-left: -115px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(86,222,255,.30), rgba(86,222,255,0) 70%)"></div>
 <img src="../assets/hero/front.png" alt="伊芙" style="position: absolute; left: 50%; top: 168px; width: 200px; margin-left: -100px; filter: drop-shadow(0 0 30px rgba(150,180,215,.14))">
 <div style="position: absolute; left: 0; right: 0; top: 64px; text-align: center; font-family: 'Noto Sans SC', system-ui, sans-serif; font-size: 12px; letter-spacing: .5em; padding-left: .5em; color: #8E9AAF">IF</div>
 <div style="position: absolute; left: 0; right: 0; bottom: 78px; text-align: center; font-family: 'Noto Sans SC', system-ui, sans-serif">
@@ -54,7 +54,7 @@ def splash():
 
 
 DEFS = '''<radialGradient id="ibg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#141A24"></stop><stop offset=".6" stop-color="#05070A"></stop><stop offset="1" stop-color="#000"></stop></radialGradient>
-<radialGradient id="ihalo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7FE8FF" stop-opacity=".22"></stop><stop offset="1" stop-color="#7FE8FF" stop-opacity="0"></stop></radialGradient>
+<radialGradient id="ihalo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#56DEFF" stop-opacity=".22"></stop><stop offset="1" stop-color="#56DEFF" stop-opacity="0"></stop></radialGradient>
 <filter id="ig" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4"></feGaussianBlur></filter>
 '''
 

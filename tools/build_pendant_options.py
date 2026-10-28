@@ -12,7 +12,7 @@ from build_faces import SHELL, header, page  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 K = 5            # 1 mm = 5 px
 R = 19 * K       # 挂坠半径
-CYAN, GREEN, RED = '#7FE8FF', '#34D399', '#FF4D4D'
+CYAN, GREEN, RED = '#56DEFF', '#34D399', '#FF4D4D'
 
 DEFS = '''<radialGradient id="dome" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#2E3440"></stop><stop offset=".5" stop-color="#0C0E13"></stop><stop offset="1" stop-color="#020304"></stop></radialGradient>
 <radialGradient id="white" cx="40%" cy="32%" r="80%"><stop offset="0" stop-color="#FBF8F3"></stop><stop offset=".7" stop-color="#E6E0D6"></stop><stop offset="1" stop-color="#BDB6AB"></stop></radialGradient>
@@ -92,7 +92,7 @@ def build():
     cols = []
     for title, tag, front, side, pros, cons in OPTIONS:
         hl = tag == '推荐'
-        tag_html = (f'<span style="font-size: 13px; padding: 2px 8px; border-radius: 6px; margin-left: 8px; background: #12303A; color: #7FE8FF">{tag}</span>'
+        tag_html = (f'<span style="font-size: 13px; padding: 2px 8px; border-radius: 6px; margin-left: 8px; background: #12303A; color: #56DEFF">{tag}</span>'
                     if tag else '')
         lis = ''.join(f'<li>{p}</li>' for p in pros) + ''.join(f'<li style="color: #8E9AAF">{c}</li>' for c in cons)
         cols.append(f'''<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border-radius: 16px; background: #10141C;{" outline: 1px solid #2F5C68;" if hl else ""}">

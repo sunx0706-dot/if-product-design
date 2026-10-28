@@ -13,7 +13,7 @@ from build_dc import main as build_dc  # noqa: E402
 from build_faces import CARD_BG, SHELL, header, page  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CYAN, GREEN, AMBER, RED = '#7FE8FF', '#34D399', '#FFC233', '#FF8A8A'
+CYAN, GREEN, AMBER, RED = '#56DEFF', '#34D399', '#FFC233', '#FF8A8A'
 SUB, MUTED = '#A1A9B6', '#6E7787'
 MONO = "font-family: 'JetBrains Mono', monospace"
 

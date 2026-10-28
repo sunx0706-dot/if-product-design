@@ -14,7 +14,7 @@ from glow_faces import defs as glow_defs, face_svg  # noqa: E402
 from mini_faces import svg_paths  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CYAN, LILAC, GREEN, AMBER, RED = '#7FE8FF', '#A78BFA', '#34D399', '#FFC233', '#FF4D4D'
+CYAN, LILAC, GREEN, AMBER, RED = '#56DEFF', '#A78BFA', '#34D399', '#FFC233', '#FF4D4D'
 
 EXTRA_DEFS = '''<radialGradient id="fpw" cx="40%" cy="32%" r="80%"><stop offset="0" stop-color="#FBF8F3"></stop><stop offset=".7" stop-color="#E6E0D6"></stop><stop offset="1" stop-color="#BDB6AB"></stop></radialGradient>
 <radialGradient id="fpd" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#2E3440"></stop><stop offset=".5" stop-color="#0C0E13"></stop><stop offset="1" stop-color="#020304"></stop></radialGradient>
@@ -84,7 +84,7 @@ def icon(spec, size=96):
         _, face, rim = spec
         extra = f'<path d="M-41 8.75H41" stroke="{rim}" stroke-width="3.2"></path>' if rim else ''
         if face is None:
-            glow = '<ellipse cx="0" cy="44" rx="26" ry="5" fill="#7FE8FF" opacity=".5" filter="url(#gg)"></ellipse>'
+            glow = '<ellipse cx="0" cy="44" rx="26" ry="5" fill="#56DEFF" opacity=".5" filter="url(#gg)"></ellipse>'
             return (f'<svg viewBox="-48 -48 96 96" width="{size}" height="{size}" role="img" aria-label="球体未亮，底部呼吸光">'
                     f'<use href="#gb"></use><use href="#gbase"></use>{glow}</svg>')
         return face_svg(face, size, face, extra=extra)
@@ -114,7 +114,7 @@ def flow(f):
     for i, (ic, title, say, note) in enumerate(f['steps']):
         steps.append(f'''<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
 {icon(ic)}
-<div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7FE8FF">{i + 1:02d}</div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #56DEFF">{i + 1:02d}</div>
 <div style="font-size: 15px; font-weight: 500">{title}</div>
 <div style="font-size: 13px; line-height: 1.5; color: #EEF1F6">{say}</div>
 <div style="font-size: 12px; line-height: 1.5; color: #8E9AAF">{note}</div>

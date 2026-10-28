@@ -141,7 +141,7 @@ C = {
     'confirm': '#FFC233', 'error': '#FF3D8B', 'mute': '#FF4D4D',
     'calm': '#56DEFF', 'happy': '#FFB38A', 'joy': '#C6F68D', 'shy': '#FFC4A8', 'curious': '#6FD0FF',
     'puzzled': '#C9A7FF', 'surprised': '#E6FBFF', 'sad': '#8FA2FF', 'angry': '#FF9A5C', 'focus': '#B5F2FF',
-    'sleepy': '#7E86E8', 'blink': '#56DEFF', 'look': '#56DEFF', 'talk': '#56DEFF',   # 平时的眼睛：浅青（#7FE8FF）和青蓝（#2ED3FF）各一半
+    'sleepy': '#7E86E8', 'blink': '#56DEFF', 'look': '#56DEFF', 'talk': '#56DEFF',   # 平时的眼睛：浅青（#56DEFF）和青蓝（#2ED3FF）各一半
 }
 
 # 情绪：名字 → (主形状, 颜色, 额外形状[(形状, 颜色, 亮度)])
@@ -349,7 +349,7 @@ def defs():
             '<circle r="40" fill="none" stroke="#2A3345" stroke-width="1.5"></circle></g>\n'
             # 球面第 19.5 行以下被底座挡住（碗口在球心以下 2 cm）
             '<g id="gbase"><path d="M-39.0 8.75A40 40 0 0 0 39.0 8.75Z" fill="#E9E4DB"></path>'
-            '<path d="M-41 8.75H41" stroke="#7FE8FF" stroke-opacity=".7" stroke-width="1.2"></path></g>')
+            '<path d="M-41 8.75H41" stroke="#56DEFF" stroke-opacity=".7" stroke-width="1.2"></path></g>')
 
 
 def render_layers(name, pitch=10, size=8):

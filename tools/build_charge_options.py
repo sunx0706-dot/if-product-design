@@ -13,7 +13,7 @@ from pixel_faces import render_path  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CZ = 8.2
-CYAN, GREEN = '#7FE8FF', '#34D399'
+CYAN, GREEN = '#56DEFF', '#34D399'
 TOP_R, C1, C2, BOTTOM, FOOT = 8.3, (8.75, 4.3), (7.7, 1.6), (6.0, 0.7), (5.0, 0.7)
 OPENING = 7.9
 
@@ -137,7 +137,7 @@ def build():
     cols = []
     for title, tag, fn, pros, cons in OPTIONS:
         hl = tag == '推荐'
-        tag_html = (f'<span style="font-size: 13px; padding: 2px 8px; border-radius: 6px; margin-left: 8px; background: #12303A; color: #7FE8FF">{tag}</span>'
+        tag_html = (f'<span style="font-size: 13px; padding: 2px 8px; border-radius: 6px; margin-left: 8px; background: #12303A; color: #56DEFF">{tag}</span>'
                     if tag else '')
         lis = ''.join(f'<li>{p}</li>' for p in pros) + ''.join(f'<li style="color: #8E9AAF">{c}</li>' for c in cons)
         svg = (f'<svg role="img" aria-label="充电方式：{title}" viewBox="-250 -185 500 430" width="320" height="275" '

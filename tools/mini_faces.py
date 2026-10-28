@@ -32,7 +32,7 @@ def _eye(kind, cx):
 
 # 表情名 → (左眼, 右眼, 颜色)
 FACES = {
-    'calm': ('calm', 'calm', '#7FE8FF'),
+    'calm': ('calm', 'calm', '#56DEFF'),
     'happy': ('happy', 'happy', '#FFB38A'),
     'sleepy': ('sleepy', 'sleepy', '#7E86E8'),
     'surprised': ('wide', 'wide', '#E6FBFF'),
