@@ -32,7 +32,7 @@ R = 45.0
 C0402 = ('Capacitor_SMD', 'C_0402_1005Metric')
 JST = 'Connector_JST'
 P4X, P4Y = 0.0, 0.0                 # P4 放在正中间，转 180°（SDIO 脚朝右边的 C5，摄像头脚朝上）
-C5X, C5Y = 22.0, -14.0              # C5 模组：天线朝上，靠近右上板边
+C5X, C5Y = 28.0, 0.0                # C5 模组：横放，天线朝右边的板边（上方让给软板插座）
 
 
 def load_new_fp(name):
@@ -145,13 +145,13 @@ def p4(B):
             '15': 'SD_D0', '16': 'SD_D1', '17': 'SD_D2', '18': 'SD_D3', '19': 'SD_CLK', '20': 'SD_CMD',
             '98': 'C5_EN', '88': 'C5_RXD', '89': 'C5_TXD',
             # 摄像头
-            '60': 'CAM_SDA', '61': 'CAM_SCL', '63': 'CAM_EN',
+            '60': 'CAM_SCL', '61': 'CAM_SDA', '63': 'CAM_EN',
             # 声音（I2S，经滑环到底座）和底座串口
             '10': 'I2S_BCLK', '11': 'I2S_WS', '12': 'MIC_D0', '13': 'MIC_D1', '14': 'SPK_DATA',
             '4': 'TO_BASE', '5': 'FROM_BASE', '2': 'SYNC',
-            # 8 路灯珠数据
+            # 6 路灯珠数据 + 2 个灯珠电源开关（前面两片、后面一片）
             '22': 'LED_D0', '23': 'LED_D1', '24': 'LED_D2', '25': 'LED_D3',
-            '55': 'LED_D4', '56': 'LED_D5', '57': 'LED_D6', '58': 'LED_D7',
+            '55': 'LED_D4', '56': 'LED_D5', '57': 'LED_PWR_F', '58': 'LED_PWR_B',
             '66': 'BOOT'}
     for n in P4_3V3:
         pads[n] = '+3V3'
@@ -275,7 +275,7 @@ def power(B):
     """滑环送上来的 5V → 3.3V（2A）。USB 只用来下载程序，经二极管也能临时供电。"""
     B.place(JST, 'JST_PH_S4B-PH-SM4-TB_1x04-1MP_P2.00mm_Horizontal', 'J1', 'RING PWR', 0.0, 34.0, 180,
             {'1': '+5V', '2': '+5V', '3': 'GND', '4': 'GND'}, '', 'PH2.0 4P 卧贴')
-    B.place(JST, 'JST_SH_SM08B-SRSS-TB_1x08-1MP_P1.00mm_Horizontal', 'J2', 'RING SIG', 16.0, 32.0, 180,
+    B.place(JST, 'JST_SH_SM08B-SRSS-TB_1x08-1MP_P1.00mm_Horizontal', 'J2', 'RING SIG', 22.0, -22.0, 0,
             {'1': 'I2S_BCLK', '2': 'I2S_WS', '3': 'MIC_D0', '4': 'MIC_D1', '5': 'SPK_DATA', '6': 'FROM_BASE', '7': 'TO_BASE',
              '8': 'SYNC'}, '', 'SH1.0 8P 卧贴')
     B.place('Package_TO_SOT_SMD', 'SOT-23-5', 'U1', 'TLV62569', -6.0, 23.0, 0,
@@ -316,14 +316,14 @@ def wifi(B):
     """ESP32-C5 模组：SDIO 4 线接 P4（esp-hosted），CMD 和 4 根数据线必须有 51k 上拉。"""
     pads = {'1': 'GND', '28': 'GND', '29': 'GND', '2': '+3V3', '3': 'C5_EN', '10': 'SD_D0', '9': 'SD_D1', '14': 'SD_D2',
             '13': 'SD_D3', '11': 'SD_CLK', '12': 'SD_CMD', '15': 'C5_BOOT', '24': 'C5_RXD', '25': 'C5_TXD'}
-    B.place_new('ESP32-C5-WROOM-1', 'U5', 'ESP32-C5-WROOM-1-N16R8', C5X, C5Y, 0, pads, '', 'ESP32-C5-WROOM-1-N16R8')
+    B.place_new('ESP32-C5-WROOM-1', 'U5', 'ESP32-C5-WROOM-1-N16R8', C5X, C5Y, 270, pads, '', 'ESP32-C5-WROOM-1-N16R8')
     for i, net in enumerate(('SD_CMD', 'SD_D0', 'SD_D1', 'SD_D2', 'SD_D3')):
         res(B, f'R{20 + i}', '51k', 11.0, -4.0 + i * 1.3, 0, '+3V3', net, '')
     res(B, 'R25', '10k', 11.0, 3.0, 0, '+3V3', 'C5_EN', 'C25744')
     B.place(*C0402, 'C30', '1uF', 11.0, 4.3, 0, {'1': 'C5_EN', '2': 'GND'}, 'C52923', '0402 1µF 16V')
-    res(B, 'R26', '10k', 13.0, 3.6, 90, '+3V3', 'C5_BOOT', 'C25744')
-    cap(B, 'C31', '10uF', 10.5, -24.0, 90, '+3V3')
-    B.place(*C0402, 'C32', '100nF', 9.0, -24.0, 90, {'1': '+3V3', '2': 'GND'}, 'C1525', '0402 100nF 16V')
+    res(B, 'R26', '10k', 11.0, 12.0, 90, '+3V3', 'C5_BOOT', 'C25744')
+    cap(B, 'C31', '10uF', 16.0, -13.0, 0, '+3V3')
+    B.place(*C0402, 'C32', '100nF', 16.0, -15.5, 0, {'1': '+3V3', '2': 'GND'}, 'C1525', '0402 100nF 16V')
 
 
 def camera(B):
@@ -337,23 +337,41 @@ def camera(B):
     B.place(*C0402, 'C33', '100nF', -13.4, -21.0, 90, {'1': '+3V3', '2': 'GND'}, 'C1525', '0402 100nF 16V')
 
 
+# 3 片软板的尾巴从各自竖脊的正下方垂下来，插座必须 120° 一个，放在板边、开口朝外。
+# 板上角度（KiCad 坐标，从 +x 往 +y 转）：第 0 片 180°、第 1 片 300°、第 2 片 60°；
+# 第 0、1 片之间的接缝（伊芙的正前方，摄像头那边）在 240°，即板子左上方。
+FLEX = (('J5', 180.0), ('J6', 300.0), ('J7', 60.0))
+FLEX_R = 37.5
+
+
 def leds(B):
-    """灯珠数据：3.3V → 5V（74HCT245），每路串 33Ω，接到 3 片球面灯珠软板（每片 A、B 两路）。"""
+    """灯珠数据：3.3V → 5V（74HCT245），每路串 33Ω，接到 3 片球面灯珠软板（每片 A、B 两路）。
+    灯珠电源：两个 P 沟道 MOS 开关，前面两片（眼睛在这两片上）一个、后面一片一个。
+    睡着时两个都断开：1830 颗灯珠不亮也要耗 3–5 W，断开后是 0；只亮眼睛时后面那片也可以断开。"""
     B.place('Package_SO', 'TSSOP-20_4.4x6.5mm_P0.65mm', 'U6', '74HCT245', -20.0, -2.0, 0,
             {'1': '+5V', '2': 'LED_D0', '3': 'LED_D1', '4': 'LED_D2', '5': 'LED_D3', '6': 'LED_D4', '7': 'LED_D5',
-             '8': 'LED_D6', '9': 'LED_D7', '10': 'GND', '18': 'LED_Y0', '17': 'LED_Y1', '16': 'LED_Y2', '15': 'LED_Y3',
-             '14': 'LED_Y4', '13': 'LED_Y5', '12': 'LED_Y6', '11': 'LED_Y7', '19': 'GND', '20': '+5V'}, '', '74HCT245PW')
+             '8': 'GND', '9': 'GND', '10': 'GND', '18': 'LED_Y0', '17': 'LED_Y1', '16': 'LED_Y2', '15': 'LED_Y3',
+             '14': 'LED_Y4', '13': 'LED_Y5', '19': 'GND', '20': '+5V'}, '', '74HCT245PW')
     B.place(*C0402, 'C34', '100nF', -20.0, -6.2, 0, {'1': '+5V', '2': 'GND'}, 'C1525', '0402 100nF 16V')
-    for i in range(6):                             # 用前 6 路（3 片软板 × A、B 两路），后 2 路备用
+    for i in range(6):                             # 3 片球面灯珠软板 × A、B 两路
         res(B, f'R{30 + i}', '33', -25.5 - (i % 2) * 2.2, -4.0 + (i // 2) * 1.6, 0, f'LED_Y{i}', f'LED_O{i}', 'C25105')
-    # 3 片球面灯珠软板的尾巴插在这里（FPC 1.0 mm 6P，下接触）：地、B、A、5V、5V、地
-    for k, (ref, x, y, rot) in enumerate((('J5', -37.5, 0.0, 270), ('J6', 37.5, -8.0, 90), ('J7', 37.5, 8.0, 90))):
-        B.place('Connector_FFC-FPC', 'TE_84953-6_1x06-1MP_P1.0mm_Horizontal', ref, f'LED FLEX {k + 1}', x, y, rot,
-                {'1': 'GND', '2': f'LED_O{2 * k + 1}', '3': f'LED_O{2 * k}', '4': '+5V', '5': '+5V', '6': 'GND'}, '',
+    # 插座（FPC 1.0 mm 6P，下接触）：地、B、A、5V、5V、地
+    for k, (ref, a) in enumerate(FLEX):
+        x, y = FLEX_R * math.cos(math.radians(a)), FLEX_R * math.sin(math.radians(a))
+        pwr = 'LED5V_F' if k < 2 else 'LED5V_B'
+        B.place('Connector_FFC-FPC', 'TE_84953-6_1x06-1MP_P1.0mm_Horizontal', ref, f'LED FLEX {k}', x, y, (90 - a) % 360,
+                {'1': 'GND', '2': f'LED_O{2 * k + 1}', '3': f'LED_O{2 * k}', '4': pwr, '5': pwr, '6': 'GND'}, '',
                 'FPC 1.0mm 6P 卧贴下接')
-    cap(B, 'C35', '22uF', -29.0, -9.0, 0, '+5V')
-    cap(B, 'C36', '22uF', -25.0, -9.0, 0, '+5V')
-    cap(B, 'C37', '22uF', 32.0, 14.0, 90, '+5V')
+    # 灯珠电源开关：P4 输出高 → 2N7002 导通 → 把 AO3401A 的栅极拉低 → 5V 接通；P4 不管（上电、复位）时默认断开
+    for q, (net, en, x, y) in enumerate((('LED5V_F', 'LED_PWR_F', -27.0, -14.0), ('LED5V_B', 'LED_PWR_B', 15.5, 14.0))):
+        g = f'LED_G{q}'
+        B.place('Package_TO_SOT_SMD', 'SOT-23', f'Q{1 + 2 * q}', 'AO3401A', x, y, 0, {'1': g, '2': '+5V', '3': net}, '', 'AO3401A')
+        B.place('Package_TO_SOT_SMD', 'SOT-23', f'Q{2 + 2 * q}', '2N7002', x + 4.0, y, 0, {'1': en, '2': 'GND', '3': g}, '', '2N7002')
+        res(B, f'R{40 + 2 * q}', '100k', x, y + 2.6, 0, '+5V', g, 'C25741')
+        res(B, f'R{41 + 2 * q}', '100k', x + 4.0, y + 2.6, 0, en, 'GND', 'C25741')
+    cap(B, 'C35', '22uF', -29.0, -9.0, 0, 'LED5V_F')
+    cap(B, 'C36', '22uF', -25.0, -9.0, 0, 'LED5V_F')
+    cap(B, 'C37', '22uF', 23.0, 20.0, 90, 'LED5V_B')
 
 
 def fanout(B):
@@ -431,12 +449,12 @@ def fanout(B):
             print('fanout 失败：', ref, p.GetNumber(), net)
 
 
-POWER_NETS = {'+5V': 0.6, 'SW33': 0.6, 'SW_HP': 0.5, 'VDD_HP': 0.4, 'VBUS': 0.3, 'VDD_PSRAM': 0.25, 'VDD_FLASH': 0.25,
+POWER_NETS = {'+5V': 0.6, 'LED5V_F': 0.6, 'LED5V_B': 0.5, 'SW33': 0.6, 'SW_HP': 0.5, 'VDD_HP': 0.4, 'VBUS': 0.3, 'VDD_PSRAM': 0.25, 'VDD_FLASH': 0.25,
               'VDD_MIPI': 0.25}
 
 
-HOLES = [(40.0 * math.cos(math.radians(a)), 40.0 * math.sin(math.radians(a))) for a in (-125, 30, 120)]
-ANTENNA = [(C5X - 9.5, C5Y - 14.5), (C5X + 10.0, C5Y - 14.5), (C5X + 10.0, C5Y - 6.9), (C5X - 9.5, C5Y - 6.9)]
+HOLES = [(40.0 * math.cos(math.radians(a)), 40.0 * math.sin(math.radians(a))) for a in (-125, 25, 120)]
+ANTENNA = [(C5X + 6.9, C5Y - 9.5), (C5X + 14.5, C5Y - 9.5), (C5X + 14.5, C5Y + 10.0), (C5X + 6.9, C5Y + 10.0)]   # 模组转了 270°
 
 
 def main():
