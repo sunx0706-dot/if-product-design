@@ -22,10 +22,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   <canvas id="film" width="1920" height="1080" aria-label="伊芙 IF 宣传片"></canvas>
   <div class="ctl">
     <button type="button" id="play">播放（有声音）</button>
-    <input type="range" id="scrub" min="0" max="141" step="0.05" value="0" aria-label="时间">
-    <span class="tc" id="tc">0.0 / 141 s</span>
+    <input type="range" id="scrub" min="0" max="125" step="0.05" value="0" aria-label="时间">
+    <span class="tc" id="tc">0.0 / 125 s</span>
   </div>
-  <p class="note">整段约 2 分 20 秒全部由代码生成（开场「圆的进化」+ 产品介绍）：球上每颗灯的颜色来自真正的固件（开机、氛围灯、音乐、关机那几段），表情由同一个表情引擎实时算，配乐也是代码合成的。</p>
+  <p class="note">整段约 2 分钟全部由代码生成（开场「每一个圆」+ 产品介绍）：球上每颗灯的颜色来自真正的固件（开机、氛围灯、音乐、关机那几段），表情由同一个表情引擎实时算，配乐也是代码合成的。</p>
 </div>
 <script>/*FACE_ENGINE*/</script>
 <script>window.FACE_DATA = /*FACE_DATA*/;</script>
@@ -74,276 +74,374 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     S.engine.talk(Math.max(0, Math.min(255, Math.round(v * 255 * (Math.sin(k * 0.004) > -0.6 ? 1 : 0)))));
   }
 
-  // ================= 开场：圆的进化 =================
-  // 同一个圆一直在画面正中间，跟着人类的历史变：太阳 → 月亮 → 陶轮 → 车轮 → 钟 → 透镜 → 地球 → 晶圆 → 神经网络 → 伊芙。
-  // 画风：暖白纸面 + 细颗粒，墨线一笔一笔画出来，只用一种陶土色点缀；最后一刻才出现伊芙的青色眼睛。
-  const OPEN = 43.5;                                 // 开场多长（秒），之后接产品部分（从开机开始）
-  const PAPER = '#efebe3', INK = '#2b2622', CLAY = '#c8643c', CX = 960, CY = 460, RR = 300;
-  const ERA = 4.0, ERA0 = 0.6;                       // 每个时代 4 秒
-  const ERAS = [
-    ['最早的圆，挂在天上。', 'The first circle hung in the sky.'],
-    ['它圆了又缺，我们学会了数日子。', 'It waxed and waned. We learned to count the days.'],
-    ['我们用泥土转出圆，盛下了粮食。', 'We spun clay into circles, and kept our harvest.'],
-    ['圆滚了起来，远方变近了。', 'The circle rolled, and the far became near.'],
-    ['我们把时间，也装进了圆里。', 'We folded time into a circle.'],
-    ['透过一片圆，看见更远的星。', 'Through a circle of glass, we saw farther stars.'],
-    ['后来，我们第一次看见了自己所在的圆。', 'Then, for the first time, we saw the circle we live on.'],
-    ['我们把思考，刻进了一枚圆。', 'We etched thought into a circle.'],
-    ['它开始学着，理解我们。', 'And it began to understand us.'],
+  // ================= 开场：每一个圆 =================
+  // 结构：每个镜头都是同一个构图——画面下方一个大圆的上沿（弧线永远在同一个位置），圆里是不同时代的「圆」的微距质感，
+  // 一秒一切；白色衬线字压在弧线上方，一句话分几段、跨着好几个镜头慢慢说完。
+  // 从地球的地平线开始 → 太阳、月亮、火 → 陶器、车轮、星盘 → 钟、透镜、蓝图 → 唱片、地球、晶圆 → 电路、神经网络、细胞
+  // → 回到夜空和地平线 → 地平线升起来，变成伊芙的球，睁开眼睛。
+  const OPEN = 27.5;
+  const AX = 960, ATOP = 640, AR = 1150;              // 弧：圆心在 (960, 640 + 1150)，上沿在 y = 640
+  const LW = 640, LH = 360, LS = 3;                   // 质感先按 1/3 分辨率算好（放大时自然柔一点，像微距镜头）
+  const SHOT0 = 3.2, SHOT = 1.0;                      // 第一个镜头（地平线）3.2 秒，之后每个 1 秒
+  const CHUNKS = [
+    ['从一束光开始', 'It began with light.'],
+    ['我们让它转动', 'We set it turning.'],
+    ['用它丈量世界', 'We measured the world with it.'],
+    ['把记忆刻进它', 'We etched our memory into it.'],
+    ['直到它学会理解', 'Until it learned to understand.'],
   ];
-  const FINALE = ERA0 + ERA * ERAS.length;           // 36.6 秒：所有的圆收成伊芙
-  // 纸面颗粒（只算一次）
-  const grain = document.createElement('canvas');
-  grain.width = grain.height = 256;
+  const FINAL = SHOT0 + SHOT * 15;                    // 18.2 秒：回到夜空
+
+  // ---- 噪声（做各种质感用） ----
+  function hash(x, y, s) {
+    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  }
+  function vnoise(x, y, s) {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, y, s, o = 4) { let v = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i < o; i++) { v += a * vnoise(x * f, y * f, s + i * 17); n += a; f *= 2; a *= 0.5; } return v / n; }
+  const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+  function hsv(h, s, v) {
+    const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return [f(5) * 255, f(3) * 255, f(1) * 255];
+  }
+  function stars(x, y, seed, dens = 0.0025) {      // 背景里的星星
+    const gx = Math.floor(x / 3), gy = Math.floor(y / 3), h = hash(gx, gy, seed);
+    return h < dens ? 120 + 135 * hash(gx, gy, seed + 1) : 0;
+  }
+
+  // ---- 十五个镜头：bg = 弧线上面的背景，disk = 圆里面（d = 离弧线多深，a = 绕圆心的角度），deco = 叠上去的线条 ----
+  const R5 = rng(5), CRATERS = [...Array(26)].map(() => [AX + (R5() - 0.5) * 1800, ATOP + R5() * 420, 12 + R5() * 60]);
+  const R6 = rng(9), SPOTS = [[820, 760, 16], [1110, 700, 9], [1180, 735, 6], [690, 820, 11]];
+  const R7 = rng(21), CELLS = [...Array(300)].map(() => [R7() * 1920, ATOP - 40 + R7() * 460]);
+  const R8 = rng(33), NODES = [...Array(70)].map(() => [R8() * 1920, ATOP + 30 + R8() * 400]);
+  const SHOTS = [
+    { // 太阳：橙色的米粒组织、边缘变暗、几个黑子
+      bg: (x, y, d) => { const g = Math.exp(Math.min(0, d) / 26); return [8 + 230 * g, 5 + 90 * g, 8 + 20 * g]; },
+      disk: (x, y, d) => {
+        const limb = clamp01(d / 260), gr = fbm(x / 9, y / 9, 2, 3);
+        let c = mix([150, 45, 8], [255, 175, 50], 0.35 + 0.45 * limb + 0.25 * (gr - 0.5));
+        for (const [sx, sy, r] of SPOTS) { const q = Math.hypot(x - sx, y - sy) / r; if (q < 2.2) c = mix(c, [40, 12, 4], clamp01(1.3 - q * 0.6)); }
+        return c;
+      } },
+    { // 月亮：灰色的月面和环形山
+      bg: (x, y) => { const s = stars(x, y, 3); return [s * 0.8, s * 0.8, s]; },
+      disk: (x, y, d) => {
+        let g = 70 + 110 * (0.6 * fbm(x / 70, y / 70, 3) + 0.4 * fbm(x / 12, y / 12, 4, 3)) * (0.75 + 0.25 * clamp01(d / 200));
+        for (const [cx, cy, r] of CRATERS) { const q = Math.hypot(x - cx, y - cy) / r; if (q < 1.15) g += q < 0.92 ? -26 * (1 - q) : 34 * (1 - Math.abs(q - 1) * 7); }
+        return [g, g, g * 1.04];
+      } },
+    { // 火：烧黑的木炭，裂缝里透出火光
+      bg: (x, y, d) => { const g = Math.exp(Math.min(0, d) / 40) * (0.6 + 0.4 * fbm(x / 40, y / 30, 8)); return [20 + 160 * g, 8 + 50 * g, 6]; },
+      disk: (x, y) => { const rid = 1 - Math.abs(2 * fbm(x / 34, y / 34, 5) - 1), k = Math.pow(rid, 7); return mix([18, 13, 12], [255, 120, 30], k * 1.3); } },
+    { // 陶器：赤陶的口沿，一圈回纹
+      bg: () => [14, 11, 10],
+      disk: (x, y) => { const n = fbm(x / 16, y / 16, 6); const c = mix([150, 70, 44], [205, 112, 76], n); return hash(x >> 1, y >> 1, 7) < 0.02 ? mix(c, [60, 30, 20], 0.6) : c; },
+      deco: () => meander() },
+    { // 车轮：木纹、辐条、铁箍
+      light: true,
+      bg: (x, y) => mix([196, 210, 222], [232, 236, 238], y / 640),
+      disk: (x, y, d, a) => { const r = Math.sin(d / 5 + 9 * fbm(a * 400, d / 60, 11)) * 0.5 + 0.5; return mix([112, 66, 34], [178, 120, 72], r * 0.8 + 0.2 * fbm(x / 8, y / 8, 12, 2)); },
+      deco: () => { spokes(); arcStroke(0, 22, '#2b2622', 1); arcStroke(-10, 3, 'rgba(255,255,255,0.35)', 1); } },
+    { // 星盘：黄铜，刻着一圈圈刻度
+      bg: (x, y) => { const s = stars(x, y, 4, 0.0015); return [14 + s * 0.6, 20 + s * 0.6, 40 + s * 0.6]; },
+      disk: (x, y, d, a) => { const b = fbm(a * 900, d / 3, 13, 3); return mix([150, 110, 45], [236, 196, 110], 0.4 + 0.5 * b * (1 - clamp01(d / 500) * 0.4)); },
+      deco: () => { for (const dd of [28, 74, 150, 230]) arcStroke(dd, 2, 'rgba(60,40,10,0.75)', 1); ticks(28, 74, 2, 'rgba(60,40,10,0.8)', 10); } },
+    { // 钟：象牙白的表盘、刻度、罗马数字
+      light: true,
+      bg: (x, y) => mix([228, 222, 210], [240, 236, 226], y / 640),
+      disk: (x, y) => { const n = fbm(x / 30, y / 30, 14, 3); return [244 - 10 * n, 238 - 10 * n, 226 - 12 * n]; },
+      deco: () => { ticks(14, 40, 6, '#2b2622', 30, 5); numerals(); arcStroke(0, 6, '#b49860', 1); } },
+    { // 透镜：深蓝的玻璃里是星空，一道反光
+      bg: () => [6, 6, 8],
+      disk: (x, y, d) => { const s = stars(x, y, 15, 0.006); const k = clamp01(d / 400); return [10 + 20 * k + s, 18 + 30 * k + s, 52 + 60 * k + s]; },
+      deco: () => { arcStroke(6, 14, '#0b0b0d', 1); arcStroke(-2, 2, 'rgba(220,230,255,0.7)', 1); glint(); } },
+    { // 蓝图：蓝底上的白色粉笔线
+      bg: () => [44, 92, 156],
+      disk: (x, y) => { const n = fbm(x / 50, y / 50, 16, 3); return [38 + 8 * n, 82 + 8 * n, 144 + 8 * n]; },
+      deco: () => chalk() },
+    { // 唱片：品红背景、黑胶上的一圈圈纹路和反光
+      bg: (x, y) => mix([150, 38, 108], [190, 60, 140], fbm(x / 200, y / 200, 17, 2)),
+      disk: (x, y, d, a) => { const gro = 0.5 + 0.5 * Math.sin(d * 1.9), sh = Math.exp(-Math.pow((a + 0.32) / 0.07, 2)) + 0.6 * Math.exp(-Math.pow((a - 0.25) / 0.05, 2)); const v = 10 + 8 * gro + 110 * sh * (0.6 + 0.4 * gro); return [v, v, v * 1.05]; } },
+    { // 地球：蓝色的海、陆地、云，边上一圈大气
+      bg: (x, y, d) => { const s = stars(x, y, 18); const g = Math.exp(Math.min(0, d) / 14); return [s * 0.8 + 60 * g, s * 0.8 + 150 * g, s + 255 * g]; },
+      disk: (x, y, d) => {
+        const land = fbm(x / 110, y / 110, 19), cl = fbm(x / 45 + 3, y / 30, 20);
+        let c = land > 0.56 ? mix([70, 104, 58], [150, 128, 88], fbm(x / 20, y / 20, 21, 2)) : mix([14, 48, 112], [30, 84, 150], fbm(x / 60, y / 60, 22));
+        if (cl > 0.55) c = mix(c, [245, 248, 252], clamp01((cl - 0.55) * 4));
+        return mix([90, 160, 255], c, clamp01(d / 30));
+      } },
+    { // 晶圆：一格格芯片，彩虹一样的反光
+      bg: () => [5, 5, 7],
+      disk: (x, y, d, a) => { const c = hsv((((a * 520 + d * 0.7 + 140 * fbm(x / 120, y / 120, 23)) % 360) + 360) % 360, 0.55, 0.85); const gl = (x % 36 < 2.5 || y % 36 < 2.5) ? 0.35 : 1; return c.map(v => v * gl); } },
+    { // 电路板：绿色的板子、金色的走线
+      bg: () => [6, 24, 16],
+      disk: (x, y) => { const n = fbm(x / 14, y / 14, 24, 3); return [16 + 20 * n, 82 + 30 * n, 46 + 20 * n]; },
+      deco: () => traces() },
+    { // 神经网络：深色里一颗颗节点连起来，有光在走
+      bg: () => [4, 5, 9],
+      disk: (x, y, d) => { const n = fbm(x / 80, y / 80, 25); return [8 + 10 * n, 12 + 14 * n, 26 + 26 * n]; },
+      deco: u => neural(u) },
+    { // 细胞：绿色的植物细胞
+      light: true,
+      bg: () => [238, 232, 214],
+      disk: (x, y) => {
+        let d1 = 1e9, d2 = 1e9;
+        for (const [cx, cy] of CELLS) { const q = (x - cx) * (x - cx) + (y - cy) * (y - cy); if (q < d1) { d2 = d1; d1 = q; } else if (q < d2) d2 = q; }
+        const wall = Math.sqrt(d2) - Math.sqrt(d1);
+        if (wall < 4) return [26, 78, 46];
+        const k = clamp01(Math.sqrt(d1) / 40), dots = fbm(x / 5, y / 5, 26, 2) > 0.7 ? 0.5 : 0;
+        return mix(mix([150, 205, 150], [96, 168, 110], k), [40, 120, 70], dots);
+      } },
+  ];
+
+  // ---- 弧线上的线条装饰（整幅分辨率画，跟着镜头一起推） ----
+  function arcPath(dd) { fx.beginPath(); fx.arc(AX, ATOP + AR, AR - dd, Math.PI, 2 * Math.PI); }
+  function arcStroke(dd, w, col, a) { fx.save(); fx.globalAlpha = a; fx.strokeStyle = col; fx.lineWidth = w; arcPath(dd); fx.stroke(); fx.restore(); }
+  function polar(dd, ang) { return [AX + Math.cos(ang) * (AR - dd), ATOP + AR + Math.sin(ang) * (AR - dd)]; }
+  function ticks(d0, d1, stepDeg, col, bigEvery = 0, bigW = 3) {
+    fx.save(); fx.strokeStyle = col;
+    for (let k = 0, deg = 220; deg <= 320; deg += stepDeg / 10, k++) {
+      const ang = deg * Math.PI / 180, big = bigEvery && k % Math.round(bigEvery / (stepDeg / 10) * (stepDeg / 10)) === 0;
+      fx.lineWidth = big ? bigW : 1.4;
+      const [x0, y0] = polar(d0, ang), [x1, y1] = polar(big ? d1 + 20 : d1, ang);
+      fx.beginPath(); fx.moveTo(x0, y0); fx.lineTo(x1, y1); fx.stroke();
+    }
+    fx.restore();
+  }
+  function numerals() {
+    fx.save(); fx.fillStyle = '#2b2622'; fx.font = '400 54px "Noto Serif SC", Georgia, serif'; fx.textAlign = 'center'; fx.textBaseline = 'middle';
+    [['X', -60], ['XI', -30], ['XII', 0], ['I', 30], ['II', 60]].forEach(([s, off]) => {
+      const ang = (270 + off * 0.42) * Math.PI / 180, [x, y] = polar(110, ang);
+      fx.save(); fx.translate(x, y); fx.rotate(ang + Math.PI / 2); fx.fillText(s, 0, 0); fx.restore();
+    });
+    fx.restore();
+  }
+  function spokes() {
+    fx.save();
+    for (let deg = 222; deg <= 318; deg += 12) {
+      const ang = deg * Math.PI / 180, [x0, y0] = polar(30, ang), [x1, y1] = polar(700, ang);
+      fx.strokeStyle = '#5a3418'; fx.lineWidth = 34; fx.beginPath(); fx.moveTo(x0, y0); fx.lineTo(x1, y1); fx.stroke();
+      fx.strokeStyle = 'rgba(230,180,120,0.35)'; fx.lineWidth = 6; fx.beginPath(); fx.moveTo(x0 - 8, y0); fx.lineTo(x1 - 8, y1); fx.stroke();
+    }
+    fx.restore();
+  }
+  function meander() {                               // 回纹：沿着口沿下面一圈
+    fx.save(); fx.strokeStyle = '#2a1a12'; fx.lineWidth = 7; fx.lineJoin = 'miter';
+    arcStroke(26, 5, '#2a1a12', 0.9); arcStroke(108, 5, '#2a1a12', 0.9);
+    const unit = 64;
+    for (let s = -900; s < 900; s += unit) {
+      const ang = 1.5 * Math.PI + s / (AR - 67);
+      const [x, y] = polar(67, ang);
+      fx.save(); fx.translate(x, y); fx.rotate(ang + Math.PI / 2);
+      const p = [[-28, 26], [-28, -26], [22, -26], [22, 14], [-12, 14], [-12, -10], [8, -10]];
+      fx.beginPath(); p.forEach(([px, py], i) => (i ? fx.lineTo(px, py) : fx.moveTo(px, py))); fx.stroke();
+      fx.restore();
+    }
+    fx.restore();
+  }
+  function glint() {
+    fx.save(); arcPath(0); fx.clip();
+    const g = fx.createLinearGradient(700, 600, 1100, 1000);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(200,220,255,0.18)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    fx.fillStyle = g; fx.fillRect(0, 0, 1920, 1080); fx.restore();
+  }
+  function chalk() {                                 // 粉笔线：一条线画好几遍、每遍抖一点
+    const R = rng(77);
+    const lines = [];
+    for (const dd of [0, 70, 170]) for (let deg = 200; deg < 340; deg += 3) lines.push([polar(dd, deg * Math.PI / 180), polar(dd, (deg + 3) * Math.PI / 180)]);
+    for (let deg = 228; deg <= 312; deg += 7) lines.push([polar(-10, deg * Math.PI / 180), polar(340, deg * Math.PI / 180)]);
+    for (let k = 0; k < 7; k++) { const x0 = R() * 1920, y0 = R() * 300; lines.push([[x0, y0], [x0 + (R() - 0.5) * 900, y0 + 300 + R() * 400]]); }
+    fx.save(); fx.strokeStyle = 'rgba(245,248,255,0.85)'; fx.lineCap = 'round';
+    for (const [[x0, y0], [x1, y1]] of lines) for (let p = 0; p < 2; p++) {
+      fx.lineWidth = 2.2 - p; fx.beginPath(); fx.moveTo(x0 + (R() - 0.5) * 3, y0 + (R() - 0.5) * 3); fx.lineTo(x1 + (R() - 0.5) * 3, y1 + (R() - 0.5) * 3); fx.stroke();
+    }
+    fx.restore();
+  }
+  function traces() {
+    const R = rng(55);
+    fx.save(); arcPath(0); fx.clip();
+    fx.strokeStyle = '#d4af5a'; fx.fillStyle = '#d4af5a'; fx.lineWidth = 7; fx.lineJoin = 'round';
+    for (let k = 0; k < 38; k++) {
+      let x = R() * 1920, y = ATOP + 20 + R() * 420;
+      fx.beginPath(); fx.moveTo(x, y);
+      for (let s = 0; s < 3; s++) { if (s % 2) y += (R() - 0.3) * 160; else x += (R() - 0.5) * 360; fx.lineTo(x, y); }
+      fx.stroke(); fx.beginPath(); fx.arc(x, y, 12, 0, Math.PI * 2); fx.fill();
+    }
+    fx.restore();
+  }
+  function neural(u) {
+    fx.save(); arcPath(0); fx.clip();
+    fx.lineWidth = 1.5;
+    NODES.forEach(([x, y], i) => NODES.forEach(([x2, y2], j) => {
+      if (j <= i || Math.hypot(x - x2, y - y2) > 260) return;
+      fx.strokeStyle = 'rgba(120,170,220,0.25)'; fx.beginPath(); fx.moveTo(x, y); fx.lineTo(x2, y2); fx.stroke();
+      const q = (u * 1.3 + (i * 7 + j) * 0.13) % 1;
+      fx.fillStyle = (i + j) % 3 ? 'rgba(86,222,255,0.9)' : 'rgba(255,150,80,0.9)';
+      fx.beginPath(); fx.arc(x + (x2 - x) * q, y + (y2 - y) * q, 3, 0, Math.PI * 2); fx.fill();
+    }));
+    NODES.forEach(([x, y]) => { fx.fillStyle = '#cfe8ff'; fx.beginPath(); fx.arc(x, y, 6, 0, Math.PI * 2); fx.fill(); });
+    fx.restore();
+  }
+
+  // ---- 把每个镜头的质感算好存起来（第一次用到时算） ----
+  const shotCache = [];
+  function shotImages(i) {
+    if (shotCache[i]) return shotCache[i];
+    const sh = SHOTS[i], bg = document.createElement('canvas'), dk = document.createElement('canvas');
+    bg.width = dk.width = LW; bg.height = dk.height = LH;
+    const bi = bg.getContext('2d').createImageData(LW, LH), di = dk.getContext('2d').createImageData(LW, LH);
+    for (let Y = 0; Y < LH; Y++) for (let X = 0; X < LW; X++) {
+      const x = X * LS + 1, y = Y * LS + 1, dx = x - AX, dy = y - (ATOP + AR);
+      const d = AR - Math.hypot(dx, dy), a = Math.atan2(dx, -dy), o = (Y * LW + X) * 4;
+      const b = sh.bg(x, y, d, a);
+      bi.data[o] = b[0]; bi.data[o + 1] = b[1]; bi.data[o + 2] = b[2]; bi.data[o + 3] = 255;
+      if (d > -6) { const c = sh.disk(x, y, Math.max(0, d), a); di.data[o] = c[0]; di.data[o + 1] = c[1]; di.data[o + 2] = c[2]; di.data[o + 3] = 255; }
+    }
+    bg.getContext('2d').putImageData(bi, 0, 0); dk.getContext('2d').putImageData(di, 0, 0);
+    return (shotCache[i] = { bg, dk });
+  }
+  function drawShot(i, u) {
+    const { bg, dk } = shotImages(i), sh = SHOTS[i];
+    const s = 1 + 0.045 * u, rise = -18 * u;          // 每个镜头都慢慢推近、弧线往上走一点
+    fx.save();
+    fx.translate(AX, ATOP + rise); fx.scale(s, s); fx.translate(-AX, -ATOP);
+    fx.imageSmoothingQuality = 'high';
+    fx.drawImage(bg, 0, 0, 1920, 1080);
+    fx.save(); arcPath(0); fx.clip(); fx.drawImage(dk, 0, 0, 1920, 1080); fx.restore();
+    if (sh.deco) sh.deco(u);
+    arcStroke(0, 2, sh.light ? 'rgba(60,50,40,0.35)' : 'rgba(255,255,255,0.22)', 1);   // 弧线上一道细细的反光
+    fx.restore();
+    const vg = fx.createRadialGradient(960, 560, 520, 960, 560, 1250);   // 四角压暗一点，像电影镜头
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)');
+    fx.fillStyle = vg; fx.fillRect(0, 0, 1920, 1080);
+    filmGrain(0.5);
+  }
+  const filmNoise = document.createElement('canvas');
+  filmNoise.width = filmNoise.height = 256;
   {
-    const g = grain.getContext('2d'), im = g.createImageData(256, 256);
-    let s = 7;
-    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < im.data.length; i += 4) { const v = 120 + rnd() * 135; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 22; }
+    const g = filmNoise.getContext('2d'), im = g.createImageData(256, 256), R = rng(3);
+    for (let i = 0; i < im.data.length; i += 4) { const v = R() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 18; }
     g.putImageData(im, 0, 0);
   }
-  function paper(dark = 0) {
-    fx.fillStyle = PAPER; fx.fillRect(0, 0, 1920, 1080);
-    const v = fx.createRadialGradient(CX, CY, 300, CX, CY, 1150);
-    v.addColorStop(0, 'rgba(255,252,245,0.35)'); v.addColorStop(1, 'rgba(120,100,80,0.18)');
-    fx.fillStyle = v; fx.fillRect(0, 0, 1920, 1080);
-    if (dark > 0) { fx.fillStyle = `rgba(14,13,12,${dark})`; fx.fillRect(0, 0, 1920, 1080); }
+  function filmGrain(a) {                            // 胶片颗粒：每帧换个位置
+    fx.save(); fx.globalAlpha = a; fx.translate(-Math.floor(Math.random() * 256), -Math.floor(Math.random() * 256));
+    fx.fillStyle = fx.createPattern(filmNoise, 'repeat'); fx.fillRect(0, 0, 1920 + 256, 1080 + 256); fx.restore();
   }
-  function grainOver(a = 1) { fx.save(); fx.globalAlpha = a; fx.fillStyle = fx.createPattern(grain, 'repeat'); fx.fillRect(0, 0, 1920, 1080); fx.restore(); }
-  // 手画的线：给一串点，只画前面 p（0–1）那一段；圆稍微有点不规则，像手画的
-  function ink(pts, p = 1, w = 3, col = INK, alpha = 0.9) {
-    const n = Math.max(2, Math.floor(pts.length * Math.max(0, Math.min(1, p))));
-    if (p <= 0) return;
-    fx.save(); fx.globalAlpha = alpha; fx.strokeStyle = col; fx.lineWidth = w; fx.lineCap = fx.lineJoin = 'round';
-    fx.beginPath(); fx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < n; i++) fx.lineTo(pts[i][0], pts[i][1]);
-    fx.stroke(); fx.restore();
-  }
-  function ring(cx, cy, r, seed = 1, a0 = -Math.PI / 2, wob = 0.006, n = 180) {
-    const pts = [];
-    for (let i = 0; i <= n; i++) {
-      const a = a0 + 2 * Math.PI * i / n;
-      const k = 1 + wob * Math.sin(3 * a + seed) + wob * 0.6 * Math.sin(7 * a + seed * 2.1);
-      pts.push([cx + Math.cos(a) * r * k, cy + Math.sin(a) * r * k]);
-    }
-    return pts;
-  }
-  const draw = (t, a, d = 1.2) => ease((t - a) / d);  // 一笔从 a 秒开始、d 秒画完
-  function disk(cx, cy, r, fill, alpha = 1) { fx.save(); fx.globalAlpha = alpha; fx.fillStyle = fill; fx.beginPath(); fx.arc(cx, cy, r, 0, Math.PI * 2); fx.fill(); fx.restore(); }
 
-  // ----- 九个时代：u = 这一段里的第几秒 -----
-  const ERA_DRAW = [
-    function sun(u) {                                // 太阳从地平线升起
-      const rise = ease(u / 2.6), y = CY + 120 - 150 * rise;
-      fx.save(); fx.beginPath(); fx.rect(0, 0, 1920, CY + 120); fx.clip();
-      const g = fx.createRadialGradient(CX, y, RR * 0.2, CX, y, RR * 1.6);
-      g.addColorStop(0, 'rgba(200,100,60,0.22)'); g.addColorStop(1, 'rgba(200,100,60,0)');
-      fx.fillStyle = g; fx.fillRect(0, 0, 1920, 1080);
-      disk(CX, y, RR * 0.62, CLAY, 0.92);
-      fx.restore();
-      const hz = []; for (let k = 0; k <= 120; k++) hz.push([CX - 760 + 1520 * k / 120, CY + 120 + Math.sin(k * 0.7) * 0.8]);
-      ink(hz, draw(u, 0, 1.4), 2.5);                  // 地平线
-    },
-    function moon(u) {                               // 月亮：从月牙到满月
-      const ph = ease(u / 3.2);
-      const r = RR * 0.62;
-      disk(CX, CY, r, '#f7f3ea');
-      fx.save(); fx.beginPath(); fx.arc(CX, CY, r, 0, Math.PI * 2); fx.clip();
-      fx.fillStyle = 'rgba(43,38,34,0.85)';
-      fx.beginPath(); fx.arc(CX - r * 2.05 * (1 - ph) + r * 0.0, CY, r * 1.02, 0, Math.PI * 2); fx.fill();
-      fx.restore();
-      ink(ring(CX, CY, r, 2), draw(u, 0, 1.4), 2.5);
-      for (let i = 0; i < 5; i++) disk(CX - 520 + i * 260, CY + 330, 9, INK, ease((u - 0.4 - i * 0.35) / 0.4) * 0.8);   // 下面数日子的小点
-    },
-    function clay(u) {                               // 陶轮：俯看一圈圈泥坯在转
-      const spin = u * 2.4;
-      disk(CX, CY, RR * 0.82, '#d9b49a', draw(u, 0, 0.8) * 0.9);
-      for (let k = 0; k < 7; k++) {
-        const r = RR * (0.18 + k * 0.1);
-        ink(ring(CX, CY, r, k + spin * 0.3, spin + k, 0.012), draw(u, 0.1 + k * 0.12, 1.0), 2, k % 2 ? CLAY : INK, 0.7);
-      }
-      ink(ring(CX, CY, RR * 0.82, 3), draw(u, 0, 1.2), 3);
-    },
-    function wheel(u) {                              // 车轮：辐条在转，地面往后走
-      const rot = u * 1.8, r = RR * 0.78;
-      ink(ring(CX, CY, r, 4), draw(u, 0, 1.0), 6);
-      ink(ring(CX, CY, r * 0.86, 5), draw(u, 0.2, 1.0), 2);
-      disk(CX, CY, r * 0.13, INK, draw(u, 0.4, 0.5) * 0.85);
-      for (let i = 0; i < 8; i++) {
-        const a = rot + i * Math.PI / 4;
-        ink([[CX + Math.cos(a) * r * 0.13, CY + Math.sin(a) * r * 0.13], [CX + Math.cos(a) * r * 0.86, CY + Math.sin(a) * r * 0.86]], draw(u, 0.5 + i * 0.06, 0.4), 3);
-      }
-      const gy = CY + r + 4, off = (u * 140) % 60;
-      const ground = []; for (let x = -800; x <= 800; x += 8) ground.push([CX + x, gy + Math.sin(x * 0.05) * 0.8]);
-      ink(ground, draw(u, 0, 1.0), 2.5);
-      for (let x = -780; x < 780; x += 60) ink([[CX + x - off, gy + 14], [CX + x - off - 14, gy + 26]], draw(u, 0.6, 0.5), 2, INK, 0.5);
-    },
-    function clock(u) {                              // 钟：刻度画出来，指针越走越快
-      const r = RR * 0.78;
-      ink(ring(CX, CY, r, 6), draw(u, 0, 1.0), 4);
-      for (let i = 0; i < 60; i++) {
-        const a = i * Math.PI / 30, L = i % 5 ? 0.04 : 0.1;
-        ink([[CX + Math.cos(a) * r * (0.92 - L), CY + Math.sin(a) * r * (0.92 - L)], [CX + Math.cos(a) * r * 0.92, CY + Math.sin(a) * r * 0.92]],
-            draw(u, 0.3 + i * 0.012, 0.2), i % 5 ? 1.5 : 3.5);
-      }
-      const sp = u * u * 0.9, hm = -Math.PI / 2 + sp, mm = -Math.PI / 2 + sp * 12;
-      const show = draw(u, 1.0, 0.5);
-      ink([[CX, CY], [CX + Math.cos(hm) * r * 0.45, CY + Math.sin(hm) * r * 0.45]], show, 6);
-      ink([[CX, CY], [CX + Math.cos(mm) * r * 0.7, CY + Math.sin(mm) * r * 0.7]], show, 3.5);
-      ink([[CX, CY], [CX + Math.cos(mm * 3) * r * 0.78, CY + Math.sin(mm * 3) * r * 0.78]], show, 1.5, CLAY);
-      disk(CX, CY, 8, INK, show);
-    },
-    function lens(u) {                               // 透镜：圆里面是星空
-      const r = RR * 0.72, open = draw(u, 0.3, 1.2);
-      fx.save(); fx.beginPath(); fx.arc(CX, CY, r, 0, Math.PI * 2); fx.clip();
-      disk(CX, CY, r, '#1d1b22', open);
-      let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 140; i++) {
-        const x = CX + (rnd() - 0.5) * 2 * r, y = CY + (rnd() - 0.5) * 2 * r, z = rnd();
-        disk(x, y, 0.8 + z * 2.2, '#f4efe4', open * ease((u - 0.8 - z * 1.4) / 0.5) * (0.6 + 0.4 * Math.sin(u * 3 + i)));
-      }
-      fx.restore();
-      ink(ring(CX, CY, r, 7), draw(u, 0, 1.0), 10, INK, 0.85);
-      ink(ring(CX, CY, r + 14, 8), draw(u, 0.2, 1.0), 1.5);
-    },
-    function earth(u) {                              // 地球：一颗淡蓝的圆，大陆用墨线描，慢慢转
-      const r = RR * 0.74, rot = u * 0.25;
-      disk(CX, CY, r, '#7f9cbc', draw(u, 0, 1.0) * 0.85);
-      fx.save(); fx.beginPath(); fx.arc(CX, CY, r, 0, Math.PI * 2); fx.clip();
-      const blobs = [[-0.4, -0.3, 0.32, 0.22], [0.25, -0.15, 0.22, 0.34], [0.1, 0.35, 0.3, 0.16], [-0.35, 0.3, 0.16, 0.2], [0.55, 0.3, 0.14, 0.12]];
-      blobs.forEach(([bx, by, rx, ry], i) => {
-        const x = CX + ((bx + rot + 1.2) % 2.4 - 1.2) * r, y = CY + by * r;
-        const pts = []; for (let k = 0; k <= 60; k++) { const a = 2 * Math.PI * k / 60, w = 1 + 0.18 * Math.sin(5 * a + i) + 0.1 * Math.sin(9 * a + i * 2); pts.push([x + Math.cos(a) * rx * r * w, y + Math.sin(a) * ry * r * w]); }
-        fx.save(); fx.globalAlpha = 0.55 * draw(u, 0.5 + i * 0.15, 0.8); fx.fillStyle = '#c9b48f'; fx.beginPath(); pts.forEach(([px, py], k) => (k ? fx.lineTo(px, py) : fx.moveTo(px, py))); fx.fill(); fx.restore();
-        ink(pts, draw(u, 0.5 + i * 0.15, 0.9), 2, INK, 0.7);
-      });
-      const sh = fx.createRadialGradient(CX - r * 0.4, CY - r * 0.4, r * 0.2, CX, CY, r * 1.05);
-      sh.addColorStop(0, 'rgba(255,255,255,0.18)'); sh.addColorStop(1, 'rgba(20,24,40,0.45)');
-      fx.fillStyle = sh; fx.fillRect(CX - r, CY - r, 2 * r, 2 * r);
-      fx.restore();
-      ink(ring(CX, CY, r, 9), draw(u, 0, 1.2), 3);
-    },
-    function wafer(u) {                              // 晶圆：一格格芯片，一波光扫过
-      const r = RR * 0.8, die = 34;
-      disk(CX, CY, r, '#cfc8bd', draw(u, 0, 0.8));
-      fx.save(); fx.beginPath(); fx.arc(CX, CY, r - 6, 0, Math.PI * 2); fx.clip();
-      for (let gx = -r; gx < r; gx += die) for (let gy = -r; gy < r; gy += die) {
-        const d = Math.hypot(gx + die / 2, gy + die / 2);
-        if (d > r - die * 0.7) continue;
-        const appear = ease((u - 0.5 - d / r * 1.2) / 0.3);
-        const wave = Math.max(0, 1 - Math.abs(d / r - ((u - 1.6) / 1.6)) * 5);
-        fx.globalAlpha = appear * 0.8;
-        fx.fillStyle = wave > 0 ? `rgba(200,100,60,${0.35 + 0.6 * wave})` : 'rgba(80,74,68,0.35)';
-        fx.fillRect(CX + gx + 2, CY + gy + 2, die - 4, die - 4);
-      }
-      fx.restore();
-      ink(ring(CX, CY, r, 10), draw(u, 0, 1.0), 3);
-    },
-    function neural(u) {                             // 神经网络：一圈圈节点连起来，有光在里面走（开始带一点青色）
-      const r = RR * 0.8, layers = [1, 6, 12, 18];
-      const nodes = [];
-      layers.forEach((n, li) => { for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n + li * 0.3; nodes.push([CX + Math.cos(a) * r * li / 3, CY + Math.sin(a) * r * li / 3, li]); } });
-      let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-      const edges = [];
-      nodes.forEach((a, i) => nodes.forEach((b, j) => { if (b[2] === a[2] + 1 && rnd() < 0.45) edges.push([i, j]); }));
-      edges.forEach(([i, j], k) => {
-        const a = nodes[i], b = nodes[j], p = draw(u, 0.3 + nodes[i][2] * 0.35 + (k % 7) * 0.03, 0.6);
-        ink([[a[0], a[1]], [b[0], b[1]]], p, 1.2, INK, 0.45);
-        const q = ((u * 0.9 + k * 0.137) % 1);               // 一颗颗光点沿着线往外走
-        if (p >= 1) disk(a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, 3, k % 3 ? CLAY : '#56deff', 0.8 * ease((u - 1.6) / 0.6));
-      });
-      nodes.forEach(([x, y, li]) => disk(x, y, li ? 6 : 10, INK, draw(u, 0.2 + li * 0.35, 0.3)));
-      ink(ring(CX, CY, r, 11), draw(u, 0, 1.0), 2.5);
-    },
-  ];
-
-  // 最后：前面所有的圆一圈圈收进来，变成一颗熏黑的球；纸面暗下去；两只青色眼睛从中线睁开
-  function finale(u) {
-    const dark = ease((u - 0.6) / 1.8);
-    paper(dark * 0.92);
-    for (let i = 0; i < 9; i++) {                     // 九个圆从外往里收
-      const k = ease((u - i * 0.07) / 1.4), r = RR * (1.9 - i * 0.12) * (1 - k) + RR * 0.7 * k;
-      ink(ring(CX, CY, r, i + 20), 1, 2, i % 3 === 2 ? CLAY : dark > 0.5 ? '#d8d2c8' : INK, 0.6 * (1 - ease((u - 1.2) / 0.8)));
-    }
-    const ballR = RR * 0.7 + RR * 0.25 * ease((u - 1.2) / 2.5);
-    const g = fx.createRadialGradient(CX - ballR * 0.35, CY - ballR * 0.4, ballR * 0.1, CX, CY, ballR);
-    g.addColorStop(0, '#24262b'); g.addColorStop(0.6, '#08090b'); g.addColorStop(1, '#000');
-    disk(CX, CY, ballR, g, ease((u - 0.9) / 0.6));
-    fx.save(); fx.globalAlpha = 0.55 * ease((u - 1.4) / 0.8); fx.fillStyle = '#fff';            // 球上的小高光
-    fx.beginPath(); fx.ellipse(CX - ballR * 0.38, CY - ballR * 0.52, ballR * 0.12, ballR * 0.045, -0.5, 0, Math.PI * 2); fx.fill(); fx.restore();
-    // 眼睛：和球上一样是一格格的小灯，从中线慢慢睁开一半、停一下、再全睁开
-    const open = 0.4 * ease((u - 3.3) / 0.5) + 0.6 * ease((u - 4.0) / 0.6);
-    if (open > 0) {
-      const cell = ballR * 0.07, cols = 5, rows = 6;
-      fx.save(); fx.shadowColor = '#56deff'; fx.shadowBlur = 24; fx.fillStyle = '#56deff';
-      for (const ex of [-1, 1]) {
-        const ox = CX + ex * ballR * 0.32 - cols * cell / 2, oy = CY - ballR * 0.05 - rows * cell / 2;
-        for (let c = 0; c < cols; c++) for (let rr = 0; rr < rows; rr++) {
-          const edge = (c === 0 || c === cols - 1) && (rr === 0 || rr === rows - 1);
-          if (edge) continue;                         // 圆角
-          const fromMid = Math.abs(rr - (rows - 1) / 2) / (rows / 2);
-          if (fromMid > open) continue;
-          fx.globalAlpha = 0.95;
-          fx.fillRect(ox + c * cell + cell * 0.12, oy + rr * cell + cell * 0.12, cell * 0.76, cell * 0.76);
-        }
-      }
-      fx.restore();
-    }
-    grainOver(1 - dark * 0.6);
-    const k = fade(u, 2.6, OPEN - FINALE - 0.6, 0.8, 0.6);
-    serifLine('现在，有一个圆，会看着你。', 'Now, a circle looks back at you.', k, dark > 0.5);
-    black(ease((u - (OPEN - FINALE - 0.9)) / 0.9));
+  // 开头和结尾的夜空：地球的地平线（上面一层蓝、贴着一道橙）
+  function horizon(u, y0, glow = 1) {
+    const g = fx.createLinearGradient(0, 0, 0, 1080);
+    g.addColorStop(0, '#05070c'); g.addColorStop(0.6, '#0d1522'); g.addColorStop(1, '#16253a');
+    fx.fillStyle = g; fx.fillRect(0, 0, 1920, 1080);
+    for (let i = 0; i < 160; i++) { const h1 = hash(i, 1, 4), h2 = hash(i, 2, 4); fx.fillStyle = `rgba(255,255,255,${0.15 + 0.5 * hash(i, 3, 4)})`; fx.fillRect(h1 * 1920, h2 * y0 * 0.9, 2, 2); }
+    const R = 2600, cy = y0 + R;
+    const bands = [[60, 'rgba(70,140,230,0.10)'], [30, 'rgba(110,170,240,0.22)'], [12, 'rgba(255,170,90,0.55)'], [4, 'rgba(255,120,40,0.9)']];
+    fx.save(); fx.globalAlpha = glow;
+    for (const [w, col] of bands) { fx.strokeStyle = col; fx.lineWidth = w * 2; fx.filter = `blur(${w / 2}px)`; fx.beginPath(); fx.arc(960, cy, R, Math.PI, 2 * Math.PI); fx.stroke(); }
+    fx.filter = 'none'; fx.restore();
+    fx.fillStyle = '#030406'; fx.beginPath(); fx.arc(960, cy, R - 2, Math.PI, 2 * Math.PI); fx.lineTo(1920, 1080); fx.lineTo(0, 1080); fx.fill();
+    filmGrain(0.6);
   }
-  function serifLine(zh, en, k, light) {
+
+  function words(zh, en, k, light) {                 // 白色衬线字，压在弧线上方
     if (k <= 0) return;
     fx.save(); fx.globalAlpha = k; fx.textAlign = 'center';
-    fx.fillStyle = light ? '#efebe3' : INK;
-    fx.font = '400 48px "Noto Serif SC", "Songti SC", serif';
-    fx.fillText(zh, CX, 905 + (1 - k) * 8);
-    fx.fillStyle = light ? '#a49d93' : '#7a7068';
-    fx.font = 'italic 300 26px "Noto Serif SC", Georgia, serif';
-    fx.fillText(en, CX, 955 + (1 - k) * 8);
+    fx.shadowColor = light ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.45)'; fx.shadowBlur = 18;
+    fx.fillStyle = light ? '#1f1b18' : '#f7f4ee';
+    fx.font = '400 76px "Noto Serif SC", "Songti SC", serif';
+    fx.fillText(zh, 960, 560);
+    fx.shadowBlur = 8;
+    fx.fillStyle = light ? 'rgba(31,27,24,0.7)' : 'rgba(247,244,238,0.75)';
+    fx.font = 'italic 300 30px "Noto Serif SC", Georgia, serif';
+    fx.fillText(en, 960, 606);
     fx.restore();
-  }
-  function opening(t) {
-    if (t >= FINALE) return finale(t - FINALE);
-    paper();
-    if (t < ERA0) { black(1 - ease(t / ERA0)); return; }
-    const i = Math.min(ERAS.length - 1, Math.floor((t - ERA0) / ERA)), u = t - ERA0 - i * ERA;
-    // 上一个圆还在淡出的时候，下一个圆已经开始画（同一个位置，像接力）
-    fx.save();
-    const push = 1 + 0.03 * u / ERA;                  // 每一段镜头都慢慢推近一点
-    fx.translate(CX, CY); fx.scale(push, push); fx.translate(-CX, -CY);
-    if (i > 0 && u < 0.7) { fx.save(); fx.globalAlpha = 1 - ease(u / 0.7); ERA_DRAW[i - 1](u + ERA); fx.restore(); }
-    fx.globalAlpha = 1;
-    ERA_DRAW[i](u);
-    fx.restore();
-    grainOver();
-    const [zh, en] = ERAS[i];
-    serifLine(zh, en, fade(u, 0.7, ERA - 0.1, 0.6, 0.5), false);
-    black(1 - ease((t - ERA0) / 0.8));
   }
 
-  // 开场配乐：很低的长音铺底，每个时代进来时一声钢琴似的单音（一个比一个高），眼睛睁开时「叮」
+  // 最后：夜空里的地平线慢慢升起来，变成伊芙的熏黑球，睁开眼睛
+  function finale(u) {
+    const rise = ease((u - 3.2) / 3.0);
+    horizon(u, 900 - 40 * ease(u / 3), 1 - rise);
+    const k1 = fade(u, 0.5, 3.0, 0.5, 0.4), k2 = fade(u, 6.0, 8.6, 0.5, 0.6);
+    words('现在', 'Now,', k1, false);
+    if (rise > 0) {                                   // 球从下面升上来
+      const r = 300, cy = 1080 + r - (1080 + r - 560) * rise;
+      const halo = fx.createRadialGradient(960, cy, r * 0.9, 960, cy, r * 1.5);
+      halo.addColorStop(0, 'rgba(86,222,255,0.12)'); halo.addColorStop(1, 'rgba(86,222,255,0)');
+      fx.fillStyle = halo; fx.fillRect(0, 0, 1920, 1080);
+      const g = fx.createRadialGradient(960 - r * 0.35, cy - r * 0.4, r * 0.1, 960, cy, r);
+      g.addColorStop(0, '#26282e'); g.addColorStop(0.6, '#08090b'); g.addColorStop(1, '#000');
+      fx.fillStyle = g; fx.beginPath(); fx.arc(960, cy, r, 0, Math.PI * 2); fx.fill();
+      fx.strokeStyle = 'rgba(255,170,90,0.35)'; fx.lineWidth = 2; fx.beginPath(); fx.arc(960, cy, r, Math.PI * 1.1, Math.PI * 1.9); fx.stroke();
+      fx.save(); fx.globalAlpha = 0.5 * rise; fx.fillStyle = '#fff';
+      fx.beginPath(); fx.ellipse(960 - r * 0.4, cy - r * 0.52, r * 0.12, r * 0.04, -0.5, 0, Math.PI * 2); fx.fill(); fx.restore();
+      const open = 0.4 * ease((u - 6.3) / 0.5) + 0.6 * ease((u - 7.0) / 0.6);   // 和开机一样：先睁一半，停一下，再全睁开
+      if (open > 0) {
+        const cell = r * 0.075, cols = 5, rows = 6;
+        fx.save(); fx.shadowColor = '#56deff'; fx.shadowBlur = 26; fx.fillStyle = '#56deff';
+        for (const ex of [-1, 1]) {
+          const ox = 960 + ex * r * 0.33 - cols * cell / 2, oy = cy - r * 0.05 - rows * cell / 2;
+          for (let c = 0; c < cols; c++) for (let rr = 0; rr < rows; rr++) {
+            if ((c === 0 || c === cols - 1) && (rr === 0 || rr === rows - 1)) continue;
+            if (Math.abs(rr - (rows - 1) / 2) / (rows / 2) > open) continue;
+            fx.fillRect(ox + c * cell + cell * 0.12, oy + rr * cell + cell * 0.12, cell * 0.76, cell * 0.76);
+          }
+        }
+        fx.restore();
+      }
+    }
+    if (k2 > 0) {                                     // 字移到球下面
+      fx.save(); fx.globalAlpha = k2; fx.textAlign = 'center'; fx.fillStyle = '#f7f4ee';
+      fx.font = '400 72px "Noto Serif SC", "Songti SC", serif'; fx.fillText('它看着你', 960, 990);
+      fx.font = 'italic 300 28px "Noto Serif SC", Georgia, serif'; fx.fillStyle = 'rgba(247,244,238,0.7)'; fx.fillText('it looks back at you.', 960, 1036);
+      fx.restore();
+    }
+    black(ease((u - (OPEN - FINAL - 0.8)) / 0.8));
+  }
+
+  function opening(t) {
+    if (t >= FINAL) return finale(t - FINAL);
+    if (t < SHOT0) {                                  // 第一个镜头：夜里地球的地平线，慢慢推近
+      horizon(t, 700 - 20 * t / SHOT0);
+      black(1 - ease(t / 1.2));
+      return;
+    }
+    const i = Math.min(SHOTS.length - 1, Math.floor((t - SHOT0) / SHOT)), u = t - SHOT0 - i * SHOT;
+    drawShot(i, u);
+    const c = Math.floor(i / 3), cu = t - SHOT0 - c * 3 * SHOT;   // 一句话跨三个镜头
+    const [zh, en] = CHUNKS[c];
+    words(zh, en, fade(cu, 0.15, 3 * SHOT, 0.35, 0.15), !!SHOTS[i].light);
+  }
+
+  // 开场配乐：低低的长音，每次切镜头一下轻轻的「咚」，每段话进来一声钢琴，球睁眼时「叮」
   function openingSound(ctx, out) {
     const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+    const env = (g, t0, v, a, d) => { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + a); g.gain.exponentialRampToValueAtTime(0.0005, t0 + a + d); };
     const drone = (n, v) => {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = hz(n);
-      g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(v, 4); g.gain.setValueAtTime(v, OPEN - 4); g.gain.linearRampToValueAtTime(0, OPEN - 0.5);
+      g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(v, 3); g.gain.setValueAtTime(v, OPEN - 3); g.gain.linearRampToValueAtTime(0, OPEN - 0.3);
       o.connect(g); g.connect(out); o.start(0); o.stop(OPEN);
     };
-    drone(33, 0.05); drone(40, 0.03); drone(45, 0.015);
-    const piano = (t0, n, v) => {
-      [[1, v], [2, v * 0.35], [3, v * 0.12]].forEach(([h, vv]) => {
-        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = hz(n) * h;
-        g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vv, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 3.5 / h);
-        o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 3.6);
-      });
-    };
-    const notes = [57, 60, 62, 64, 67, 69, 72, 74, 76];   // A 小调五声，一步步往上
-    notes.forEach((n, i) => { piano(ERA0 + i * ERA + 0.05, n, 0.11); piano(ERA0 + i * ERA + 1.6, n + 7, 0.05); });
-    [45, 52, 57, 60, 64].forEach(n => piano(FINALE + 1.0, n, 0.07));     // 收成一颗球
-    [[84, 0.1], [91, 0.05], [96, 0.025]].forEach(([n, v]) => piano(FINALE + 4.0, n, v));   // 眼睛睁开
+    drone(33, 0.06); drone(40, 0.035); drone(52, 0.012);
+    for (let k = 0; k <= 15; k++) {                   // 切镜头
+      const t0 = SHOT0 + k * SHOT, o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(90, t0); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.2);
+      env(g, t0, 0.22 + 0.1 * (k / 15), 0.005, 0.35); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 0.4);
+    }
+    const piano = (t0, n, v) => [[1, v], [2, v * 0.35], [3, v * 0.12]].forEach(([h, vv]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = hz(n) * h;
+      env(g, t0, vv, 0.01, 3.2 / h); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 3.4);
+    });
+    [[57, 64], [60, 67], [62, 69], [64, 71], [67, 74]].forEach(([a, b], c) => { const t0 = SHOT0 + c * 3 * SHOT + 0.15; piano(t0, a, 0.12); piano(t0 + 1.5, b, 0.06); });
+    [45, 52, 57, 64].forEach(n => piano(FINAL + 0.5, n, 0.07));
+    [45, 52, 57, 60, 64, 69].forEach(n => piano(FINAL + 3.2, n, 0.05));
+    [[84, 0.1], [91, 0.05], [96, 0.025]].forEach(([n, v]) => piano(FINAL + 7.0, n, v));
   }
 
   // ---------- 分镜（秒） ----------
