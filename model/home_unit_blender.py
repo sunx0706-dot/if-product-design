@@ -36,7 +36,18 @@ RIM_BOARD_R = (7.7, 8.15)   # 碗沿板（环形电路板）内外半径：内�
 RIM_BOARD_T = 0.1       # 碗沿板厚度（1.0 mm）
 MIC_ANGLES = (45, 135, 225, 315)   # 4 颗麦克风的方位（0° = 右，90° = 背面），碗沿顶上各开一个 Ø1.4 mm 进声孔，正对板上的麦克风
 MIC_HOLE_R = 8.0        # 进声孔离中心的距离（和碗沿板上麦克风进声孔的位置一致）
-FLAT_BELOW_CENTER = 5.2 # 球底切平的位置：球心以下多少（藏在底座里，多切一点给底座腾出 2.4 cm 净高）
+FLAT_BELOW_CENTER = 3.3 # 球底切平的位置：球心以下多少（藏在底座里，外面看不到）。切到 3.3 给底座腾出约 3.6 cm 净高，放得下 30 W 内置电源和电机
+
+# 内部零件的实际尺寸（cm），型号见 正式样机零件清单.md
+BASE_BOARD_R = 4.3      # 底座主板 Ø86
+MOTOR_D, MOTOR_H = 3.5, 2.5       # iFlight GM2804 带 AS5048A 编码器：Ø35 × 25 mm，空心轴内径 6.5 mm
+MOTOR_LEG_ANGLES = (90, 210, 330) # 电机支架三条腿的方向（0° = 右，90° = 背面），避开正面的挂坠槽
+SLIP_D, SLIP_H = 1.25, 2.0        # 12 路胶囊滑环：Ø12.5 × 约 20 mm
+PSU_SIZE = (6.95, 3.9, 2.4)       # 明纬 IRM-30-5：69.5 × 39 × 24 mm
+SPK_D, SPK_H = 4.0, 1.5           # Ø40 喇叭
+QI_COIL_D = 3.0                   # 无线充发射线圈 ≤ Ø30
+FP_MODULE_D, FP_MODULE_H = 2.2, 0.5   # R502-A 指纹模块 Ø22 × 5 mm
+MOVING_GAP = 0.12                 # 转动的零件（球那边）和不动的零件（底座那边）之间至少留 1.2 mm（碗沿板离球本来就是 1.3 mm）
 
 LED_SIZE = 0.36         # 单颗灯珠发光面边长
 LED_GAP = 0.15          # 灯珠到球壳内表面的距离：贴近（1.5 mm）像素方块清楚；拉远到约 5 mm 会柔化成光斑
@@ -70,7 +81,7 @@ FACE = 'calm'           # 球上显示的表情：calm 平静 / happy 开心 / j
 SECTION = False         # True：沿中线切开，从侧面看内部结构
 EXPORT_DIR = ''         # 填一个文件夹路径（如 'C:/Users/me/Desktop/stl'）就导出 3D 打印文件（STL，毫米）：底座、样机版底座、挂坠、球形骨架、球壳
 RENDER_PATH = ''        # 填一个图片路径（如 'C:/Users/me/Desktop/render.png'）运行后直接渲染并保存
-BASE_FINISH = '暖白陶瓷'  # 底座材质。定稿：暖白陶瓷（量产用暖白哑光塑料仿陶瓷）；其余 '哑光金属' / '织物包覆' / '胡桃木' 仅供对比
+BASE_FINISH = '白陶瓷'  # 底座材质。定稿：白陶瓷 #FAFAF8（量产用白色哑光塑料仿陶瓷）；其余 '哑光金属' / '织物包覆' / '胡桃木' 仅供对比
 COMPARE_DIR = ''        # 填一个文件夹路径，就把四种底座各渲染一张存进去（每张一两分钟）
 TRANSPARENT_BG = False  # True：背景透明、只保留影子，出的 PNG 可以直接放进设计稿
 DECK_DIR = ''           # 填一个文件夹路径：用透明背景把几个常用表情各渲染一张，给设计稿用
@@ -99,6 +110,7 @@ SKELETON_T = 0.2        # 骨架壁厚 2 mm
 CENTER_Z = BASE_H + (EXPOSED - SPHERE_R)            # 球心离桌面的高度（碗口在球心以下 2 cm）
 RIM_Z = BASE_H
 report = []
+PRINTED = []            # 要 3D 打印的内部结构件（导出 STL 时一起出）
 
 
 # ---------------- 工具函数 ----------------
@@ -212,8 +224,8 @@ def diffuser_material():
 
 def base_material(finish):
     """底座的四种候选材质。"""
-    if finish == '暖白陶瓷':
-        return material('底座 · 暖白陶瓷', hex_rgb('#ECE6DC'), rough=0.38)
+    if finish == '白陶瓷':
+        return material('底座 · 白陶瓷', hex_rgb('#FAFAF8'), rough=0.38)
     if finish == '哑光金属':
         return material('底座 · 哑光金属', hex_rgb('#5A606A'), rough=0.42, metal=1.0)
     m = material(f'底座 · {finish}', (0.5, 0.5, 0.5), rough=0.6)
@@ -448,7 +460,7 @@ def build():
         'felt': material('毛毡唇边（浅灰，和底座接近）', hex_rgb('#BDB6AB'), rough=1.0),
         'mic_hole': material('麦克风孔', (0.02, 0.02, 0.022), rough=1.0),
         'rim_light': material('碗沿状态光', (1, 1, 1), emission=hex_rgb('#56DEFF'), strength=RIM_LIGHT_BRIGHTNESS),
-        'pendant': material('挂坠机身（暖白）', hex_rgb('#ECE6DC'), rough=0.38),
+        'pendant': material('挂坠机身（白）', hex_rgb('#FAFAF8'), rough=0.38),
         'pendant_dome': material('挂坠圆顶（黑色亮面）', (0.006, 0.006, 0.008), rough=0.06),
         'pendant_light': material('挂坠灯圈', (0.6, 0.62, 0.6), emission=hex_rgb('#56DEFF'), strength=PENDANT_RING),
         'board': material('电路板', hex_rgb('#2E7D4F'), rough=0.6),
@@ -682,7 +694,7 @@ def build():
 
     # 挂坠（半嵌在槽里）
     if SHOW_PENDANT:
-        # 小伊芙：暖白机身（6 mm）+ 黑色亮面圆顶（3 mm，本身是按键）+ 交界处一圈状态灯
+        # 小伊芙：白色机身（6 mm）+ 黑色亮面圆顶（3 mm，本身是按键）+ 交界处一圈状态灯
         body_t = PENDANT_T - 0.3
         back = floor_pt + normal * 0.05
         dome_r = PENDANT_D / 2 * 0.74
@@ -724,40 +736,145 @@ def build():
         for f in EXTRA_MINI:
             make_mini(f, f'挂坠小眼睛 · {f}')
 
-    # ---------- 内部结构（占位尺寸，等零件选型后替换） ----------
-    plate_z = CENTER_Z - FLAT_BELOW_CENTER
-    board_z = plate_z + 0.6
-    board_r = sphere_r_at(board_z) - SHELL_T - 0.4
-    to_object('主控板', cylinder(board_r, 0.16, Matrix.Translation((0, 0, board_z))), inner, [M['board']], smooth=False)
-    motor_h, ring_h = 0.5, 0.7
-    to_object('扁平电机 Ø4.2', cylinder(2.1, motor_h, Matrix.Translation((0, 0, FLOOR_T + motor_h / 2))), inner, [M['metal']])
-    to_object('滑环 Ø2', cylinder(1.0, ring_h, Matrix.Translation((0, 0, FLOOR_T + motor_h + ring_h / 2))), inner, [M['part']])
-    to_object('空心转轴', cylinder(0.4, board_z - FLOOR_T, Matrix.Translation((0, 0, (board_z + FLOOR_T) / 2))), inner, [M['metal']])
-    shelf = FOOT_H + WALL_T
-    spk_r, spk_h = 2.0, 1.5                                        # Ø40 全频扬声器，朝下发声，声音从底部缝里的出声孔出去
-    to_object('扬声器 Ø40（朝下）', cylinder(spk_r, spk_h, Matrix.Translation((-4.0, 0, shelf + spk_h / 2))), inner, [M['part']])
-    psu = (2.5, 5.0, 1.5)                                          # 内置电源模块（15–20 W 薄款）
-    to_object('电源模块 5×2.5×1.5', box(psu, Matrix.Translation((4.2, 0, shelf + psu[2] / 2))), inner, [M['psu']], smooth=False)
-    to_object('充电线圈', cylinder(pocket_r - 0.4, 0.2, align_z(normal, floor_pt - normal * (POCKET_FLOOR_T / 2))), inner, [M['metal']])
+    # ---------- 内部结构：按选定零件的实际尺寸（见 正式样机零件清单.md） ----------
+    # 底座里：底座主板平放在底脚内腔；3D 打印的电机支架跨过主板、三条腿站在台阶上；电机（空心轴）站在支架中间，
+    # 外转子顶上的打印转接盘托住球底板。滑环在球里、电机正上方：外壳跟球转，中间的线往下穿过电机空心轴到底座主板。
+    # 电源模块在背面（离电源线近），喇叭在左边朝下（声音从底部阴影缝的出声孔出去），无线充发射板在正面挂坠槽后面。
+    plate_z = CENTER_Z - FLAT_BELOW_CENTER                         # 球底板下表面
+    shelf = FOOT_H + WALL_T                                        # 底座主体内底面（底脚外面那一圈台阶）
+    foot_in = FOOT_R - WALL_T                                      # 底脚内腔半径
+    PARTS = {}                                                     # 名字 → (物体, 跟球转?)，最后统一查碰撞
+
+    def part(name, bm, mat, rot=False, printed=False):
+        ob = to_object(name, bm, inner, [M[mat]], smooth=False)
+        PARTS[name] = (ob, rot)
+        if printed:
+            PRINTED.append(ob)
+        return ob
+
+    M['printed'] = material('3D 打印件', hex_rgb('#F2C14E'), rough=0.6)
+    bb_z = FLOOR_T + 0.3                                           # 底座主板垫高 3 mm（下面走线）
+    part('底座主板 Ø86', cylinder(BASE_BOARD_R, 0.16, Matrix.Translation((0, 0, bb_z + 0.08))), 'board')
+    arm_z0, arm_t = 1.7, 0.4                                       # 电机支架：比主板上最高的插座（约 6 mm）高
+    sup = bmesh.new()
+    cylinder(2.0, arm_t, Matrix.Translation((0, 0, arm_z0 + arm_t / 2)), bm=sup)
+    leg_r = foot_in + 0.5                                          # 腿落在台阶上（底脚壁外侧）
+    for a in MOTOR_LEG_ANGLES:
+        rad = math.radians(a)
+        d = Vector((math.cos(rad), math.sin(rad), 0))
+        m = Matrix.Translation(d * (leg_r / 2) + Vector((0, 0, arm_z0 + arm_t / 2))) @ Matrix.Rotation(rad, 4, 'Z')
+        bmesh.ops.create_cube(sup, size=1.0, matrix=m @ Matrix.Diagonal((leg_r, 0.8, arm_t, 1)))
+        cylinder(0.4, arm_z0 - shelf, Matrix.Translation(d * leg_r + Vector((0, 0, (shelf + arm_z0) / 2))), segs=24, bm=sup)
+    part('电机支架（3D 打印）', sup, 'printed', printed=True)
+    m_z0 = arm_z0 + arm_t
+    part('云台电机 GM2804（带编码器）', cylinder(MOTOR_D / 2, MOTOR_H, Matrix.Translation((0, 0, m_z0 + MOTOR_H / 2))), 'metal')
+    hub_t = plate_z - (m_z0 + MOTOR_H)
+    if hub_t > 0.05:
+        part('转接盘（3D 打印）', cylinder(1.5, hub_t - 0.02, Matrix.Translation((0, 0, m_z0 + MOTOR_H + hub_t / 2))), 'printed',
+             rot=True, printed=True)
+    sr_z0 = plate_z + SHELL_T
+    part('滑环（12 路）', cylinder(SLIP_D / 2, SLIP_H, Matrix.Translation((0, 0, sr_z0 + SLIP_H / 2))), 'part', rot=True)
+    board_z = sr_z0 + SLIP_H + 0.3                                  # 球内主板在滑环上面
+    part('主控板', cylinder(4.5, 0.16, Matrix.Translation((0, 0, board_z + 0.08))), 'board', rot=True)
+    posts = bmesh.new()
+    for k in range(3):
+        a = math.radians(90 + 120 * k)
+        cylinder(0.35, board_z - sr_z0, Matrix.Translation((3.6 * math.cos(a), 3.6 * math.sin(a), (board_z + sr_z0) / 2)), segs=24, bm=posts)
+    part('主板支柱（3D 打印）', posts, 'printed', rot=True, printed=True)
+    # 电源模块：背面，平放在打印托架上（托架两条腿站在台阶上）
+    px, py, pz = PSU_SIZE
+    psu_y = MOTOR_D / 2 + 0.3 + py / 2
+    psu_z0 = arm_z0 + arm_t + 0.2                                 # 托架压在电机支架背面那条腿上方
+    part('内置电源 IRM-30-5', box(PSU_SIZE, Matrix.Translation((0, psu_y, psu_z0 + pz / 2))), 'psu')
+    tray = bmesh.new()
+    bmesh.ops.create_cube(tray, size=1.0, matrix=Matrix.Translation((0, psu_y, psu_z0 - 0.1)) @ Matrix.Diagonal((px * 0.9, py * 0.6, 0.18, 1)))
+    for sx in (-1, 1):
+        lx, ly = sx * px * 0.3, psu_y + py * 0.25
+        cylinder(0.3, psu_z0 - 0.2 - shelf, Matrix.Translation((lx, ly, (shelf + psu_z0 - 0.2) / 2)), segs=24, bm=tray)
+    part('电源托架（3D 打印）', tray, 'printed', printed=True)
+    # 喇叭：左边，朝下
+    spk_c = Vector((-(foot_in - 0.2), -1.2, 0))
+    spk_z0 = arm_z0 + arm_t + 0.15
+    part('喇叭 Ø40（朝下）', cylinder(SPK_D / 2, SPK_H, Matrix.Translation(spk_c + Vector((0, 0, spk_z0 + SPK_H / 2)))), 'part')
+    # 无线充：线圈在挂坠槽底背面，发射板平放在正面
+    part('充电线圈', cylinder(min(QI_COIL_D / 2, pocket_r - 0.3), 0.2, align_z(normal, floor_pt - normal * (POCKET_FLOOR_T + 0.1))), 'metal')
+    part('无线充发射板', box((2.5, 2.0, 0.3), Matrix.Translation((0, -(MOTOR_D / 2 + 1.6), arm_z0 + arm_t + 0.3))), 'board')
+    # 指纹模块：贴在指纹区背面
+    part('指纹模块 R502-A', cylinder(FP_MODULE_D / 2, FP_MODULE_H, align_z(fp_n, fp_c - fp_n * (WALL_T + FP_MODULE_H / 2 - 0.05))), 'part')
     z1 = BASE_H - LIP_DEPTH - 0.005
     z0 = z1 - RIM_BOARD_T
     r0, r1 = RIM_BOARD_R
-    to_object('碗沿板（4 麦克风 + 24 状态灯）', revolve([(r0, z0), (r1, z0), (r1, z1), (r0, z1)], 128), inner, [M['board']], smooth=False)
-    gap = min(r0 - sphere_r_at(z) for z in (z0, z1))
-    report.append(f'扬声器与球底板间隙 {(plate_z - shelf - spk_h) * 10:.0f} mm；电源模块与球底板间隙 {(plate_z - shelf - psu[2]) * 10:.0f} mm；'
-                  f'碗沿板与球面间隙 {gap * 10:.1f} mm，外圈壁厚 {(outer_r(z0) - r1 - 0.05) * 10:.1f} mm')
-    spk_out = 4.0 + spk_r
-    psu_corner = math.hypot(4.2 + psu[0] / 2, psu[1] / 2)
-    wall = inner_r(shelf)
-    report.append(f'扬声器外缘离内壁 {(wall - spk_out) * 10:.0f} mm，电源模块角离内壁 {(wall - psu_corner) * 10:.0f} mm')
+    part('碗沿板（4 麦克风 + 24 状态灯）', revolve([(r0, z0), (r1, z0), (r1, z1), (r0, z1)], 128), 'board')
     # 隐藏摄像头：在球形骨架里面，镜头对着软板接缝上的小孔（两眼正中间），透过熏黑球壳往外看
     cam_c = center + cam_dir * (skel_r - SKELETON_T - 0.35)
     to_object('隐藏摄像头', box((0.8, 0.6, 0.8), align_z(cam_dir, cam_c)), inner, [M['carrier']], smooth=False)
 
+    # ---------- 碰撞和间隙检查（cm） ----------
+    # 跟球转的（球壳、球底板、骨架、转接盘、滑环、主控板）和不动的（底座和里面的零件）之间至少留 MOVING_GAP；
+    # 不动的零件之间只查有没有穿模（本来就该贴在一起的除外）
+    from mathutils.bvhtree import BVHTree
+
+    def tree(ob):
+        tb = bmesh.new()
+        tb.from_mesh(ob.data)
+        tb.transform(ob.matrix_world)
+        t = BVHTree.FromBMesh(tb)
+        vs = [v.co.copy() for v in tb.verts]
+        tb.free()
+        return t, vs
+
+    statics = {n: o for n, (o, r) in PARTS.items() if not r}
+    movers = {n: o for n, (o, r) in PARTS.items() if r}
+    statics['底座外壳'] = base
+    movers.update({'球壳': shell, '球底板': bpy.data.objects['球底板'], '球形骨架': skeleton})
+    T = {n: tree(o) for n, o in {**statics, **movers}.items()}
+    big = {'底座外壳', '球壳', '球形骨架'}
+
+    def gap(a, b):
+        ta, va = T[a]
+        tb_, vb = T[b]
+        if ta.overlap(tb_):
+            return -1.0
+        ds = []
+        if a not in big:
+            ds.append(min(tb_.find_nearest(v)[3] for v in va))
+        if b not in big:
+            ds.append(min(ta.find_nearest(v)[3] for v in vb))
+        return min(ds) if ds else 9.0
+
+    bolted = {('云台电机 GM2804（带编码器）', '转接盘（3D 打印）')}
+    touching = {frozenset(p) for p in [('电机支架（3D 打印）', '底座外壳'), ('电机支架（3D 打印）', '云台电机 GM2804（带编码器）'),
+                                         ('电源托架（3D 打印）', '底座外壳'), ('电源托架（3D 打印）', '内置电源 IRM-30-5'),
+                                         ('指纹模块 R502-A', '底座外壳'), ('充电线圈', '底座外壳'),
+                                         ('碗沿板（4 麦克风 + 24 状态灯）', '底座外壳')]}
+    problems = []
+    tightest = []
+    for a in statics:
+        for b in movers:
+            if (a, b) in bolted:
+                continue
+            g = gap(a, b)
+            tightest.append((g, a, b))
+            if g < MOVING_GAP:
+                problems.append(f'{a} ↔ {b}（转动件）：{"穿模" if g < 0 else f"只有 {g * 10:.1f} mm"}')
+    names = list(statics)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            if frozenset((a, b)) in touching:
+                continue
+            if T[a][0].overlap(T[b][0]):
+                problems.append(f'{a} ↔ {b}：穿模')
+    tightest.sort()
+    report.append('内部结构（按实际零件尺寸）：' + ('没有碰撞，转动件间隙都够' if not problems else '⚠ ' + '；'.join(problems)))
+    report.append('转动件最紧的几处：' + '；'.join(f'{a}↔{b} {g * 10:.1f} mm' for g, a, b in tightest[:4]))
+    report.append(f'球底切平：球心下 {FLAT_BELOW_CENTER} cm（离桌面 {plate_z:.1f} cm），切口直径 {2 * sphere_r_at(plate_z):.1f} cm；'
+                  f'底座净高 {plate_z - shelf:.1f} cm；球内主板离桌面 {board_z:.1f} cm')
+
     # ---------- 剖面 ----------
     if SECTION:
         # 沿 x = 0 平面切掉右半边（用平面切，不用布尔：软板、扩散膜这些是没有厚度的曲面，布尔会出错）
-        for ob in (shell, diffuser, carrier, skeleton, leds, base):
+        cut_too = [bpy.data.objects['球底板']] + [o for o, _ in PARTS.values() if o.name.startswith(('碗沿板', '主控板', '底座主板'))]
+        for ob in (shell, diffuser, carrier, skeleton, leds, base, *cut_too):
             apply_modifiers(ob)
             inv = ob.matrix_basis.inverted()
             cbm = bmesh.new()
@@ -807,14 +924,9 @@ def build():
 
     # ---------- 检查报告 ----------
     slot = opening - sphere_r_at(RIM_Z)
-    inner_gap = plate_z - FLOOR_T
     report.insert(0, f'底座材质：{BASE_FINISH}')
     report.insert(0, f'整机总高 {CENTER_Z + SPHERE_R:.1f} cm，底座高 {BASE_H} cm，露出 {EXPOSED} cm，比例 {BASE_H / EXPOSED:.3f}')
-    report.append(f'碗口窄缝：{slot * 10:.1f} mm；球底切平后距底板 {inner_gap:.1f} cm（电机 {motor_h} + 滑环 {ring_h} = {motor_h + ring_h:.1f} cm）')
-    if motor_h + ring_h > inner_gap:
-        report.append('⚠ 电机和滑环叠起来比球底下的空间高，需要改成滑环穿过电机中心，或把底座加高')
-    report.append(f'球底切平处直径 {2 * sphere_r_at(plate_z):.1f} cm；主控板直径约 {2 * board_r:.1f} cm')
-    report.append('内部零件都是占位尺寸（扬声器 Ø40、电机 Ø42、滑环 Ø20、电源模块 5×2.5×1.5），选型后需要替换')
+    report.append(f'碗口窄缝：{slot * 10:.1f} mm')
     if EXPORT_DIR:
         export_parts(shell, base)
     text = bpy.data.texts.get('检查报告') or bpy.data.texts.new('检查报告')
@@ -868,10 +980,12 @@ def setup_render(stage):
     cd.lens = 85
     cam = bpy.data.objects.new('相机', cd)
     if SECTION:
-        cam.location = (0.62, -0.18, 0.13)
+        cam.location = (0.6, -0.22, 0.11)                      # 从右前方侧面看切开的一半：底座里和球底的零件都看得到
+        target = Vector((0, 0, 0.05))
     else:
         cam.location = (0.0, -0.66, 0.24)
-    cam.rotation_euler = (Vector((0, 0, 0.078)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        target = Vector((0, 0, 0.078))
+    cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
     stage.objects.link(cam)
     sc.camera = cam
 
@@ -890,7 +1004,8 @@ def pivot(name, loc, names):
     return piv
 
 
-BALL_PARTS = ['球壳', '扩散膜', '球面灯珠软板（3 片）', '球形骨架（3D 打印）', '像素（整球）', '球底板', '主控板', '隐藏摄像头', '表情 · *']
+BALL_PARTS = ['球壳', '扩散膜', '球面灯珠软板（3 片）', '球形骨架（3D 打印）', '像素（整球）', '球底板', '主控板', '隐藏摄像头', '表情 · *',
+              '转接盘（3D 打印）', '滑环（12 路）', '主板支柱（3D 打印）']
 PENDANT_PARTS = ['挂坠机身', '挂坠圆顶（按键）', '挂坠灯圈', '挂坠小眼睛*']
 
 
@@ -1153,7 +1268,7 @@ def export_parts(shell, base):
     """导出 3D 打印文件（STL，单位毫米）：
     底座（正式版）、底座_样机版（底板中间开 Ø50 孔：买来的 16 cm 亚克力整球放进去，正好卡在设计高度）、
     挂坠机身、挂坠圆顶、球形骨架（软板贴在它外面），以及球壳（想用透明树脂打印时用）。挂坠零件平放在原点，方便切片软件直接打印。"""
-    parts = [base, shell, bpy.data.objects['球形骨架（3D 打印）']]
+    parts = [base, shell, bpy.data.objects['球形骨架（3D 打印）']] + PRINTED
     # 样机版底座：整球的底部会碰到底脚内腔的底板，开一个孔让球沉下去，孔边正好托住球
     mock = base.copy()
     mock.data = base.data.copy()
@@ -1208,7 +1323,7 @@ elif DECK_DIR:
 elif COMPARE_DIR:
     import os
     os.makedirs(COMPARE_DIR, exist_ok=True)
-    for BASE_FINISH in ('哑光金属', '暖白陶瓷', '织物包覆', '胡桃木'):
+    for BASE_FINISH in ('哑光金属', '白陶瓷', '织物包覆', '胡桃木'):
         build()
         bpy.context.scene.render.filepath = os.path.join(COMPARE_DIR, f'底座_{BASE_FINISH}.png')
         bpy.ops.render.render(write_still=True)

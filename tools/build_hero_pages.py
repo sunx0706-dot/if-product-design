@@ -54,7 +54,7 @@ def headline(t, size=64, weight=300):
 
 def p1():
     body = f'''<div style="width: 1600px; height: 900px; position: relative; overflow: hidden; {STAGE.format(w=48, h=72, x=66, y=46)}">
-{product('front.png', 820, 110, 640, label='伊芙：暖白底座上的黑色亮面球，球里一双发光的眼睛，底座正面半嵌着挂坠')}
+{product('front.png', 820, 110, 640, label='伊芙：白色底座上的黑色亮面球，球里一双发光的眼睛，底座正面半嵌着挂坠')}
 <div style="position: absolute; left: 120px; top: 0; bottom: 0; width: 640px; display: flex; flex-direction: column; justify-content: center; gap: 30px">
 {eyebrow('IF · 伊芙')}
 {headline('一个代理，<br>两个身体。', 76, 200)}

@@ -3,7 +3,7 @@
  *
  * 决策都在 base_logic.c（电脑上测过），这里只负责和硬件打交道：
  *   - 滑环串口：收球里 ESP32-P4 的指令，发状态
- *   - 云台电机：STSPIN233 三相驱动 + MT6701 磁编码器，用 SimpleFOC 做位置控制
+ *   - 云台电机：STSPIN233 三相驱动 + 磁编码器（默认 GM2804 电机自带的 AS5048A；也支持 MT6701），用 SimpleFOC 做位置控制
  *   - 碗沿 24 颗状态灯（RMT 输出 WS2812 时序）
  *   - 指纹模块（R502 类，Adafruit_Fingerprint 库）
  *   - 功放开关、挂坠无线充开关、静音开关读数
@@ -20,7 +20,13 @@
 #include <SPI.h>
 #include <SimpleFOC.h>
 #include <SimpleFOCDrivers.h>
+// 编码器：1 = AS5048A（iFlight GM2804 带编码器款自带，SPI）；0 = MT6701 小板（SSI）
+#ifndef ENCODER_AS5048A
+#define ENCODER_AS5048A 1
+#endif
+#if !ENCODER_AS5048A
 #include <encoders/mt6701/MagneticSensorMT6701SSI.h>
+#endif
 #include <Adafruit_Fingerprint.h>
 #include "esp32-hal-rmt.h"
 #include "base_logic.h"
@@ -55,7 +61,13 @@ static HardwareSerial P4(1);
 static HardwareSerial FPS(2);
 static Adafruit_Fingerprint finger(&FPS);
 static SPIClass encSpi(FSPI);
+#if ENCODER_AS5048A
+// 板上 J7 只有 CS、CLK、DO 三根信号线：AS5048A 的 MOSI 在线上直接接 3V3，
+// 它收到的命令就一直是 0xFFFF = 读角度，正好是 SimpleFOC 每次发的那条
+static MagneticSensorSPI encoder(AS5048_SPI, PIN_ENC_CS);
+#else
 static MagneticSensorMT6701SSI encoder(PIN_ENC_CS);
+#endif
 static BLDCMotor motor(POLE_PAIRS);
 static BLDCDriver3PWM driver(PIN_MOT_U, PIN_MOT_V, PIN_MOT_W, PIN_MOT_EN);
 static Preferences prefs;
