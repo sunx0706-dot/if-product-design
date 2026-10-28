@@ -130,12 +130,142 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   for (let i = 0; i < N * 3; i++) pos[i] = G.pos[i] / 1000;
   const camDir = [0, Math.cos(G.cam * Math.PI / 180), Math.sin(G.cam * Math.PI / 180)];
 
+  // ---------- 底座的外形：tools/blender_template.py 里的尺寸（厘米）÷ 球半径 8 ----------
+  // 球心在原点，y 朝上。碗口在球心下 2 cm，外壁是模型里同一条贝塞尔曲线，碗底下内缩一圈「悬浮」底脚
+  const BASE = (() => {
+    const top = -0.25, open = 0.987, lipR = 1.0375, fil = 0.03, footR = 0.625, bodyBot = -0.9375, floor = -1.025;
+    const bz = (t, a, b, c, d) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; };
+    const wall = [];
+    for (let i = 0; i <= 96; i++) { const t = i / 96; wall.push([bz(t, 1.0375, 1.09375, 0.9625, 0.75), bz(t, -0.25, -0.4875, -0.825, -0.9375)]); }
+    // 剖面（rho = 离中轴的距离, y）：口沿内侧 → 口沿上表面 → 外沿圆角 → 外壁 → 碗底 → 底脚 → 中轴
+    let poly = [[open, top - 0.09], [open, top]];
+    for (let i = 0; i <= 8; i++) { const a = Math.PI / 2 * (1 - i / 8); poly.push([lipR - fil + fil * Math.cos(a), top - fil + fil * Math.sin(a)]); }
+    wall.forEach(p => { if (p[1] < top - fil - 0.005) poly.push(p); });
+    poly.push([footR, bodyBot], [footR, floor], [0, floor], [0, top - 0.09]);
+    const cut = [];                                    // 其余的角也磨圆一点（切角一次）
+    poly.forEach((a, k) => { const b = poly[(k + 1) % poly.length]; cut.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); });
+    poly = cut;
+    // 剖面的距离场（网格），画的时候沿视线一步步逼近表面
+    const R1 = 1.2, Y0 = -1.1, Y1 = -0.15, NX = 241, NY = 191, sd = new Float32Array(NX * NY), n = poly.length;
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const rho = R1 * i / (NX - 1), y = Y0 + (Y1 - Y0) * j / (NY - 1);
+      let d = 1e9, inside = false;
+      for (let k = 0; k < n; k++) {
+        const a = poly[k], b = poly[(k + 1) % n], ex = b[0] - a[0], ey = b[1] - a[1];
+        const t = Math.max(0, Math.min(1, ((rho - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1)));
+        d = Math.min(d, Math.hypot(rho - a[0] - t * ex, y - a[1] - t * ey));
+        if ((a[1] > y) !== (b[1] > y) && rho < a[0] + (y - a[1]) * ex / ey) inside = !inside;
+      }
+      sd[j * NX + i] = inside ? -d : d;
+    }
+    const sdf = (rho, y) => {
+      let ex = 0;
+      if (rho > R1) { ex += rho - R1; rho = R1; }
+      if (y < Y0) { ex += Y0 - y; y = Y0; } else if (y > Y1) { ex += y - Y1; y = Y1; }
+      const fx = rho / R1 * (NX - 1), fy = (y - Y0) / (Y1 - Y0) * (NY - 1);
+      const i = Math.min(NX - 2, fx | 0), j = Math.min(NY - 2, fy | 0), u = fx - i, v = fy - j, k = j * NX + i;
+      return ex + (sd[k] * (1 - u) + sd[k + 1] * u) * (1 - v) + (sd[k + NX] * (1 - u) + sd[k + NX + 1] * u) * v;
+    };
+    const wallR = y => { for (let k = 1; k < wall.length; k++) if (wall[k][1] <= y) { const a = wall[k - 1], b = wall[k]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); } return 0.75; };
+    return { top, open, floor, footR, bodyBot, sdf, wallR };
+  })();
+
+  // 底座这一层只和画布大小、俯仰角有关（转身时碗是圆的，看起来不变），算一次存起来
+  const baseCache = new Map();
+  const nrm = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
+  const KEY = nrm(-0.55, 0.62, 0.56), WIN = nrm(0.85, 0.25, 0.45);          // 左上主光、右边窗户（和球上的反光一致）
+  const H1 = nrm(KEY[0], KEY[1], KEY[2] + 1), H2 = nrm(WIN[0], WIN[1], WIN[2] + 1);
+  // scale < 1：拖动转视角时先按低分辨率算（快 4 倍），松手再算清楚的
+  function baseImage(W0, R0, cx0, cy0, pitch, scale = 1) {
+    const key = [W0, R0, cx0, cy0, pitch, scale].join('|');
+    let c = baseCache.get(key);
+    if (c) return c;
+    if (baseCache.size > 6) baseCache.clear();
+    const W = Math.round(W0 * scale), R = R0 * scale, cx = cx0 * scale, cy = cy0 * scale;
+    c = document.createElement('canvas');
+    c.width = c.height = W;
+    const cp = Math.cos(pitch * Math.PI / 180), sp = Math.sin(-pitch * Math.PI / 180);
+    let ya = W, yb = 0;
+    for (const [rr, yy] of [[1.1, BASE.top], [1.1, -0.45], [0.8, BASE.floor]]) for (const s of [-1, 1]) {
+      const py = cy - (yy * cp - s * rr * sp) * R;
+      ya = Math.min(ya, py); yb = Math.max(yb, py);
+    }
+    const x0 = Math.max(0, Math.floor(cx - 1.12 * R)), x1 = Math.min(W, Math.ceil(cx + 1.12 * R));
+    const y0 = Math.max(0, Math.floor(ya) - 2), y1 = Math.min(W, Math.ceil(yb) + 2);
+    if (x1 <= x0 || y1 <= y0) return c;
+    const img = c.getContext('2d').createImageData(x1 - x0, y1 - y0), d = img.data, pix = 1 / R, sdf = BASE.sdf;
+    const glowW = Math.max(0.004, 0.9 * pix);
+    for (let py = y0; py < y1; py++) for (let px = x0; px < x1; px++) {
+      const X = (px + 0.5 - cx) / R, Y = (cy - py - 0.5) / R;
+      const q = X * X + Y * Y, zs = q < 1 ? Math.sqrt(1 - q) : -9;   // 球面在这个像素的深度：球在前面就不画底座
+      let Z = 1.3, dmin = 9, Zb = 0, hit = false;
+      for (let it = 0; it < 120 && Z > zs && Z > -1.3; it++) {
+        const dd = sdf(Math.hypot(X, -Y * sp + Z * cp), Y * cp + Z * sp);
+        if (dd < dmin) { dmin = dd; Zb = Z; }
+        if (dd < 0.0005) { hit = true; break; }
+        Z -= Math.max(dd * 0.9, 0.0006);
+      }
+      const alpha = hit ? 1 : Math.max(0, 1 - dmin / pix);           // 轮廓边缘按离表面多近给半透明，不出锯齿
+      if (alpha <= 0) continue;
+      const wy = Y * cp + Zb * sp, wz = -Y * sp + Zb * cp, rho = Math.hypot(X, wz) || 1e-6;
+      const e = 0.004, gr = sdf(rho + e, wy) - sdf(rho - e, wy), gy = sdf(rho, wy + e) - sdf(rho, wy - e), gl = Math.hypot(gr, gy) || 1;
+      const nx = gr / gl * X / rho, ny = gy / gl, nz = gr / gl * wz / rho;
+      const vx = nx, vy = ny * cp - nz * sp, vz = ny * sp + nz * cp;  // 法线转到视线坐标
+      const dot = L => Math.max(0, vx * L[0] + vy * L[1] + vz * L[2]);
+      let alb = [236, 230, 220], gloss = 1;                          // 暖白陶瓷 #ECE6DC
+      if (rho < BASE.open + 0.012 && wy > BASE.top - 0.1) { alb = [34, 34, 36]; gloss = 0.3; }        // 碗口和球之间的缝
+      else if (wy < BASE.bodyBot - 0.004 && rho < BASE.footR + 0.012) { alb = [120, 118, 116]; gloss = 0.2; }   // 内缩的底脚，在阴影里
+      let lum = 0.7 + 0.3 * dot(KEY) + 0.12 * dot(WIN) + 0.08 * (0.5 + 0.5 * vy);
+      lum *= 0.9 + 0.1 * Math.max(0, vz);                          // 侧面掠射处稍暗，显出圆鼓鼓的体积
+      if (ny < 0) lum *= 1 - 0.4 * -ny * Math.min(1, Math.max(0, (-0.62 - wy) / 0.3));   // 碗底朝下的部分被桌面挡光
+      if (wy > BASE.top - 0.05) lum *= 1 - 0.3 * Math.exp(-(rho - BASE.open) / 0.02);      // 口沿靠近黑球的一圈
+      const spec = gloss * (0.3 * Math.pow(dot(H1), 36) + 0.22 * Math.pow(dot(H2), 70) + 0.05 * Math.pow(1 - Math.max(0, vz), 3));
+      const o = ((py - y0) * (x1 - x0) + px - x0) * 4;
+      const rim = rho > 1 ? 0.55 * Math.exp(-(((wy + 0.265) / glowW) ** 2)) : 0;            // 碗沿状态光：口沿下面一道细青光
+      d[o] = Math.min(255, alb[0] * lum + 255 * spec + 86 * rim);
+      d[o + 1] = Math.min(255, alb[1] * lum + 255 * spec + 222 * rim);
+      d[o + 2] = Math.min(255, alb[2] * lum + 255 * spec + 255 * rim);
+      d[o + 3] = 255 * alpha;
+    }
+    c.getContext('2d').putImageData(img, x0, y0);
+    baseCache.set(key, c);
+    return c;
+  }
+
+  // 挂坠：半嵌在底座正面、槽口朝下 30°（模型 POCKET_Z / POCKET_TILT），Ø38 暖白机身 + 黑色亮面圆顶。
+  // 放在底座上时灯圈不亮（模型 PENDANT_RING = 0）
+  function drawPendant(ctx, rot, R, cx, cy) {
+    const t = 30 * Math.PI / 180, y = (2.6 - 8.2) / 8, r = BASE.wallR(y);
+    const n = [0, -Math.sin(t), Math.cos(t)], v = [0, Math.cos(t), Math.sin(t)];
+    const C = rot(0, y + n[1] * 0.025, r + n[2] * 0.025), N = rot(...n), U = rot(1, 0, 0), V = rot(...v);
+    if (N[2] < 0.1) return;
+    const P = 0.2375;
+    ctx.save();
+    ctx.transform(U[0] * R, -U[1] * R, V[0] * R, -V[1] * R, cx + C[0] * R, cy - C[1] * R);
+    ctx.scale(1, -1);                                 // 局部坐标：x 向右、y 向下（和画布一样），上面 = 底座上方
+    const circ = (rr, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.fill(); };
+    const sh = ctx.createRadialGradient(0, 0.03, P * 0.9, 0, 0.03, P * 1.12);   // 槽口边上的一圈影子
+    sh.addColorStop(0, 'rgba(60,54,46,0.5)'); sh.addColorStop(1, 'rgba(60,54,46,0)');
+    circ(P * 1.12, sh);
+    const body = ctx.createLinearGradient(-P, -P, P * 0.6, P);
+    body.addColorStop(0, '#fbf8f3'); body.addColorStop(0.55, '#e3ddd3'); body.addColorStop(1, '#a9a399');
+    circ(P, body);
+    const ring = ctx.createLinearGradient(0, -P, 0, P);                         // 灯圈（不亮：浅灰磨砂）
+    ring.addColorStop(0, '#dcdedc'); ring.addColorStop(1, '#a3a6a4');
+    circ(P * 0.78, ring);
+    const dome = ctx.createRadialGradient(-P * 0.2, -P * 0.25, 0, 0, 0, P * 0.72);
+    dome.addColorStop(0, '#2a2d31'); dome.addColorStop(0.6, '#0b0c0e'); dome.addColorStop(1, '#020203');
+    circ(P * 0.72, dome);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';                                    // 圆顶上的小高光
+    ctx.beginPath(); ctx.ellipse(-P * 0.28, -P * 0.33, P * 0.13, P * 0.05, -0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   // ---------- 画一个球（主画面和表情库的小图共用） ----------
   // src：每颗灯的 RGB（0–255），full：多少算「满亮」
   function drawBall(c, glowC, W, src, full, view, opts) {
     const ctx = c.getContext('2d'), gx = glowC.getContext('2d');
     const zoom = opts.zoom || 1;                    // 表情库的小图：放大并对准眼睛
-    const R = W * 0.44 * zoom, cx = W / 2, cy = W / 2 + (zoom - 1) * W * 0.12;
+    const R = W * 0.4 * zoom, cx = W / 2, cy = W * 0.45 + (zoom - 1) * W * 0.12;
     const yaw = view.yaw, pitch = view.pitch;
     const rot = (x, y, z) => {
       const cY = Math.cos(yaw * Math.PI / 180), sY = Math.sin(yaw * Math.PI / 180);
@@ -143,7 +273,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       const X = x * cY - z * sY, Z = x * sY + z * cY, Y = y;
       return [X, Y * cp - Z * sp, Y * sp + Z * cp];       // pitch 为负 = 站着从上往下看
     };
-    // 摄影棚背景 + 地上的影子
+    // 摄影棚背景 + 地上的影子（地面 = 底脚下沿）+ 底脚缝里的待机光照在桌面上
     ctx.globalCompositeOperation = 'source-over';
     const bg = ctx.createLinearGradient(0, 0, 0, W);
     bg.addColorStop(0, '#e9ebee');
@@ -151,17 +281,20 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     bg.addColorStop(1, '#d9dce0');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, W);
-    const floorY = cy + R * 1.2;
-    const shadow = ctx.createRadialGradient(cx, floorY, R * 0.1, cx, floorY, R * 1.05);
-    shadow.addColorStop(0, 'rgba(20,24,30,0.42)');
-    shadow.addColorStop(1, 'rgba(20,24,30,0)');
-    ctx.save();
-    ctx.translate(cx, floorY);
-    ctx.scale(1, 0.16);
-    ctx.translate(-cx, -floorY);
-    ctx.fillStyle = shadow;
-    ctx.beginPath(); ctx.arc(cx, floorY, R * 1.05, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    if (pitch < 0) {
+      const fy = cy - rot(0, BASE.floor, 0)[1] * R, flat = Math.sin(-pitch * Math.PI / 180);
+      const blob = (r, stops) => {
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * R);
+        stops.forEach(([s, col]) => g.addColorStop(s, col));
+        ctx.save(); ctx.translate(cx, fy); ctx.scale(1, flat); ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, r * R, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      };
+      blob(1.35, [[0, 'rgba(20,24,30,0.3)'], [1, 'rgba(20,24,30,0)']]);                       // 大片柔影
+      blob(0.82, [[0.6, 'rgba(14,16,20,0.75)'], [1, 'rgba(14,16,20,0)']]);                    // 贴地的深影
+      ctx.globalCompositeOperation = 'lighter';
+      blob(0.95, [[0.55, 'rgba(86,222,255,0.3)'], [1, 'rgba(86,222,255,0)']]);               // 待机光
+      ctx.globalCompositeOperation = 'source-over';
+    }
     // 熏黑球壳
     const sh = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
     sh.addColorStop(0, '#0a0b0d');                   // 熏黑球壳：几乎全黑，只有一点点反光
@@ -240,61 +373,10 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.fillStyle = hl;
     ctx.fillRect(-R * 0.07, -R * 0.045, R * 0.14, R * 0.09);
     ctx.restore();
-    // 底座：暖白陶瓷的碗。碗沿在灯珠最下面一圈稍下（极角 104°），半径比球大一点
+    // 底座：暖白陶瓷的碗（外形和 3D 模型一样，逐像素算光影）+ 正面的挂坠
     ctx.globalCompositeOperation = 'source-over';
-    const ring = (k, n = 96) => {
-      const pts = [];
-      for (let i = 0; i <= n; i++) {
-        const a = i / n * Math.PI * 2, s = Math.sin(104 * Math.PI / 180) * k, cc = Math.cos(104 * Math.PI / 180);
-        const [X, Y, Z] = rot(s * Math.sin(a), cc, s * Math.cos(a));
-        pts.push([cx + X * R, cy - Y * R, Z]);
-      }
-      return pts;
-    };
-    const front = pts => pts.filter(p => p[2] >= -0.02).sort((p, q) => p[0] - q[0]);   // 朝向我们的那半圈
-    const outer = ring(1.1), inner = ring(1.03);
-    const L = outer.reduce((m, p) => p[0] < m[0] ? p : m), Rt = outer.reduce((m, p) => p[0] > m[0] ? p : m);
-    const botY = Math.max(L[1] + R * 0.62, cy + R * 1.1), botHalf = (Rt[0] - L[0]) / 2 * 0.74;   // 碗要把球的下半截整个盖住
-    const body = ctx.createLinearGradient(L[0], 0, Rt[0], 0);
-    body.addColorStop(0, '#b9b4ac');
-    body.addColorStop(0.3, '#f1ede6');
-    body.addColorStop(0.62, '#e7e2da');
-    body.addColorStop(1, '#a9a49c');
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    const fo = front(outer);
-    ctx.moveTo(L[0], L[1]);
-    fo.forEach(p => ctx.lineTo(p[0], p[1]));
-    ctx.lineTo(Rt[0], Rt[1]);
-    ctx.bezierCurveTo(Rt[0], Rt[1] + R * 0.38, cx + botHalf * 1.1, botY - R * 0.05, cx + botHalf, botY);
-    ctx.ellipse(cx, botY, botHalf, R * 0.07, 0, 0, Math.PI, false);
-    ctx.bezierCurveTo(cx - botHalf * 1.1, botY - R * 0.05, L[0], L[1] + R * 0.38, L[0], L[1]);
-    ctx.closePath();
-    ctx.fill();
-    const shade = ctx.createLinearGradient(0, L[1], 0, botY);   // 越往下越暗一点（碗底收进去）
-    shade.addColorStop(0, 'rgba(0,0,0,0)');
-    shade.addColorStop(1, 'rgba(40,36,30,0.18)');
-    ctx.fillStyle = shade;
-    ctx.fill();
-    // 唇边上表面（窄窄一圈亮面）+ 球和碗之间的那道缝
-    const fi = front(inner);
-    ctx.fillStyle = '#f7f5f1';
-    ctx.beginPath();
-    fo.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
-    [...fi].reverse().forEach(p => ctx.lineTo(p[0], p[1]));
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(10,12,16,0.85)';
-    ctx.lineWidth = Math.max(1, W / 320);
-    ctx.beginPath();
-    fi.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
-    ctx.stroke();
-    // 碗沿外侧的状态光：淡淡的一圈青色
-    ctx.strokeStyle = 'rgba(86,222,255,0.55)';
-    ctx.lineWidth = Math.max(1, W / 420);
-    ctx.beginPath();
-    fo.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] + R * 0.03) : ctx.moveTo(p[0], p[1] + R * 0.03));
-    ctx.stroke();
+    ctx.drawImage(baseImage(W, R, cx, cy, pitch, opts.fast ? 0.5 : 1), 0, 0, W, W);
+    if (zoom === 1) drawPendant(ctx, rot, R, cx, cy);          // 表情库的小图只看眼睛，挂坠在画面外
     // 摄像头
     const [cX, cY, cZ] = rot(...camDir);
     if (opts.cam && cZ > 0.05) {
@@ -338,6 +420,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   window.addEventListener('resize', () => { size(); draw(); });
 
   const view = { yaw: 0, pitch: -8 };
+  let dragging = false;                               // 正在拖动转视角
   let showDots = false, showCam = false, playing = true, f = 0, acc = 0, last = performance.now();
   let live = false;                                   // true：表情库里点了表情，球由网页里的表情引擎实时算
   const engine = EveFace.create(window.FACE_DATA);
@@ -364,9 +447,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   function draw() {
     let res;
     if (live) {
-      res = drawBall(cv, glowMain, W, gridToLeds(engine.render(), liveLeds), 255, view, { dots: showDots, cam: showCam });
+      res = drawBall(cv, glowMain, W, gridToLeds(engine.render(), liveLeds), 255, view, { dots: showDots, cam: showCam, fast: dragging });
     } else {
-      res = drawBall(cv, glowMain, W, bytes.subarray(f * FRAME, (f + 1) * FRAME), G.full, view, { dots: showDots, cam: showCam });
+      res = drawBall(cv, glowMain, W, bytes.subarray(f * FRAME, (f + 1) * FRAME), G.full, view, { dots: showDots, cam: showCam, fast: dragging });
     }
     // 读数（实时模式下按 3 W 上限折算）
     const mw = live ? Math.min(3000, res.sum * 12 * 5 / 255) : res.sum * 12 * 5 / 255;
@@ -485,7 +568,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   camBtn.addEventListener('click', () => { showCam = !showCam; camBtn.setAttribute('aria-pressed', showCam); draw(); });
 
   let drag = null;
-  ball.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, view.yaw, view.pitch]; ball.setPointerCapture(e.pointerId); });
+  ball.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, view.yaw, view.pitch]; dragging = true; ball.setPointerCapture(e.pointerId); });
   ball.addEventListener('pointermove', e => {
     if (!drag) return;
     view.yaw = drag[2] - (e.clientX - drag[0]) * 0.5;
@@ -493,7 +576,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     viewBtns.forEach(o => o.setAttribute('aria-pressed', false));
     draw();
   });
-  ball.addEventListener('pointerup', () => { drag = null; });
+  ball.addEventListener('pointerup', () => { drag = null; dragging = false; draw(); });
 
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { playing = false; playBtn.textContent = '播放'; }
   draw();
