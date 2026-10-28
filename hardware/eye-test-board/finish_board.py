@@ -76,7 +76,10 @@ def bom_cpl(board):
         w = csv.writer(f)
         w.writerow(['Comment', 'Designator', 'Footprint', 'LCSC Part #', 'Manufacturer Part'])
         for (value, fpname, lcsc, mpn), refs in groups.items():
-            w.writerow([value, ','.join(refs), fpname, lcsc, mpn])
+            # 嘉立创的位号格子有长度上限：同一种元件很多时拆成几行，每行最多 100 个位号
+            refs = sorted(refs, key=lambda r: (r.rstrip('0123456789'), int(r[len(r.rstrip('0123456789')):] or 0)))
+            for k in range(0, len(refs), 100):
+                w.writerow([value, ','.join(refs[k:k + 100]), fpname, lcsc, mpn])
     with open(OUT / 'eye_test_board_cpl.csv', 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f)
         w.writerow(['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'])
