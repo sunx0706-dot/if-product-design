@@ -27,16 +27,16 @@ def build():
     assert not missing, missing
     blocks = []
     for title, names in GROUPS:
-        cells = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 2px; width: 104px">{face_svg(n, 92, NAMES[n])}'
+        cells = ''.join(f'<div style="display: flex; flex-direction: column; align-items: center; gap: 2px; width: 76px">{face_svg(n, 70, NAMES[n])}'
                         f'<div style="font-size: 12px; color: {"#F5F5F7" if title.startswith("第二批") else "#A1A9B6"}">{NAMES[n]}</div></div>' for n in names)
         blocks.append(f'<div><div style="font-size: 13px; letter-spacing: .1em; color: #56DEFF; margin-bottom: 6px">{title} · {len(names)}</div>'
                       f'<div style="display: flex; flex-wrap: wrap; gap: 4px 6px">{cells}</div></div>')
     body = (SHELL.format(gap=14)
             + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{defs()}</defs></svg>\n'
-            + header('工作页 · 表情库', f'一共 {len(FACES)} 个表情', '只用眼睛就能表达的放在前面；第二批加了爱心、星星、眼泪、汗、问号、zzz 这些符号。安全相关的三个样子固定不变。', 620)
+            + header('工作页 · 表情库', f'一共 {len(FACES)} 个表情', '只用眼睛就能表达的放在前面；第二批加了爱心、星星、眼泪、汗、问号、zzz 这些符号；第三批是道歉、道谢、松口气、吃饭、听歌这些常用场合。安全相关的三个样子固定不变。', 620)
             + '<div style="display: grid; grid-template-columns: 1fr; gap: 10px">' + blocks[1] + '</div>'
             + '<div style="display: grid; grid-template-columns: 1fr; gap: 10px">' + blocks[0] + '</div>'
-            + '<div style="display: flex; gap: 40px">' + blocks[2] + blocks[3] + '</div>\n</div>\n')
+            + '<div style="display: flex; gap: 40px">' + blocks[2] + blocks[3] + blocks[4] + '</div>\n</div>\n')
     (ROOT / 'static-html' / 'X11-FaceLibrary.html').write_text(page('表情库', body), encoding='utf-8')
     build_dc(['X11-FaceLibrary'])
 
