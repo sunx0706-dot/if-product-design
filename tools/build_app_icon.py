@@ -23,12 +23,12 @@ def face(name, pitch, cell, color=None, glow=True):
 
 
 def icon(size, name='calm', radius=0.225):
-    """桌面图标：黑底圆角方块里放整台 IF（球 + 暖白底座）。"""
+    """桌面图标：黑底圆角方块里放整台伊芙（球 + 暖白底座）。"""
     r = 100 * radius
     k = 118 / 430                          # 球占满宽度，上方留出呼吸空间，底座露上半截、被下沿切掉
     u = unit(f'i{size}{name}', '#F3EEE6', '#B9B2A6', size=118, face=name)
     u = u.replace('<svg ', f'<svg x="{-215 * k:.1f}" y="{9 - 235 * k:.1f}" ', 1)
-    return f'''<svg viewBox="-50 -50 100 100" width="{size}" height="{size}" role="img" aria-label="IF App 图标">
+    return f'''<svg viewBox="-50 -50 100 100" width="{size}" height="{size}" role="img" aria-label="伊芙 App 图标">
 <defs><clipPath id="ic{size}{name}"><rect x="-50" y="-50" width="100" height="100" rx="{r}"></rect></clipPath></defs>
 <g clip-path="url(#ic{size}{name})">
 <rect x="-50" y="-50" width="100" height="100" fill="url(#ibg)"></rect>
@@ -40,14 +40,14 @@ def icon(size, name='calm', radius=0.225):
 
 
 def splash():
-    """启动封面：棚拍风格，用真实渲染图。顶光打在 IF 上，底部一圈光晕，文字收小。"""
+    """启动封面：棚拍风格，用真实渲染图。顶光打在伊芙上，底部一圈光晕，文字收小。"""
     return '''<div style="width: 300px; height: 620px; border-radius: 42px; background: #05070A; padding: 9px; box-sizing: border-box; box-shadow: 0 0 0 1.5px #2A3345, 0 30px 60px rgba(0,0,0,.5)">
 <div style="position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: radial-gradient(ellipse 70% 45% at 50% 40%, #262C35, #0C0F14 60%, #000 100%)">
 <div style="position: absolute; left: 50%; top: 376px; width: 230px; height: 30px; margin-left: -115px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(86,222,255,.30), rgba(86,222,255,0) 70%)"></div>
-<img src="../assets/hero/front.png" alt="IF" style="position: absolute; left: 50%; top: 168px; width: 200px; margin-left: -100px; filter: drop-shadow(0 0 30px rgba(150,180,215,.14))">
-<div style="position: absolute; left: 0; right: 0; top: 64px; text-align: center; font-family: 'Noto Sans SC', system-ui, sans-serif; font-size: 12px; letter-spacing: .5em; padding-left: .5em; color: #8E9AAF">IF</div>
+<img src="../assets/hero/front.png" alt="伊芙" style="position: absolute; left: 50%; top: 168px; width: 200px; margin-left: -100px; filter: drop-shadow(0 0 30px rgba(150,180,215,.14))">
+<div style="position: absolute; left: 0; right: 0; top: 64px; text-align: center; font-family: 'Noto Sans SC', system-ui, sans-serif; font-size: 12px; letter-spacing: .5em; padding-left: .5em; color: #8E9AAF">iF</div>
 <div style="position: absolute; left: 0; right: 0; bottom: 78px; text-align: center; font-family: 'Noto Sans SC', system-ui, sans-serif">
-<div style="font-size: 26px; font-weight: 200; letter-spacing: .32em; padding-left: .32em; color: #F5F5F7">IF</div>
+<div style="font-size: 26px; font-weight: 200; letter-spacing: .32em; padding-left: .32em; color: #F5F5F7">伊芙</div>
 <div style="width: 22px; height: 1px; background: #3A4252; margin: 14px auto 12px"></div>
 <div style="font-size: 11px; font-weight: 300; color: #8E9AAF; letter-spacing: .3em; padding-left: .3em">一个代理　两个身体</div></div>
 </div></div>'''
@@ -65,12 +65,12 @@ def build():
                     for n, t in (('calm', '平时'), ('happy', '有好消息'), ('confirm', '有事等你确认'), ('sleepy', '夜里')))
     home = '''<div style="position: relative; width: 300px; height: 210px; border-radius: 28px; overflow: hidden; background: linear-gradient(160deg,#3B4A63,#1C2333 60%,#11151E)">
 <div style="position: absolute; inset: 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px">''' + ''.join(
-        (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">{icon(52)}<span style="font-size: 10px; color: #fff">IF</span></div>' if i == 5 else
+        (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">{icon(52)}<span style="font-size: 10px; color: #fff">伊芙</span></div>' if i == 5 else
          f'<div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 52px; height: 52px; border-radius: 12px; background: rgba(255,255,255,{.10 + (i % 3) * .05})"></div><span style="font-size: 10px; color: rgba(255,255,255,.6)">App</span></div>')
         for i in range(8)) + '</div></div>'
     body = (SHELL.format(gap=20)
             + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{DEFS}{UNIT_DEFS}</defs></svg>\n'
-            + header('工作页 · App 图标', '桌面上也是一整台 IF', '桌面图标和启动封面都是 IF 本来的样子：图标里球撑满画面、底座露上半截；封面是棚拍风格的整台 IF。', 600)
+            + header('工作页 · App 图标', '桌面上也是一整台伊芙', '桌面图标和启动封面都是伊芙本来的样子：图标里球撑满画面、底座露上半截；封面是棚拍风格的整台伊芙。', 600)
             + f'''<div style="display: flex; gap: 48px; flex: 1; min-height: 0; align-items: center">
 {splash()}
 <div style="flex: 1; display: flex; flex-direction: column; gap: 18px">

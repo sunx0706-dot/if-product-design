@@ -61,7 +61,7 @@ static void turn_to(eve_t *e, float deg) {
 
 /* ---- 表情名 ---- */
 
-/* 小智框架的标准表情名 → IF 的表情。大脑（brain/）直接回 IF 自己的表情名，那些直接用。 */
+/* 小智框架的标准表情名 → 伊芙的表情。大脑（brain/）直接回伊芙自己的表情名，那些直接用。 */
 static const struct { const char *from, *to; } EMOTION_MAP[] = {
     {"neutral", "calm"}, {"happy", "happy"}, {"laughing", "laugh"}, {"funny", "lol"}, {"sad", "sad"},
     {"angry", "angry"}, {"crying", "cry"}, {"loving", "love"}, {"embarrassed", "shy"}, {"surprised", "surprised"},

@@ -1,4 +1,4 @@
-// IF 球内主板（hardware/sphere-board）的小智板级支持：ESP32-P4 + ESP32-C5（Wi-Fi，经 SDIO）。
+// 伊芙球内主板（hardware/sphere-board）的小智板级支持：ESP32-P4 + ESP32-C5（Wi-Fi，经 SDIO）。
 #include <driver/gpio.h>
 #include <driver/i2c_master.h>
 #include <esp_log.h>
@@ -68,7 +68,7 @@ private:
         esp_video_init_config_t video = {};
         video.csi = &csi;
         camera_ = new EveVideo(video);
-        // 找人：看到人 / 人走了、人在哪个方向 → IF 的行为逻辑（醒过来、眼睛跟着看、偏得多就转身）
+        // 找人：看到人 / 人走了、人在哪个方向 → 伊芙的行为逻辑（醒过来、眼睛跟着看、偏得多就转身）
         person_ = new PersonDetector(camera_, [this](bool present, float az) { display_->SetPerson(present, az); });
     }
 
@@ -76,7 +76,7 @@ private:
     void InitializeTools() {
         auto& mcp = McpServer::GetInstance();
         mcp.AddTool("self.power.off",
-                    "关机。只在用户明确说「关机」时调用；说「休息」「睡觉」「安静一会儿」不要关机（IF 自己会休息）。"
+                    "关机。只在用户明确说「关机」时调用；说「休息」「睡觉」「安静一会儿」不要关机（伊芙自己会休息）。"
                     "关机后整个球全黑、不再说话，要碰一下底座右前方的指纹区才会开机。调用前先简短道别",
                     PropertyList(),
                     [this](const PropertyList&) -> ReturnValue {

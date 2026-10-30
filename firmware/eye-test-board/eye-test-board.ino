@@ -1,5 +1,5 @@
 /*
- * IF 灯珠测试板 v1 的固件：在 400 颗灯珠上显示 IF 的眼睛。
+ * 伊芙灯珠测试板 v1 的固件：在 400 颗灯珠上显示伊芙的眼睛。
  *
  * - 上电后自动轮播表情（平时、眨眼、开心、好奇……），和网页版眼睛播放器一样
  * - 按一下 BOOT 键：切到下一个表情并停住；再长按 1 秒：恢复自动轮播
@@ -95,7 +95,7 @@ void setup() {
   face_init(&eng, esp_random());
   eng.brightness = 160;
   eng.power_cap = (uint32_t)MAX_MA * 255 / MA_PER_CHANNEL;
-  Serial.println("IF 灯珠测试板 v1：输入表情名（如 happy），或 b0–b255 调亮度");
+  Serial.println("伊芙灯珠测试板 v1：输入表情名（如 happy），或 b0–b255 调亮度");
 }
 
 void loop() {

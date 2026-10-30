@@ -26,7 +26,7 @@ def build():
     body = (SHELL.format(gap=18)
             + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{defs()}</defs></svg>\n'
             + header('工作页 · 第二版表情', '平时只用眼睛，说话时才有嘴',
-                     '参考《机器人总动员》里 IF 的表达方式：眼睛是柔和发光的形状，靠变形表达情绪；每种情绪有自己的颜色，但避开安全状态的琥珀、粉红、正红。下部浅色是被底座挡住的部分。', 640)
+                     '参考《机器人总动员》里伊芙的表达方式：眼睛是柔和发光的形状，靠变形表达情绪；每种情绪有自己的颜色，但避开安全状态的琥珀、粉红、正红。下部浅色是被底座挡住的部分。', 640)
             + f'<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px 12px; justify-items: center">\n{grid}\n</div>\n'
             + '<div style="display: flex; align-items: center; gap: 28px; padding-top: 10px; border-top: 1px solid #1E2636">'
             + '<div style="flex: 0 0 210px; font-size: 14px; line-height: 1.7; color: #B7C1D1"><b style="color: #EEF1F6; font-size: 16px; font-weight: 500">有嘴的时候</b><br>'

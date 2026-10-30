@@ -1,4 +1,4 @@
-// IF 球内主板（hardware/sphere-board）的引脚。和板子 README 里的「P4 引脚分配」一一对应。
+// 伊芙球内主板（hardware/sphere-board）的引脚。和板子 README 里的「P4 引脚分配」一一对应。
 #ifndef _BOARD_CONFIG_H_
 #define _BOARD_CONFIG_H_
 

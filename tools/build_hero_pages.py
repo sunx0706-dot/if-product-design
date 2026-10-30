@@ -54,9 +54,9 @@ def headline(t, size=64, weight=300):
 
 def p1():
     body = f'''<div style="width: 1600px; height: 900px; position: relative; overflow: hidden; {STAGE.format(w=48, h=72, x=66, y=46)}">
-{product('front.png', 820, 110, 640, label='IF：白色底座上的黑色亮面球，球里一双发光的眼睛，底座正面半嵌着挂坠')}
+{product('front.png', 820, 110, 640, label='伊芙：白色底座上的黑色亮面球，球里一双发光的眼睛，底座正面半嵌着挂坠')}
 <div style="position: absolute; left: 120px; top: 0; bottom: 0; width: 640px; display: flex; flex-direction: column; justify-content: center; gap: 30px">
-{eyebrow('IF · IF')}
+{eyebrow('iF · 伊芙')}
 {headline('一个代理，<br>两个身体。', 76, 200)}
 <div style="font-size: 19px; font-weight: 300; line-height: 1.9; color: #A1A9B6; max-width: 520px">家里一颗会转身看你的球，出门一枚挂在胸前的挂坠。<br>同一个账号，同一份记忆，同一个它。</div>
 </div>
@@ -89,7 +89,7 @@ def p2():
 <div style="font-size: 15px; font-weight: 400; color: #F5F5F7">{t}</div><div style="font-size: 12.5px; font-weight: 300; color: #7D8695; margin-top: 4px; line-height: 1.5">{d}</div></div>''')
     lines, labels = ''.join(lines), ''.join(labels)
     body = f'''<div style="width: 1600px; height: 900px; position: relative; overflow: hidden; {STAGE.format(w=40, h=70, x=40, y=48)}">
-{product('front.png', left, top, width, label='IF 家庭版正面')}
+{product('front.png', left, top, width, label='伊芙家庭版正面')}
 <svg aria-hidden="true" width="1600" height="900" style="position: absolute; inset: 0">{lines}</svg>
 {labels}
 <div style="position: absolute; left: 1060px; top: 120px; width: 440px; display: flex; flex-direction: column; gap: 26px">

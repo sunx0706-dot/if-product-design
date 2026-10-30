@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>IF 宣传片</title>
+<title>伊芙 iF 宣传片</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@300;400&display=swap">
 <style>
 /* 宣传片：一块 1920×1080 的画布，每一帧都由代码画（球和表情用的是和网页预览同一套渲染代码、同一份固件数据），
@@ -19,7 +19,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 </style></head>
 <body>
 <div class="wrap">
-  <canvas id="film" width="1920" height="1080" aria-label="IF 宣传片"></canvas>
+  <canvas id="film" width="1920" height="1080" aria-label="伊芙 iF 宣传片"></canvas>
   <div class="ctl">
     <button type="button" id="play">播放（有声音）</button>
     <input type="range" id="scrub" min="0" max="125" step="0.05" value="0" aria-label="时间">
@@ -78,7 +78,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   // 结构：每个镜头都是同一个构图——画面下方一个大圆的上沿（弧线永远在同一个位置），圆里是不同时代的「圆」的微距质感，
   // 一秒一切；白色衬线字压在弧线上方，一句话分几段、跨着好几个镜头慢慢说完。
   // 从地球的地平线开始 → 太阳、月亮、火 → 陶器、车轮、星盘 → 钟、透镜、蓝图 → 唱片、地球、晶圆 → 电路、神经网络、细胞
-  // → 回到夜空和地平线 → 地平线升起来，变成 IF 的球，睁开眼睛。
+  // → 回到夜空和地平线 → 地平线升起来，变成伊芙的球，睁开眼睛。
   const OPEN = 27.5;
   const AX = 960, ATOP = 640, AR = 1150;              // 弧：圆心在 (960, 640 + 1150)，上沿在 y = 640
   const LW = 640, LH = 360, LS = 3;                   // 质感先按 1/3 分辨率算好（放大时自然柔一点，像微距镜头）
@@ -462,7 +462,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     fx.restore();
   }
 
-  // 最后：夜空里的地平线慢慢升起来，变成 IF 的熏黑球，睁开眼睛
+  // 最后：夜空里的地平线慢慢升起来，变成伊芙的熏黑球，睁开眼睛
   function finale(u) {
     const rise = ease((u - 3.2) / 3.0);
     horizon(u, 900 - 40 * ease(u / 3), 1 - rise);
@@ -552,7 +552,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   const MONTAGE = ['happy', 'love', 'starry', 'surprised', 'laugh'];
   const WALL_SKIP = /^(talk_|look_|blink|shy_away|mute|working|listening|sleeping)/;   // 大脑能用的 38 个（含等你确认、出错）
   const CAPTIONS = [
-    [8.4, 10.0, 'IF', 'An AI companion'],
+    [8.4, 10.0, '伊芙 iF', 'An AI companion'],
     [10.6, 12.6, '白陶瓷底座，熏黑球面', 'Ceramic white. Smoked black.'],
     [12.8, 14.8, '1830 颗灯珠，藏在球壳下面', '1,830 lights, hidden until needed.'],
     [16.3, 19.2, '叫它一声，它会转过来看你', 'Call its name. It turns to you.'],
@@ -566,7 +566,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     [67.5, 71.3, '付款，要你亲自确认', 'Payments wait for your touch.'],
     [71.7, 73.8, '按一下指纹，完成', 'One touch. Done.'],
     [74.6, 79.6, '没人的时候，它闭上眼睛轻轻呼吸', 'When you are away, it rests and breathes.'],
-    [80.6, 83.4, '小 IF 挂坠，Ø38 mm', 'Little Eve. 38 mm.'],
+    [80.6, 83.4, '小伊芙挂坠，Ø38 mm', 'Little Eve. 38 mm.'],
     [83.8, 88.2, '戴在身上，随时说话', 'Wear it. Talk anytime.'],
     [89.0, 93.2, '只有说「关机」，它才会全黑', 'Only "power off" turns it fully dark.'],
   ];
@@ -753,7 +753,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     fx.restore();
   }
 
-  // 对话气泡：我在右边、IF 在左边，字一个一个出来
+  // 对话气泡：我在右边、伊芙在左边，字一个一个出来
   function bubbles(t) {
     for (const [a, b, who, text] of CHAT) {
       const k = fade(t, a, T.wall - 0.2, 0.35, 0.4);
@@ -770,7 +770,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
       fx.fillStyle = me ? '#f5f5f7' : '#1d1d1f';
       fx.textAlign = 'left'; fx.fillText(shown, x + 32, y + 56 + (1 - k) * 12);
       fx.fillStyle = '#86868b'; fx.font = '400 22px "Noto Sans SC", sans-serif';
-      fx.fillText(me ? '你' : 'IF', x + 8, y - 14 + (1 - k) * 12);
+      fx.fillText(me ? '你' : '伊芙', x + 8, y - 14 + (1 - k) * 12);
       fx.restore();
     }
   }
@@ -880,7 +880,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
       if (t >= 15.5 && t < 16.7) {                    // 画外有人叫了一声
         const k = fade(t, 15.5, 16.7, 0.2, 0.3);
         fx.save(); fx.globalAlpha = k; fx.textAlign = 'left'; fx.fillStyle = '#1d1d1f';
-        fx.font = '500 64px "Noto Sans SC", sans-serif'; fx.fillText('「IF」', 1380, 430); fx.restore();
+        fx.font = '500 64px "Noto Sans SC", sans-serif'; fx.fillText('「伊芙」', 1380, 430); fx.restore();
       }
       cut(t, T.call, T.track);
       caption(t);
@@ -982,7 +982,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     const k = fade(t, T.logo + 0.4, PDUR, 0.8, 0.6);
     fx.save(); fx.globalAlpha = k; fx.textAlign = 'center';
     fx.fillStyle = '#f5f5f7'; fx.font = '700 132px "Noto Sans SC", sans-serif';
-    fx.fillText('IF', 960, 500);
+    fx.fillText('伊芙 iF', 960, 500);
     fx.globalAlpha = k * fade(t, T.logo + 1.2, PDUR, 0.8, 0.6);
     fx.font = '300 46px "Noto Sans SC", sans-serif';
     fx.fillText('看得见的陪伴', 960, 600);

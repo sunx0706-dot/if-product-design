@@ -1,4 +1,4 @@
-"""IF 能用的工具：定义（给模型看）+ 执行（真正去做）。
+"""伊芙能用的工具：定义（给模型看）+ 执行（真正去做）。
 
 规则写在代码里，不靠模型自觉：
 - 付款、发消息只会生成「待确认」，永远不会在这里直接执行；
@@ -212,7 +212,7 @@ def confirm(store, uid, pid, method, payer=None):
         store.log_action(uid, f'已付款：{p["summary"]}（{method}确认）')
     elif p['payload'].get('channel') in PHONE_CHANNELS:
         # 微信、短信：交给主人的手机，用系统和微信官方的语音发送通道发出去（iPhone 走 Siri / 快捷指令，安卓走手机自带的语音助手），
-        # 主人不用动手；手机发完回报结果，没发出去时 IF 会告诉主人
+        # 主人不用动手；手机发完回报结果，没发出去时伊芙会告诉主人
         tid = store.add_phone_task(uid, 'send_message', p['payload'])
         store.log_action(uid, f'已交给手机发送：{p["summary"]}（{method}确认，任务 {tid}）')
     else:

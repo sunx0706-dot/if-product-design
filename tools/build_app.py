@@ -14,14 +14,14 @@ from glow_faces import defs as glow_defs  # noqa: E402
 from mini_faces import svg_paths  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-# iOS 深色模式系统色；CYAN 是 IF 的品牌强调色（iOS 系统青）。确认琥珀、静音红保持安全色不变。
+# iOS 深色模式系统色；CYAN 是伊芙的品牌强调色（iOS 系统青）。确认琥珀、静音红保持安全色不变。
 CYAN, GREEN, AMBER, PINK, RED, LILAC = '#64D2FF', '#30D158', '#FFC233', '#FF3D8B', '#FF4D4D', '#BF5AF2'
 BLUE, ORANGE, INDIGO, GRAY = '#0A84FF', '#FF9F0A', '#5E5CE6', '#636366'
 TEXT, SUB, MUTED = '#FFFFFF', 'rgba(235,235,245,.6)', 'rgba(235,235,245,.32)'
 LINE = 'rgba(255,255,255,.12)'
 PRIMARY = '#F5F1EA'  # 主按钮：暖白，和底座同色
 CARD, CARD2 = 'rgba(255,255,255,.09)', 'rgba(255,255,255,.15)'
-# 液态玻璃：半透明 + 背景模糊 + 顶边高光，透出后面跟着 IF 状态变色的环境光
+# 液态玻璃：半透明 + 背景模糊 + 顶边高光，透出后面跟着伊芙状态变色的环境光
 GLASS = ('background: rgba(255,255,255,.09); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); '
          'border: 1px solid rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 8px 24px rgba(0,0,0,.18)')
 # 环境光：平时暖色；有事等你偏琥珀；夜里偏深蓝
@@ -102,7 +102,7 @@ STATUS = ('<svg viewBox="0 0 66 12" width="66" height="12" aria-hidden="true">'
 def phone(title, body, *, back=False, tabs=True, active=0, big_title=True, right='', back_label='', bg=None, light=False, glow=True):
     tab_html = ''
     if tabs:
-        items = [('eve', 'IF'), ('task', '任务'), ('memory', '记忆'), ('me', '我的')]
+        items = [('eve', '伊芙'), ('task', '任务'), ('memory', '记忆'), ('me', '我的')]
         tab_html = ('<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 64px; padding: 6px 0 20px; box-sizing: border-box; '
                     'background: rgba(22,22,24,.82); backdrop-filter: saturate(180%) blur(20px); border-top: .5px solid rgba(84,84,88,.6); display: flex">'
                     + ''.join(f'<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; font-size: 9.5px; font-weight: 500; color: {CYAN if i == active else "#8E8E93"}">'
@@ -217,8 +217,8 @@ def radio(on):
 
 def start():
     vis = f'''<div style="position: relative; width: 120px; height: 96px; display: flex; justify-content: center">
-<img src="../assets/hero/front.png" alt="IF" style="height: 100px; position: relative; filter: drop-shadow(0 12px 20px rgba(0,0,0,.5))"></div>'''
-    found = glass(row('IF 和挂坠', ic('check', CYAN, 18, 2.4), sub='已找到，一起配对', icon=pendant_icon('calm', 28))
+<img src="../assets/hero/front.png" alt="伊芙" style="height: 100px; position: relative; filter: drop-shadow(0 12px 20px rgba(0,0,0,.5))"></div>'''
+    found = glass(row('伊芙和挂坠', ic('check', CYAN, 18, 2.4), sub='已找到，一起配对', icon=pendant_icon('calm', 28))
                   + row('Lin 的家', '更换', sub='沿用手机的网络，免输密码', icon=sq('wifi'), right_color=CYAN, last=True), pad='2px 14px')
     return onboard(0, vis, '靠近，就开始', '配对和联网，一步完成。', found, '连接')
 
@@ -233,12 +233,12 @@ def auth_btn(label, primary=False, logo=''):
 
 
 def login():
-    icon = '<img src="../assets/app-icon/icon_120.png" alt="IF 图标" style="width: 68px; height: 68px; border-radius: 16px; box-shadow: 0 10px 24px rgba(0,0,0,.4)">'
+    icon = '<img src="../assets/app-icon/icon_120.png" alt="伊芙图标" style="width: 68px; height: 68px; border-radius: 16px; box-shadow: 0 10px 24px rgba(0,0,0,.4)">'
     g = '<span style="font-family: Arial, sans-serif; font-weight: 700; font-size: 15px; color: #fff">G</span>'
     wx = '<span style="width: 8px; height: 8px; border-radius: 4px; background: #07C160"></span>'
     btns = auth_btn('通过 Apple 继续', True, APPLE) + auth_btn('通过 Google 继续', logo=g) + auth_btn('通过微信继续', logo=wx)
     other = f'<div style="text-align: center; font-size: 12px; color: {CYAN}; margin-top: 4px">手机号 · 邮箱 · 更多方式</div>'
-    return onboard(1, icon, '登录 IF', '全球一个账号，换手机、换地区都还是她。', btns + other, '',
+    return onboard(1, icon, '登录伊芙', '全球一个账号，换手机、换地区都还是她。', btns + other, '',
                    '地区：中国大陆 ›<br>继续即表示同意《用户协议》和《隐私政策》')
 
 
@@ -254,14 +254,14 @@ def connect():
     svc = [('home', '智能家居', '找到 5 个设备', True), ('calendar', '日历', '排日程、提醒', True), ('mail', '邮箱', '读信、替你回信', True),
            ('pin', '出行', '订酒店、打车、买票', True)]
     rows = ''.join(row(n, toggle(on), sub=d, icon=sq(k), last=(i == len(svc) - 1)) for i, (k, n, d, on) in enumerate(svc))
-    return onboard(3, orb('link'), '让她能替你办事', '每一个都能随时断开。', glass(rows, pad='2px 14px'), '去找 IF',
-                   '声纹、叫醒、说话习惯，IF 会当面跟你聊')
+    return onboard(3, orb('link'), '让她能替你办事', '每一个都能随时断开。', glass(rows, pad='2px 14px'), '去找伊芙',
+                   '声纹、叫醒、说话习惯，伊芙会当面跟你聊')
 
 
 # ---------- P11b：之后，很少打开 ----------
 
 def capsule_bar(active=0):
-    items = ('IF', '充值', '设置')
+    items = ('伊芙', '充值', '设置')
     tabs = ''.join(f'<span style="padding: 8px 18px; border-radius: 20px; font-size: 12.5px; {"background: rgba(255,255,255,.22); font-weight: 600" if i == active else "color: rgba(255,255,255,.75)"}">{t}</span>'
                    for i, t in enumerate(items))
     return f'<div style="position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; border-radius: 26px; white-space: nowrap; {GLASS}">{tabs}</div>'
@@ -276,8 +276,8 @@ def stat_cards(pendant_val='64%', pendant_sub='在你身上', pendant_color=None
 
 
 def home():
-    hero = f'''<div style="display: flex; justify-content: center; margin-top: -4px"><img src="../assets/hero/front.png" alt="IF" style="width: 150px; filter: drop-shadow(0 20px 30px rgba(0,0,0,.5))"></div>
-<div style="text-align: center"><div style="font-size: 22px; font-weight: 700">一切正常</div><div style="font-size: 11.5px; color: rgba(255,255,255,.7); margin-top: 2px">IF 在客厅 · 没有需要你做的事</div></div>'''
+    hero = f'''<div style="display: flex; justify-content: center; margin-top: -4px"><img src="../assets/hero/front.png" alt="伊芙" style="width: 150px; filter: drop-shadow(0 20px 30px rgba(0,0,0,.5))"></div>
+<div style="text-align: center"><div style="font-size: 22px; font-weight: 700">一切正常</div><div style="font-size: 11.5px; color: rgba(255,255,255,.7); margin-top: 2px">伊芙在客厅 · 没有需要你做的事</div></div>'''
     links = glass(row('智能家居', '5 个 ›', right_color='rgba(255,255,255,.6)') + row('她做过的事', '›', right_color='rgba(255,255,255,.6)', last=True), pad='2px 14px', radius=22)
     return phone('', hero + stat_cards() + links + capsule_bar(0), tabs=False, big_title=False)
 
@@ -287,8 +287,8 @@ def home_alert():
 <span style="width: 34px; height: 34px; border-radius: 17px; background: {AMBER}; display: flex; align-items: center; justify-content: center; flex: 0 0 34px">{ic('pin', '#000', 18, 2)}</span>
 <div style="flex: 1"><div style="font-size: 13px; font-weight: 600">挂坠没跟上你</div><div style="font-size: 10.5px; color: rgba(255,255,255,.7)">咖啡店 · 18:42</div></div>
 <span style="padding: 6px 12px; border-radius: 16px; background: {AMBER}; color: #000; font-size: 11.5px; font-weight: 600; white-space: nowrap">找一下</span></div>''', pad='10px 12px', radius=24, extra=f'border-color: {AMBER}66')
-    hero = f'''<div style="display: flex; justify-content: center"><img src="../assets/hero/front.png" alt="IF" style="width: 124px; filter: drop-shadow(0 20px 30px rgba(0,0,0,.5))"></div>
-<div style="text-align: center"><div style="font-size: 20px; font-weight: 700">有一件事</div><div style="font-size: 11.5px; color: rgba(255,255,255,.7); margin-top: 2px">IF 在家，挂坠离开你的手机了</div></div>'''
+    hero = f'''<div style="display: flex; justify-content: center"><img src="../assets/hero/front.png" alt="伊芙" style="width: 124px; filter: drop-shadow(0 20px 30px rgba(0,0,0,.5))"></div>
+<div style="text-align: center"><div style="font-size: 20px; font-weight: 700">有一件事</div><div style="font-size: 11.5px; color: rgba(255,255,255,.7); margin-top: 2px">伊芙在家，挂坠离开你的手机了</div></div>'''
     return phone('', banner + hero + stat_cards('—', '已断开', AMBER) + capsule_bar(0), tabs=False, big_title=False, bg=ambient('amber'))
 
 
@@ -298,9 +298,9 @@ def lock_screen():
     clock = f'''<div style="text-align: center; margin-top: 4px"><div style="font-size: 13px; font-weight: 600; color: rgba(255,255,255,.75)">10月27日 星期二</div>
 <div style="{NUM}; font-size: 68px; font-weight: 700; line-height: 1; margin-top: 2px; color: rgba(255,255,255,.92)">9:41</div></div>
 <div style="display: flex; gap: 8px; margin-top: 6px">{widget(pendant_icon('calm', 26) + '<div><div style="font-size: 10px; color: rgba(255,255,255,.7)">挂坠</div><div style="font-size: 13px; font-weight: 600">64%</div></div>')}
-{widget('<div><div style="font-size: 10px; color: rgba(255,255,255,.7)">IF 余额</div><div style="font-size: 13px; font-weight: 600">¥41.60</div></div>')}</div>'''
+{widget('<div><div style="font-size: 10px; color: rgba(255,255,255,.7)">伊芙余额</div><div style="font-size: 13px; font-weight: 600">¥41.60</div></div>')}</div>'''
     live = f'''<div style="margin-top: 70px; border-radius: 20px; background: rgba(20,22,26,.78); backdrop-filter: blur(20px); padding: 12px 13px">
-<div style="display: flex; align-items: center; gap: 8px"><img src="../assets/app-icon/icon_60.png" alt="IF 图标" style="width: 22px; height: 22px; border-radius: 5px">
+<div style="display: flex; align-items: center; gap: 8px"><img src="../assets/app-icon/icon_60.png" alt="伊芙图标" style="width: 22px; height: 22px; border-radius: 5px">
 <div style="flex: 1; font-size: 12px; font-weight: 600">正在订酒店</div>{pill('等你确认', AMBER)}</div>
 <div style="display: flex; gap: 3px; margin: 10px 0 8px">{''.join(f'<span style="flex: 1; height: 4px; border-radius: 2px; background: {GREEN if i < 3 else AMBER if i == 3 else "#3A3A3C"}"></span>' for i in range(5))}</div>
 <div style="font-size: 12.5px; line-height: 1.45">湖边那家 · 明晚大床湖景 · <b>¥468</b></div>
@@ -317,7 +317,7 @@ def settings():
                + row('家人', '2 人 ›', icon=sq('people', ORANGE), last=True), pad='2px 14px')
     g3 = glass(row('付款与额度', '≤ 100 元 ›', icon=sq('fp', AMBER)) + row('隐私', '›', icon=sq('lock', INDIGO))
                + row('她做过的事', '›', icon=sq('task', GRAY), last=True), pad='2px 14px')
-    return phone('设置', g1 + g2 + g3, back=True, tabs=False, back_label='IF')
+    return phone('设置', g1 + g2 + g3, back=True, tabs=False, back_label='伊芙')
 
 
 def find_pendant():
@@ -347,13 +347,13 @@ NOTES_DAILY = [
     ('1 · 靠近，就开始', '配对和联网合成一步：自动带上手机当前的 Wi-Fi，不用输密码；挂坠一起配好。'),
     ('2 · 登录', '只留三个主按钮，按地区排序；手机号、邮箱和各地账号收成一行链接。全球一个账号。'),
     ('3 · 付款', '单选列表：Apple Pay、银行卡，其余（PayPal、支付宝、微信支付、各地本地方式）收进「更多」。默认开自动充值。'),
-    ('4 · 让她能办事', '接管智能家居，授权日历、邮箱、出行等。系统权限等用到时再问；声纹等个人设置由 IF 当面聊。'),
+    ('4 · 让她能办事', '接管智能家居，授权日历、邮箱、出行等。系统权限等用到时再问；声纹等个人设置由伊芙当面聊。'),
 ]
 NOTES_MANAGE = [
     ('首页 · 平时', '只有一句「一切正常」。背景是暖色环境光，玻璃透出它；底部一条悬浮的玻璃按钮。'),
     ('首页 · 有事', '有事时环境光变琥珀，最上面浮出一条提示，点一下直接处理。'),
     ('锁屏', '小组件看余额和电量；任务进度用实时活动，付款在锁屏上面容确认。'),
-    ('设置', '设备、账号、规则三组。每一项也能直接跟 IF 说着改。'),
+    ('设置', '设备、账号、规则三组。每一项也能直接跟伊芙说着改。'),
     ('查找挂坠', '看最后在哪、让它响一声；离开手机时主动提醒。'),
 ]
 
@@ -372,7 +372,7 @@ def build_page(num, title, desc, screens, notes, html_title, name):
 
 
 if __name__ == '__main__':
-    build_page('11 · 手机 App', '设置一次。', 'App 只做手机才能做的事：联网、登录、付款、授权。剩下的，IF 当面跟你聊。',
+    build_page('11 · 手机 App', '设置一次。', 'App 只做手机才能做的事：联网、登录、付款、授权。剩下的，伊芙当面跟你聊。',
                [start(), login(), payment(), connect()], NOTES_DAILY, 'App · 设置一次', 'P11-AppDaily')
-    build_page('11b · 手机 App', '然后，忘了这个 App。', '日常都跟 IF 说。要你点头的事出现在锁屏上，App 只剩改设置和找挂坠。',
+    build_page('11b · 手机 App', '然后，忘了这个 App。', '日常都跟伊芙说。要你点头的事出现在锁屏上，App 只剩改设置和找挂坠。',
                [home(), home_alert(), lock_screen(), settings(), find_pendant()], NOTES_MANAGE, 'App · 很少打开', 'P11b-AppManage')

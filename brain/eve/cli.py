@@ -1,4 +1,4 @@
-"""在电脑终端里直接跟 IF 说话（不用设备），用来试她的性格和本事。
+"""在电脑终端里直接跟伊芙说话（不用设备），用来试她的性格和本事。
 
 用法（先设置 ANTHROPIC_API_KEY）：python -m eve.cli
   直接打字 = 对她说话
@@ -21,7 +21,7 @@ def main():
         store.create_user('我', settings, user_id=uid)
         store.add_ledger(uid, 'topup', 2000, '试用赠送')
     agent = Agent(store, settings, ClaudeLLM(settings))
-    print('IF 在听。/退出 结束。')
+    print('伊芙在听。/退出 结束。')
     while True:
         try:
             line = input('你：').strip()
@@ -56,7 +56,7 @@ def main():
                     print(f'  {d["id"]}  {d["name"]}  {d["state"]}')
             else:
                 out = agent.handle(uid, line)
-                print(f'IF ({out["face"]})：{out["reply"]}   [花费 ¥{out["cost_fen"] / 100:.2f}]')
+                print(f'伊芙 ({out["face"]})：{out["reply"]}   [花费 ¥{out["cost_fen"] / 100:.2f}]')
                 for p in out.get('new_pending', []):
                     print(f'  ⏳ 等你确认 {p["id"]}：{p["summary"]}   → /确认 {p["id"]} 指纹')
         except tools.ToolError as e:

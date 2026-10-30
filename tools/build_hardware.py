@@ -44,7 +44,7 @@ def p12():
     pendant = card(f'''<div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 18px">挂坠 · 量产方案</div><div style="font-size: 12px; color: {MUTED}">耳机级蓝牙音频芯片</div></div>
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px">
 {chip('蓝牙音频 SoC', '恒玄、高通、络达这类耳机芯片：低功耗、支持经典蓝牙和 LE Audio，能直接连耳机', AMBER)}
-{chip('手机 / IF', '在外借手机上网；回家进 IF 的蓝牙范围就同步', AMBER)}</div>''', pad='22px 24px')
+{chip('手机 / 伊芙', '在外借手机上网；回家进伊芙的蓝牙范围就同步', AMBER)}</div>''', pad='22px 24px')
     proto = card(f'''<div style="font-size: 18px">样机 · 先跑通再说</div>
 <div style="font-size: 13.5px; font-weight: 300; line-height: 1.8; color: {SUB}; margin-top: 10px">家庭版和挂坠都先用 <span style="color: {CYAN}">ESP32-S3 开发板 + 小智 AI 开源固件</span>，一两周就能验证「说话 → 办事 → 回话」。挂坠样机先用 3D 打印外壳 + 开发板，不追求续航。</div>''', pad='20px 24px')
     body = (SHELL.format(gap=28)

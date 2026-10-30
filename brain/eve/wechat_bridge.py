@@ -1,9 +1,9 @@
-"""在微信里跟 IF 说话：接腾讯官方的「微信 ClawBot」（iLink Bot 接口，https://ilinkai.weixin.qq.com）。
+"""在微信里跟伊芙说话：接腾讯官方的「微信 ClawBot」（iLink Bot 接口，https://ilinkai.weixin.qq.com）。
 
-能做的：主人用自己的微信扫一次码，微信里就多一个联系人「IF」——
-  - 跟它打字或发语音，就是跟 IF 说话（和对着球、挂坠说一样，同一个大脑、同一份记忆）；
+能做的：主人用自己的微信扫一次码，微信里就多一个联系人「伊芙」——
+  - 跟它打字或发语音，就是跟伊芙说话（和对着球、挂坠说一样，同一个大脑、同一份记忆）；
   - 回复「确认」「取消」就能确认或取消等着的事（发消息可以；付款仍然只能按指纹或面容）；
-  - IF 有事也能在这里告诉主人（提醒、没发出去的消息）。
+  - 伊芙有事也能在这里告诉主人（提醒、没发出去的消息）。
 不能做的：替主人给别人发微信。腾讯的条款（3.1）里这个功能只用于「用户与其自身使用的 AI 服务进行信息交互」，
 消息只在主人和这个联系人之间来回。替主人回别人的微信走手机那条路（tools.PHONE_CHANNELS）。
 
@@ -139,7 +139,7 @@ class Bridge:
         return out['reply']
 
     def notify(self, uid, text):
-        """IF 主动在微信里告诉主人一件事（用最近一次对话的 context_token）"""
+        """伊芙主动在微信里告诉主人一件事（用最近一次对话的 context_token）"""
         link = self.store.wechat_link(uid)
         if not link or not link['peer']:
             return False
@@ -174,7 +174,7 @@ def main(argv):
             s = api.qrcode_status(q['qrcode'])
             if s.get('status') == 'confirmed':
                 store.link_wechat(argv[1], s['bot_token'], s.get('baseurl') or BASE_URL)
-                print('绑定好了。在微信里给「IF」发条消息试试。')
+                print('绑定好了。在微信里给「伊芙」发条消息试试。')
                 return
             time.sleep(1)
     elif argv[:1] == ['run']:
