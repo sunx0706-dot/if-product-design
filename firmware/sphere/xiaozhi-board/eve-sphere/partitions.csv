@@ -1,0 +1,9 @@
+# 球的闪存分区（16 MB）：球的固件带摄像头找人，比小智默认的 4 MB 程序区大，所以程序区改成两个 5.9 MB（能远程升级），
+# 剩下 4 MB 放唤醒词模型和提示音（球没有屏幕，用不到字体和表情图）。
+# Name,   Type, SubType, Offset,   Size,     Flags
+nvs,      data, nvs,     0x9000,   0x4000,
+otadata,  data, ota,     0xd000,   0x2000,
+phy_init, data, phy,     0xf000,   0x1000,
+ota_0,    app,  ota_0,   0x20000,  0x5f0000,
+ota_1,    app,  ota_1,   0x610000, 0x5f0000,
+assets,   data, spiffs,  0xc00000, 0x400000,

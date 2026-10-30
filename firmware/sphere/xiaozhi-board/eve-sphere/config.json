@@ -6,6 +6,9 @@
         {
             "name": "eve-sphere",
             "sdkconfig_append": [
+                "CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y",
+                "CONFIG_PARTITION_TABLE_CUSTOM=y",
+                "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"main/boards/eve/eve-sphere/partitions.csv\"",
                 "CONFIG_SLAVE_IDF_TARGET_ESP32C5=y",
                 "CONFIG_ESP_HOSTED_P4_DEV_BOARD_FUNC_BOARD=y",
                 "CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y",
