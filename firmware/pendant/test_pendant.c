@@ -30,7 +30,7 @@ int main(void) {
     pd_moved(&P);                                           /* 拿起来 */
     run(100);
     assert(P.led_on && lit_face() > 10);
-    /* 表情：38 个大脑表情 → 4 个小表情 */
+    /* 表情：46 个大脑表情 → 4 个小表情 */
     assert(strcmp(PD_FACE_DATA[pd_emotion(&P, "laugh")].name, "happy") == 0);
     assert(strcmp(PD_FACE_DATA[pd_emotion(&P, "yawn")].name, "sleepy") == 0);
     assert(strcmp(PD_FACE_DATA[pd_emotion(&P, "wow")].name, "surprised") == 0);

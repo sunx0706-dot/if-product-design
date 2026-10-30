@@ -1,4 +1,5 @@
-# 每次推送代码，在 GitHub 的服务器上用乐鑫的编译工具把球（ESP32-P4）和挂坠（ESP32-S3）的固件各编一遍。
+# 每次推送代码，在 GitHub 的服务器上用乐鑫的编译工具把球（ESP32-P4）和挂坠（ESP32-S3）的固件各编一遍；
+# 灯珠测试板的 Arduino 程序也编一遍，出一个能直接刷的 .bin（地址 0x0）。
 # 不用等硬件就能发现编译错误。小智固件钉在一个具体版本上（XIAOZHI_REF），升级时改这一行、确认编得过再合。
 name: 固件编译
 
@@ -82,3 +83,24 @@ jobs:
             /xz/build/*.bin
             /xz/build/bootloader/*.bin
             /xz/build/partition_table/*.bin
+
+  test-board:
+    name: 灯珠测试板（Arduino）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: 装 ESP32 开发板支持（钉在 3.0.7）
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.0.7 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - name: 编译
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,PSRAM=opi,FlashSize=16M \
+            --output-dir out firmware/eye-test-board
+          cp out/eye-test-board.ino.merged.bin eye-test-board.bin
+      - name: 存下固件
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-eye-test-board
+          path: eye-test-board.bin

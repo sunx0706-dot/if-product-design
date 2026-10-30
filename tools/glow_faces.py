@@ -321,6 +321,28 @@ C.update({'love': HEART_COLOR, 'starry': STAR_COLOR, 'dizzy': '#C9A7FF', 'cry': 
 
 
 
+
+
+def sparkle(cx, cy, r):
+    """一颗闪光：细长的十字。"""
+    return union(capsule(cx, cy - r, cx, cy + r, 0.55), capsule(cx - r * 0.7, cy, cx + r * 0.7, cy, 0.55))
+
+
+def note(cx, cy, s=1.0):
+    """一个音符：圆头 + 竖杆 + 小旗。"""
+    return union(oval(cx, cy, 1.0 * s, 0.8 * s, -20), capsule(cx + 0.85 * s, cy - 0.2 * s, cx + 0.85 * s, cy - 3.6 * s, 0.6 * s),
+                 capsule(cx + 0.85 * s, cy - 3.6 * s, cx + 2.0 * s, cy - 2.6 * s, 0.6 * s))
+
+
+PUFF_COLOR = '#E8F7FF'
+PUFF = union(oval(MX, MY + 1.7, 1.3, 1.0), oval(MX + 0.5, MY - 0.4, 0.9, 0.75), oval(MX + 0.9, MY - 2.0, 0.6, 0.5))   # 两眼中间往上飘
+DROOL = drop(MX + 1.5, MY + 1.7, 0.8)
+NOTES = union(note(SX - 0.8, SY + 4.0, 1.25), note(SX - 5.6, SY + 2.2, 1.0))
+SMALL_HEART = heart(RX + 3.4, EY - 4.8, 1.5)
+SPARKLES = union(sparkle(SX + 0.6, SY + 1.4, 2.2), sparkle(LX - 5.0, EY - 4.6, 1.6))
+C.update({'sorry': '#9FB4E8', 'determined': '#FFB86B', 'yummy': '#FFD08A', 'music': '#B9A7FF', 'excited': '#FFE07A'})
+
+
 # 大墨镜：两片镜片各盖住一只眼睛还多一圈，中间一道鼻梁
 BIG_SUNGLASSES = union(polygon([(LX - 5.6, EY - 3.4), (LX + 4.6, EY - 3.4), (LX + 3.8, EY + 3.0), (LX - 4.6, EY + 3.0)]),
                        polygon([(RX - 4.6, EY - 3.4), (RX + 5.6, EY - 3.4), (RX + 4.6, EY + 3.0), (RX - 3.8, EY + 3.0)]),
@@ -399,6 +421,16 @@ face('smug', (eye_params('squint', LX, EY + UP), eye_params('happy', RX, EY + UP
 face('pout', pair('sad', dy=UP, s_l=0.85, s_r=0.85), C['pout'], mouth=POUT, overlays=[(BLUSH, BLUSH_COLOR, 0.5)])
 face('listening', pair('big', dy=-0.6), C['calm'])
 face('working', pair('focus', dy=UP), C['focus'], overlays=[(DOTS, C['focus'], 1.0)])
+# 第三批：对话和家里场景里常用、前面缺的
+face('sorry', pair('sad', dy=1.2, s_l=0.9, s_r=0.9), C['sorry'], overlays=[(SWEAT, SWEAT_COLOR, 0.9)])       # 抱歉：低头、一滴汗
+face('relieved', pair('closed', dy=0.4), C['content'], overlays=[(PUFF, PUFF_COLOR, 0.85)])                  # 松了口气：闭眼，嘴边呼出一口气
+face('determined', pair('angry', dy=-0.4, s_l=1.05, s_r=1.05), C['determined'], overlays=[(SHINE, '#FFFFFF', 0.85)])   # 加油：眼神坚定，一颗亮光
+face('yummy', pair('happy', dy=UP), C['yummy'], mouth=Mouth(MX, MY - 0.8, 2.0, 1.6, top_off=0.0),
+     overlays=[(DROOL, TEAR_COLOR, 0.9)])                                                                     # 好吃：笑眯眯，嘴角流口水
+face('music', pair('closed', dy=0.2, dx=-1.0), C['music'], overlays=[(NOTES, C['music'], 0.95)])            # 陶醉：闭着眼，旁边飘两个音符
+face('thanks', pair('closed', dy=-0.2), C['happy'], overlays=[(BLUSH, BLUSH_COLOR, 0.5), (SMALL_HEART, HEART_COLOR, 0.95)])   # 谢谢：闭眼笑，一颗小爱心
+face('hmph', pair('angry', dx=1.6, dy=0.4, s_l=0.9, s_r=0.9), C['angry'], overlays=[(BLUSH, BLUSH_COLOR, 0.55)])   # 哼：扭过头去，脸有点红
+face('excited', pair('shine', dy=-0.4), C['excited'], overlays=[(SPARKLES, STAR_COLOR, 0.95)])                # 期待：眼睛睁大，旁边闪闪的
 
 
 def main_shape(sp):
@@ -429,7 +461,9 @@ NAMES = {'calm': '平静', 'happy': '开心', 'joy': '大笑', 'curious': '好�
          'laugh': '哈哈大笑', 'wow': '哇', 'love': '爱心眼', 'starry': '星星眼', 'dizzy': '晕乎乎', 'wink': '眨一只眼', 'kiss': '亲亲',
          'cry': '大哭', 'moved': '感动', 'lol': '笑哭', 'awkward': '尴尬', 'speechless': '无语', 'thinking': '思考', 'question': '问号',
          'exclaim': '发现了', 'sleeping': '睡着了', 'yawn': '打哈欠', 'cute': '卖萌', 'scared': '害怕', 'cool': '酷', 'proud': '得意',
-         'smug': '坏笑', 'pout': '委屈', 'listening': '认真听', 'working': '办事中'}
+         'smug': '坏笑', 'pout': '委屈', 'listening': '认真听', 'working': '办事中',
+         'sorry': '抱歉', 'relieved': '松了口气', 'determined': '加油', 'yummy': '好吃', 'music': '陶醉', 'thanks': '谢谢',
+         'hmph': '哼', 'excited': '期待'}
 
 def coverage(shape):
     """每颗像素被形状覆盖的比例 → {(c, r): 0–1}。"""

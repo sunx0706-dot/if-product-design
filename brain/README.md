@@ -67,7 +67,7 @@ uvicorn eve.server:create_app --factory --host 0.0.0.0 --port 8000
 
 小智服务端的具体配置项要等设备到手后按它的版本核对，这一步我会再写一份图文步骤。
 
-### 表情怎么传到球上（38 个表情都能用）
+### 表情怎么传到球上（46 个表情都能用）
 
 小智服务端只看回答里的**第一个 emoji** 决定表情，它自己只认 21 个，不认识的一律当「开心」。所以：
 
@@ -79,7 +79,7 @@ uvicorn eve.server:create_app --factory --host 0.0.0.0 --port 8000
 python3 brain/xiaozhi-server/patch_emotions.py /path/to/xiaozhi-esp32-server
 ```
 
-补丁只改它的 `core/utils/textUtils.py`：在 emoji 对照表后面加上伊芙的 38 个 emoji → 伊芙的表情名；球里的程序直接认这些名字。
+补丁只改它的 `core/utils/textUtils.py`：在 emoji 对照表后面加上伊芙的 46 个 emoji → 伊芙的表情名；球里的程序直接认这些名字。
 小智服务端更新后重新跑一次就行（重复运行不会加两份）。
 
 ## 设置项（环境变量）

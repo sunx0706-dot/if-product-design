@@ -32,7 +32,8 @@ static const struct { const char *name; uint16_t ms; } SHOW[] = {
   {"calm", 2600}, {"blink", 140}, {"calm", 1800}, {"look_left", 1400}, {"calm", 900}, {"happy", 2200},
   {"calm", 1500}, {"curious", 1800}, {"puzzled", 1800}, {"joy", 2000}, {"calm", 1600}, {"wink", 1200},
   {"thinking", 2000}, {"exclaim", 1200}, {"starry", 1800}, {"calm", 1500}, {"love", 1800}, {"shy", 1800},
-  {"cute", 1800}, {"yawn", 1600}, {"sleeping", 2600}, {"calm", 1500}, {"confirm", 2000}, {"calm", 1500},
+  {"cute", 1800}, {"thanks", 1800}, {"music", 2000}, {"yummy", 1600}, {"excited", 1600}, {"calm", 1200},
+  {"yawn", 1600}, {"sleeping", 2600}, {"calm", 1500}, {"confirm", 2000}, {"calm", 1500},
 };
 static const int SHOW_N = sizeof(SHOW) / sizeof(SHOW[0]);
 

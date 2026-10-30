@@ -70,7 +70,7 @@ typedef struct {
 
 void pd_init(pd_t *p);
 void pd_app_state(pd_t *p, pd_app_t s);
-int pd_emotion(pd_t *p, const char *name);            /* 大脑的表情名（38 个）→ 挂坠的 4 个小表情；返回用的是第几个 */
+int pd_emotion(pd_t *p, const char *name);            /* 大脑的表情名（46 个）→ 挂坠的 4 个小表情；返回用的是第几个 */
 void pd_talk_level(pd_t *p, uint8_t level);
 void pd_moved(pd_t *p);                               /* 加速度计：被拿起来、在走动 */
 void pd_button(pd_t *p, pd_button_t b);               /* 短按的「说话」由小智自己处理；这里管夜归、落下提醒、亮屏 */

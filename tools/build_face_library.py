@@ -16,6 +16,7 @@ GROUPS = [
               'bored', 'anxious', 'focus', 'sleepy', 'blink', 'look_left', 'look_up', 'look_up_left']),
     ('第二批 · 带符号和小动作', ['love', 'starry', 'dizzy', 'wink', 'kiss', 'cry', 'moved', 'lol', 'awkward', 'speechless', 'thinking',
                       'question', 'exclaim', 'sleeping', 'yawn', 'cute', 'scared', 'cool', 'proud', 'smug', 'pout', 'listening', 'working']),
+    ('第三批 · 道歉、道谢、吃饭、听歌…', ['sorry', 'thanks', 'relieved', 'determined', 'excited', 'yummy', 'music', 'hmph']),
     ('说话时', ['talk_a', 'talk_b', 'talk_c', 'laugh', 'wow']),
     ('安全（样子和颜色固定）', ['confirm', 'error', 'mute']),
 ]

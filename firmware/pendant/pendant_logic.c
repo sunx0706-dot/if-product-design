@@ -39,7 +39,7 @@ void pd_app_state(pd_t *p, pd_app_t s) {
 
 int pd_emotion(pd_t *p, const char *name) {
     static const char *HAPPY[] = {"happy", "joy", "laugh", "lol", "love", "kiss", "cute", "proud", "content", "starry", "smug",
-                                  "cool", "wink", "funny", "laughing", "loving", "kissy", "silly", "confident", "delicious", "relaxed"};
+                                  "cool", "wink", "thanks", "relieved", "excited", "yummy", "music", "funny", "laughing", "loving", "kissy", "silly", "confident", "delicious", "relaxed"};
     static const char *SLEEPY[] = {"sleepy", "sleeping", "yawn", "bored", "tired"};
     static const char *SURPRISED[] = {"surprised", "wow", "exclaim", "shocked", "scared", "moved"};
     const char *pick = "calm";
