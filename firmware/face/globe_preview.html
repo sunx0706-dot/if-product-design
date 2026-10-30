@@ -70,6 +70,17 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 .grid button.safety span::after { content: ' · 安全'; color: var(--amber); }
 /* 互动：三张卡片（状态、人在哪、挂坠），窄屏一列 */
 .play { display: grid; gap: 14px; }
+.mus { display: grid; gap: 12px; }
+.mus-now { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 16px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+@media (max-width: 560px) { .mus-now { grid-template-columns: minmax(0, 1fr); } }
+#mus-cover { width: 100%; max-width: 200px; aspect-ratio: 1; border-radius: 6px; background: var(--line); }
+.mus-meta { display: grid; gap: 10px; min-width: 0; }
+.mus-title { margin: 0; font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
+#mus-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-btn { cursor: pointer; display: inline-block; color: var(--fg); background: var(--panel); border: 1px solid var(--eye); border-radius: 6px; padding: 6px 12px; }
+.mus-meta .live:focus-within .file-btn { outline: 2px solid var(--eye); outline-offset: 2px; }
+.mus button:disabled { opacity: 0.4; cursor: default; }
+#mus-bands { width: 100%; max-width: 320px; height: 48px; }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
 @media (max-width: 900px) { .cards { grid-template-columns: minmax(0, 1fr); } }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 10px; min-width: 0; }
@@ -174,6 +185,31 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         </div>
         <p class="note say" id="pend-note" aria-live="polite"></p>
         <p class="note">圆顶后面是 17×17 颗小灯（1.6 mm 一颗），外面一圈 23 颗状态灯，和底座碗沿用同一套状态色。整个圆顶就是按键。在底座上没充满时显示小电池；充满了就闭上眼睛、盖上被子睡觉，暗暗的不显眼。戴着时底座上的槽是空的。</p>
+      </div>
+    </div>
+  </section>
+  <section class="play" aria-labelledby="mus-h">
+    <div class="lib-head">
+      <h2 id="mus-h">放一首你自己的歌</h2>
+      <p>选一首手机或电脑里的歌（mp3、m4a、flac 都行，可以一次选好几首）。网页读出歌里自带的<b>专辑封面</b>，真的放出声音，用这首歌此刻的声音驱动上面的大球：整球是封面颜色化成的一片海，封面浮在上面慢慢绕着转，跟着节拍轻轻一亮。算法和球里的固件（globe.c）一样。歌只在你的浏览器里播放，不会上传。</p>
+    </div>
+    <div class="mus">
+      <div class="mus-now">
+        <canvas id="mus-cover" width="240" height="240" aria-label="专辑封面"></canvas>
+        <div class="mus-meta">
+          <p class="mus-title" id="mus-title">还没放歌</p>
+          <p class="note" id="mus-artist">选一首歌，或者先听听示例</p>
+          <div class="live" role="group" aria-label="放歌">
+            <label class="file-btn" for="mus-file">选歌…</label>
+            <input type="file" id="mus-file" accept="audio/*,.mp3,.m4a,.flac,.aac,.wav,.ogg" multiple>
+            <button type="button" id="mus-demo">听示例</button>
+            <button type="button" id="mus-pause" disabled>暂停</button>
+            <button type="button" id="mus-next" disabled>下一首</button>
+            <button type="button" id="mus-stop" disabled>不放了</button>
+          </div>
+          <canvas id="mus-bands" width="320" height="48" aria-label="此刻的频谱（8 段，低音在左）"></canvas>
+          <p class="note say" id="mus-note" aria-live="polite">示例是网页现场合成的两段小曲，配两张自己画的封面（落日海面、青色底上的圆），不是别人的歌。</p>
+        </div>
       </div>
     </div>
   </section>
@@ -653,7 +689,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 
   function draw() {
     let src = bytes.subarray(f * FRAME, (f + 1) * FRAME), full = G.full;
-    if (live) {
+    if (MUS.on) {
+      src = musicLeds(); full = G.full;                                 // 和固件算的画面同一个曝光
+    } else if (live) {
       src = gridToLeds(engine.render(), liveLeds); full = 255;
       if (SIM.eyes < 0.999) for (let i = 0; i < src.length; i++) src[i] *= SIM.eyes;     // 睡着：眼睛慢慢灭
     }
@@ -706,11 +744,351 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     Object.entries(libBtns).forEach(([n, b]) => b.classList.toggle('now', live && n === cur));
   };
 
+
+  // ---------- 放你自己的歌：读封面、真的播放、实时频谱 → 球上「封面颜色的海 + 浮着的封面」（照 globe.c 的 GLOBE_COVER） ----------
+  const COVER_N = 24, SEA_N = 4, COVER_POLAR = 48, COVER_HALF = 27, TURN_S = 48, SWAP_MS = 1500;
+  const ROWS_DEG = 27 * 3.769459;
+  const LED_POLAR = new Float32Array(N), LED_AZ = new Float32Array(N);
+  for (let k = 0; k < N; k++) {
+    const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2];
+    LED_POLAR[k] = Math.acos(Math.max(-1, Math.min(1, y))) * 180 / Math.PI;
+    LED_AZ[k] = Math.atan2(x, z) * 180 / Math.PI;
+  }
+  const MUS = { on: false, ctx: null, an: null, src: null, freq: null, list: [], idx: 0, paused: false, gen: 0,
+                cover: null, coverOld: null, sea: null, seaOld: null, swap: 0, az: -40, t: 0,
+                bands: new Float32Array(8), beat: 0, leds: new Float32Array(N * 3) };
+  const musEl = id => document.getElementById(id);
+  const wrap180 = d => { d = (d + 180) % 360; return d < 0 ? d + 180 : d - 180; };
+
+  // 封面图 → 24×24（取中间正方形、按面积缩小、饱和度提一点，和大脑 music.py 一样）+ 4×4 的「海」
+  function coverFromImage(img) {
+    const c = document.createElement('canvas'); c.width = c.height = COVER_N;
+    const g = c.getContext('2d');
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, m = Math.min(w, h);
+    g.filter = 'saturate(1.25)';
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, (w - m) / 2, (h - m) / 2, m, m, 0, 0, COVER_N, COVER_N);
+    const d = g.getImageData(0, 0, COVER_N, COVER_N).data, cov = new Float32Array(COVER_N * COVER_N * 3);
+    for (let i = 0; i < COVER_N * COVER_N; i++) for (let j = 0; j < 3; j++) cov[i * 3 + j] = d[i * 4 + j] / 255;
+    return cov;
+  }
+  function seaFromCover(cov) {
+    const b = COVER_N / SEA_N, sea = new Float32Array(SEA_N * SEA_N * 3);
+    for (let r = 0; r < SEA_N; r++) for (let c = 0; c < SEA_N; c++) for (let j = 0; j < 3; j++) {
+      let sum = 0;
+      for (let y = 0; y < b; y++) for (let x = 0; x < b; x++) sum += cov[((r * b + y) * COVER_N + c * b + x) * 3 + j];
+      sea[(r * SEA_N + c) * 3 + j] = sum / (b * b);
+    }
+    return sea;
+  }
+  function setCover(img) {
+    const cov = coverFromImage(img);
+    if (MUS.cover) { MUS.coverOld = MUS.cover; MUS.seaOld = MUS.sea; MUS.swap = SWAP_MS; }
+    MUS.cover = cov; MUS.sea = seaFromCover(cov);
+    if (!MUS.coverOld) { MUS.coverOld = MUS.cover; MUS.seaOld = MUS.sea; }
+    const cc = musEl('mus-cover'), g = cc.getContext('2d');
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, m = Math.min(w, h);
+    g.drawImage(img, (w - m) / 2, (h - m) / 2, m, m, 0, 0, cc.width, cc.height);
+  }
+  function texel(u, v, rgb) {
+    const fx = Math.max(0, Math.min(COVER_N - 1.001, u * COVER_N - 0.5)), fy = Math.max(0, Math.min(COVER_N - 1.001, v * COVER_N - 0.5));
+    const x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0, sw = MUS.swap / SWAP_MS;
+    for (let j = 0; j < 3; j++) {
+      let a = 0, b = 0;
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+        const w = (dx ? ax : 1 - ax) * (dy ? ay : 1 - ay), i = ((y0 + dy) * COVER_N + x0 + dx) * 3 + j;
+        a += w * MUS.cover[i]; b += w * MUS.coverOld[i];
+      }
+      rgb[j] = a * (1 - sw) + b * sw;
+    }
+  }
+  function coverUV(az, polar, out) {
+    const s = Math.max(Math.sin(polar * Math.PI / 180), 0.2) / Math.max(Math.sin(COVER_POLAR * Math.PI / 180), 0.2);
+    out[0] = 0.5 + wrap180(az - MUS.az) * s / (2 * COVER_HALF);
+    out[1] = 0.5 + (polar - COVER_POLAR) / (2 * COVER_HALF);
+    const edge = 1 / COVER_N;
+    return Math.max(0, Math.min(1, Math.min(Math.min(out[0], 1 - out[0]), Math.min(out[1], 1 - out[1])) / edge + 0.5));
+  }
+  const sm = x => x * x * (3 - 2 * x);
+  function seaColor(az, polar, rgb) {
+    const t = MUS.t / 1000, P2 = 2 * Math.PI;
+    let u = az / 360 + 0.5, v = Math.max(0, Math.min(1, polar / ROWS_DEG));
+    u += -t / 150 + 0.07 * Math.sin(P2 * (v * 1.3 + t / 23)) + 0.04 * Math.sin(P2 * (v * 2.7 - t / 17));
+    v += 0.09 * Math.sin(P2 * (u * 2 + t / 31));
+    let fu = u * SEA_N; const fv = Math.max(0, Math.min(SEA_N - 1.001, v * (SEA_N - 1)));
+    fu -= Math.floor(fu / SEA_N) * SEA_N;
+    const c0 = fu | 0, r0 = fv | 0, a = sm(fu - c0), b = sm(fv - r0), c1 = (c0 + 1) % SEA_N, sw = MUS.swap / SWAP_MS;
+    const swell = 0.82 + 0.18 * Math.sin(P2 * (u * 3 + v * 2 - t / 9));
+    const at = (S, r, c, j) => S[(r * SEA_N + c) * 3 + j];
+    for (let j = 0; j < 3; j++) {
+      const n = (at(MUS.sea, r0, c0, j) * (1 - a) + at(MUS.sea, r0, c1, j) * a) * (1 - b) + (at(MUS.sea, r0 + 1, c0, j) * (1 - a) + at(MUS.sea, r0 + 1, c1, j) * a) * b;
+      const o = (at(MUS.seaOld, r0, c0, j) * (1 - a) + at(MUS.seaOld, r0, c1, j) * a) * (1 - b) + (at(MUS.seaOld, r0 + 1, c0, j) * (1 - a) + at(MUS.seaOld, r0 + 1, c1, j) * a) * b;
+      rgb[j] = (n * (1 - sw) + o * sw) * swell;
+    }
+  }
+  function musicLeds() {
+    const out = MUS.leds, rgb = [0, 0, 0], cov = [0, 0, 0], uv = [0, 0], suv = [0, 0];
+    const pulse = 0.88 + 0.12 * MUS.beat;
+    let sum = 0;
+    for (let k = 0; k < N; k++) {
+      const az = LED_AZ[k], pol = LED_POLAR[k];
+      seaColor(az, pol, rgb);
+      for (let j = 0; j < 3; j++) rgb[j] *= 0.68;                        // 海比封面暗一点，封面才「浮」得起来
+      const kk = coverUV(az, pol, uv);
+      if (kk <= 0) {                                                      // 封面底下一圈淡淡的影子
+        const sk = coverUV(az, pol - 3, suv);
+        const du = Math.max(Math.abs(suv[0] - 0.5) - 0.5, 0), dv = Math.max(Math.abs(suv[1] - 0.5) - 0.5, 0);
+        const sh = sk > 0 ? 1 : Math.exp(-(du * du + dv * dv) / 0.004);
+        for (let j = 0; j < 3; j++) rgb[j] *= 1 - 0.45 * sh;
+      } else {
+        texel(uv[0], uv[1], cov);
+        for (let j = 0; j < 3; j++) rgb[j] = rgb[j] * (1 - kk) + cov[j] * kk;
+      }
+      for (let j = 0; j < 3; j++) {
+        const s = Math.max(0, Math.min(1, rgb[j] * pulse));
+        const v = s * s * Math.sqrt(s) * 255;                              // ≈ s^2.5：人眼亮度 → 灯珠占空比
+        out[k * 3 + j] = v; sum += v;
+      }
+    }
+    const mw = sum * 12 * 5 / 255;                                        // 和固件一样：整球 11 W 封顶
+    if (mw > 11000) { const f = 11000 / mw; for (let i = 0; i < out.length; i++) out[i] *= f; }
+    return out;
+  }
+  // 频谱：8 段，低音 → 高音（对数分段），起得快落得慢；低音突然变大 = 一拍
+  function musicTick(dt) {
+    MUS.t += dt;
+    MUS.az = wrap180(MUS.az + dt * 0.36 / TURN_S);
+    MUS.swap = Math.max(0, MUS.swap - dt);
+    MUS.beat *= Math.exp(-dt / 180);
+    if (!MUS.an || MUS.paused) return;
+    MUS.an.getByteFrequencyData(MUS.freq);
+    const nyq = MUS.ctx.sampleRate / 2, n = MUS.freq.length, bassBefore = MUS.bands[0] + MUS.bands[1];
+    for (let i = 0; i < 8; i++) {
+      const f0 = 40 * Math.pow(300, i / 8), f1 = 40 * Math.pow(300, (i + 1) / 8);
+      const b0 = Math.max(1, Math.floor(f0 / nyq * n)), b1 = Math.max(b0 + 1, Math.ceil(f1 / nyq * n));
+      let s = 0; for (let b = b0; b < b1 && b < n; b++) s += MUS.freq[b];
+      const v = Math.min(1, s / (b1 - b0) / 255 * 1.3);
+      MUS.bands[i] += (v - MUS.bands[i]) * (v > MUS.bands[i] ? 0.6 : 0.15);
+    }
+    if (MUS.bands[0] + MUS.bands[1] - bassBefore > 0.25 && MUS.beat < 0.4) MUS.beat = 1;
+    const bc = musEl('mus-bands'), g = bc.getContext('2d'), cs = getComputedStyle(document.documentElement);
+    g.clearRect(0, 0, bc.width, bc.height);
+    g.fillStyle = cs.getPropertyValue('--eye').trim() || '#56DEFF';
+    for (let i = 0; i < 8; i++) { const h = MUS.bands[i] * bc.height; g.fillRect(i * 40 + 4, bc.height - h, 32, h); }
+  }
+
+  // ---------- 读歌里的标签：ID3（mp3）、MP4（m4a）、FLAC 的封面和歌名 ----------
+  function decodeText(b, enc) {
+    try { return new TextDecoder(enc === 0 ? 'latin1' : enc === 1 ? 'utf-16' : enc === 2 ? 'utf-16be' : 'utf-8').decode(b).replace(/\0+$/, ''); }
+    catch (e) { return ''; }
+  }
+  function readTags(buf) {
+    const u = new Uint8Array(buf), dv = new DataView(buf), tag = { title: '', artist: '', pic: null, mime: 'image/jpeg' };
+    const str = (o, n) => String.fromCharCode(...u.subarray(o, o + n));
+    if (str(0, 3) === 'ID3') {
+      const ver = u[3], syn = o => (u[o] << 21) | (u[o + 1] << 14) | (u[o + 2] << 7) | u[o + 3];
+      const end = 10 + syn(6);
+      let o = 10;
+      if (u[5] & 0x40 && ver >= 3) o += ver === 4 ? syn(10) : dv.getUint32(10) + 4;   // 扩展头
+      while (o + (ver === 2 ? 6 : 10) < end) {
+        const id = ver === 2 ? str(o, 3) : str(o, 4);
+        if (!/^[A-Z0-9]+$/.test(id)) break;
+        const size = ver === 2 ? (u[o + 3] << 16) | (u[o + 4] << 8) | u[o + 5] : ver === 4 ? syn(o + 4) : dv.getUint32(o + 4);
+        const d = o + (ver === 2 ? 6 : 10), body = u.subarray(d, d + size);
+        if (id === 'TIT2' || id === 'TT2') tag.title = decodeText(body.subarray(1), body[0]);
+        if (id === 'TPE1' || id === 'TP1') tag.artist = decodeText(body.subarray(1), body[0]);
+        if ((id === 'APIC' || id === 'PIC') && !tag.pic) {
+          const enc = body[0]; let p = 1;
+          if (id === 'APIC') { const m0 = p; while (body[p]) p++; tag.mime = str(d + m0, p - m0) || 'image/jpeg'; p++; }
+          else { tag.mime = str(d + 1, 3).toLowerCase() === 'png' ? 'image/png' : 'image/jpeg'; p = 4; }
+          p++;                                                             // 图片类型
+          if (enc === 1 || enc === 2) { while (p + 1 < body.length && (body[p] || body[p + 1])) p += 2; p += 2; }
+          else { while (p < body.length && body[p]) p++; p++; }
+          tag.pic = body.slice(p);
+        }
+        o = d + size;
+      }
+      return tag;
+    }
+    if (str(0, 4) === 'fLaC') {
+      let o = 4, last = false;
+      while (!last && o + 4 <= u.length) {
+        last = !!(u[o] & 0x80); const type = u[o] & 0x7f, len = (u[o + 1] << 16) | (u[o + 2] << 8) | u[o + 3], d = o + 4;
+        if (type === 6 && !tag.pic) {
+          let p = d + 4; const ml = dv.getUint32(p); tag.mime = str(p + 4, ml); p += 4 + ml;
+          const dl = dv.getUint32(p); p += 4 + dl + 16; const pl = dv.getUint32(p); tag.pic = u.slice(p + 4, p + 4 + pl);
+        }
+        if (type === 4) {
+          let p = d; const vl = dv.getUint32(p, true); p += 4 + vl; const cnt = dv.getUint32(p, true); p += 4;
+          for (let i = 0; i < cnt && p < d + len; i++) {
+            const l = dv.getUint32(p, true), c = new TextDecoder('utf-8').decode(u.subarray(p + 4, p + 4 + l)); p += 4 + l;
+            const m = c.match(/^(TITLE|ARTIST)=(.*)$/i);
+            if (m) tag[m[1].toLowerCase()] = tag[m[1].toLowerCase()] || m[2];
+          }
+        }
+        o = d + len;
+      }
+      return tag;
+    }
+    if (str(4, 4) === 'ftyp') {                                            // MP4 / M4A：moov → udta → meta → ilst
+      const walk = (o, end, depth) => {
+        while (o + 8 <= end) {
+          let size = dv.getUint32(o); const type = str(o + 4, 4);
+          if (size === 1) size = Number(dv.getBigUint64(o + 8));
+          if (size < 8 || o + size > end) break;
+          const inner = o + 8 + (type === 'meta' ? 4 : 0);
+          if (['moov', 'udta', 'meta', 'ilst'].includes(type)) walk(inner, o + size, depth + 1);
+          else if (['covr', '©nam', '©ART'].includes(type)) {
+            const d = o + 8, ds = dv.getUint32(d);
+            if (str(d + 4, 4) === 'data') {
+              const kind = dv.getUint32(d + 8) & 0xffffff, body = u.subarray(d + 16, d + ds);
+              if (type === 'covr' && !tag.pic) { tag.pic = body.slice(); tag.mime = kind === 14 ? 'image/png' : 'image/jpeg'; }
+              if (type === '©nam') tag.title = new TextDecoder('utf-8').decode(body);
+              if (type === '©ART') tag.artist = new TextDecoder('utf-8').decode(body);
+            }
+          }
+          o += size;
+        }
+      };
+      walk(0, u.length, 0);
+    }
+    return tag;
+  }
+  function loadImage(src) { return new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = src; }); }
+  // 没有封面：按歌名生成一张两色渐变（和大脑 music.py 的 placeholder_texture 一个意思）
+  function placeholderCover(seed) {
+    let h = 0; for (const ch of seed) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    const c = document.createElement('canvas'); c.width = c.height = 240; const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 240, 240);
+    gr.addColorStop(0, `hsl(${h % 360} 70% 55%)`); gr.addColorStop(1, `hsl(${(h >> 9) % 360} 70% 30%)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 240, 240); return c;
+  }
+  // 示例封面：和 globe_preview.c 里那两张一样（落日海面、青色底上的圆和斜条）
+  function demoCover(which) {
+    const n = 240, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const u = (x + 0.5) / n, v = (y + 0.5) / n; let r, gg, b;
+      if (which === 0) {
+        const k = v / 0.62; r = 70 + 180 * k; gg = 25 + 95 * k * k; b = 100 - 60 * k;
+        if (Math.hypot(u - 0.5, (v - 0.5) * 1.1) < 0.2) { r = 255; gg = 205; b = 120; }
+        if (v > 0.62) { const refl = Math.exp(-Math.pow((u - 0.5) / (0.06 + 0.25 * (v - 0.62)), 2)) * (0.5 + 0.5 * Math.sin(v * 90)); r = 25 + 220 * refl; gg = 30 + 120 * refl; b = 75 - 30 * refl; }
+      } else {
+        r = 18; gg = 128 + 30 * v; b = 140;
+        if (Math.hypot(u - 0.62, v - 0.4) < 0.26) { r = 240; gg = 222; b = 180; }
+        if (Math.abs((u - v) - 0.12) < 0.08) { r = 232; gg = 92; b = 125; }
+      }
+      const i = (y * n + x) * 4; im.data[i] = r; im.data[i + 1] = gg; im.data[i + 2] = b; im.data[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0); return c;
+  }
+  // 示例曲：网页现场合成（和弦铺底 + 拨弦琶音 + 鼓），约 32 秒
+  async function demoBuffer(ctx, which) {
+    const sr = 44100, bpm = which === 0 ? 84 : 112, beat = 60 / bpm, bars = which === 0 ? 11 : 15, dur = bars * 4 * beat;
+    const oc = new OfflineAudioContext(2, Math.ceil(sr * (dur + 2)), sr), master = oc.createGain(); master.gain.value = 0.55; master.connect(oc.destination);
+    const prog = which === 0 ? [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]] : [[50, 53, 57], [46, 50, 53], [48, 52, 55], [45, 48, 52]];
+    const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+    for (let bar = 0; bar < bars; bar++) {
+      const t0 = bar * 4 * beat, ch = prog[bar % 4];
+      for (const m of ch) {                                                  // 铺底
+        const o = oc.createOscillator(), g = oc.createGain(); o.type = 'triangle'; o.frequency.value = hz(m);
+        g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.07, t0 + 0.3); g.gain.linearRampToValueAtTime(0, t0 + 4 * beat + 0.2);
+        o.connect(g).connect(master); o.start(t0); o.stop(t0 + 4 * beat + 0.3);
+      }
+      for (let s = 0; s < 8; s++) {                                          // 琶音
+        const t = t0 + s * beat / 2, m = ch[s % 3] + 12 + (s >= 4 ? 12 : 0), o = oc.createOscillator(), g = oc.createGain();
+        o.type = 'sine'; o.frequency.value = hz(m);
+        g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + beat * 0.9);
+        o.connect(g).connect(master); o.start(t); o.stop(t + beat);
+      }
+      for (let s = 0; s < 4; s++) {                                          // 鼓：每拍一下低音，2、4 拍加一点噪音
+        const t = t0 + s * beat, o = oc.createOscillator(), g = oc.createGain();
+        o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.15);
+        g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        o.connect(g).connect(master); o.start(t); o.stop(t + 0.32);
+        if (s % 2) {
+          const nb = oc.createBuffer(1, sr * 0.2, sr), d = nb.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.04));
+          const ns = oc.createBufferSource(), ng = oc.createGain(); ns.buffer = nb; ng.gain.value = 0.25; ns.connect(ng).connect(master); ns.start(t);
+        }
+      }
+    }
+    return oc.startRendering();
+  }
+
+  async function musicPlay(i) {
+    const item = MUS.list[i]; if (!item) return;
+    const gen = ++MUS.gen;
+    MUS.idx = i;
+    if (!MUS.ctx) {
+      MUS.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      MUS.an = MUS.ctx.createAnalyser(); MUS.an.fftSize = 2048; MUS.an.smoothingTimeConstant = 0.5;
+      MUS.an.connect(MUS.ctx.destination); MUS.freq = new Uint8Array(MUS.an.frequencyBinCount);
+    }
+    if (MUS.ctx.state === 'suspended') await MUS.ctx.resume();
+    if (MUS.src) { MUS.src.onended = null; try { MUS.src.stop(); } catch (e) {} MUS.src = null; }
+    musEl('mus-note').textContent = '正在读这首歌…';
+    let buffer, img, title = item.name, artist = '';
+    try {
+      if (item.demo !== undefined) {
+        buffer = await demoBuffer(MUS.ctx, item.demo); img = demoCover(item.demo);
+        title = item.demo === 0 ? '示例：落日海面' : '示例：青色的圆'; artist = '伊芙现场合成';
+      } else {
+        const ab = await item.file.arrayBuffer();
+        const tag = readTags(ab);
+        title = tag.title || item.name.replace(/\.[^.]+$/, ''); artist = tag.artist || '';
+        if (tag.pic && tag.pic.length > 100) {
+          try { img = await loadImage(URL.createObjectURL(new Blob([tag.pic], { type: tag.mime }))); } catch (e) { img = null; }
+        }
+        if (!img) img = placeholderCover(title + artist);
+        buffer = await MUS.ctx.decodeAudioData(ab.slice(0));
+      }
+    } catch (e) {
+      musEl('mus-note').textContent = `「${item.name}」这首放不了：浏览器解不开这种格式。换一首 mp3 或 m4a 试试。`;
+      return;
+    }
+    if (gen !== MUS.gen) return;                                             // 读的时候又点了别的
+    setCover(img);
+    musEl('mus-title').textContent = title;
+    musEl('mus-artist').textContent = artist || '（歌里没写歌手）';
+    const s = MUS.ctx.createBufferSource(); s.buffer = buffer; s.connect(MUS.an);
+    s.onended = () => { if (gen === MUS.gen && !MUS.paused) musicPlay((MUS.idx + 1) % MUS.list.length); };
+    s.start(); MUS.src = s; MUS.paused = false;
+    if (!MUS.on) { stopLive(); playing = false; playBtn.textContent = '播放'; MUS.on = true; }
+    ['mus-pause', 'mus-next', 'mus-stop'].forEach(id => { musEl(id).disabled = false; });
+    musEl('mus-next').disabled = MUS.list.length < 2;
+    musEl('mus-pause').textContent = '暂停';
+    musEl('mus-note').textContent = MUS.list.length > 1 ? `第 ${i + 1} / ${MUS.list.length} 首。往上滚看大球（右下角也有个小球跟着）。` : '往上滚看大球（右下角也有个小球跟着）。';
+  }
+  function musicStop() {
+    MUS.gen++;
+    if (MUS.src) { MUS.src.onended = null; try { MUS.src.stop(); } catch (e) {} MUS.src = null; }
+    MUS.on = false; MUS.paused = false;
+    ['mus-pause', 'mus-next', 'mus-stop'].forEach(id => { musEl(id).disabled = true; });
+    musEl('mus-title').textContent = '还没放歌';
+    musEl('mus-artist').textContent = '选一首歌，或者先听听示例';
+  }
+  musEl('mus-file').addEventListener('change', e => {
+    const files = [...e.target.files]; if (!files.length) return;
+    MUS.list = files.map(f => ({ file: f, name: f.name }));
+    musicPlay(0);
+    e.target.value = '';
+  });
+  musEl('mus-demo').addEventListener('click', () => { MUS.list = [{ demo: 0, name: '示例 1' }, { demo: 1, name: '示例 2' }]; musicPlay(0); });
+  musEl('mus-next').addEventListener('click', () => musicPlay((MUS.idx + 1) % MUS.list.length));
+  musEl('mus-stop').addEventListener('click', () => { musicStop(); draw(); });
+  musEl('mus-pause').addEventListener('click', async () => {
+    if (!MUS.ctx) return;
+    if (MUS.paused) { await MUS.ctx.resume(); MUS.paused = false; musEl('mus-pause').textContent = '暂停'; }
+    else { await MUS.ctx.suspend(); MUS.paused = true; musEl('mus-pause').textContent = '继续'; }
+  });
+
   let talkOn = false, tour = false, tourNext = 0, talkT = 0, wasTalking = false;
   function startLive() {
+    if (MUS.on) musicStop();                                               // 点了别的：歌停下
     if (!live) { live = true; playing = false; playBtn.textContent = '播放'; }
   }
   function stopLive() {
+    if (MUS.on) musicStop();
     live = false; talkOn = false; tour = false;
     engine.talk(0);
     Object.assign(SIM, { ball: 0, target: 0, ref: 0, vel: 0, ov: 0, turning: false, eyes: 1, asleep: false, confirm: false, app: 'idle', script: [], picked: '' });
@@ -1159,7 +1537,10 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   function loop(now, fallback) {
     lastLoop = performance.now();
     const dt = Math.max(0, Math.min(500, now - last)); last = now;   // 按真实时间走：网页卡的时候也不会把变形拖慢
-    if (live) {
+    if (MUS.on) {
+      musicTick(dt);
+      draw();
+    } else if (live) {
       simTick(dt);
       const speaking = SIM.app === 'speaking' && !SIM.confirm && !SIM.asleep;
       if (talkOn || speaking) {                      // 模拟说话：音量一会儿大一会儿小
