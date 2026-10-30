@@ -189,6 +189,10 @@ S3_PINS = {
     '55': '+3V3', '56': '+3V3', '57': 'GND',
 }
 S3_XY = (-6.0, -2.0)
+# 主控下边一排引脚（4–14 脚）的线都从下面出来：这一条留空，别的元件不放这里（不然线出不来，上一版就卡在这）
+S3_ESCAPE = (-7.9, 1.55, -2.9, 3.9)
+TUSB_XY = (2.5, 7.5)          # TUSB320 放在 USB-C 的 CC 脚旁边
+AMP_XY = (5.0, 12.0)          # 功放放在右下角、喇叭焊盘旁边（左下给无线充）
 
 
 def s3(B):
@@ -207,6 +211,7 @@ def s3(B):
     for i in range(3):                               # 散热焊盘 3×3 过孔到地层
         for j in range(3):
             B.via(S3_XY[0] + (i - 1) * 1.6, S3_XY[1] + (j - 1) * 1.6, 'GND', drill=0.3, size=0.5)
+    B.boxes.append(('S3_ESCAPE', list(S3_ESCAPE)))
     return u
 
 
@@ -265,11 +270,11 @@ def power(B):
     # USB-C 口两用：插充电器 → 充电（这块板当「被供电的一方」）；插 USB-C 数字耳机 → 挂坠给耳机供电、当主机放声音。
     # TUSB320 自动判断插的是什么（取代原来 CC 上两个 5.1k 下拉；电池完全没电时先用无线充充一会儿，或者它没电时 CC 也是下拉，见 README）。
     # ID 脚（开漏，S3 内部上拉）：插的是耳机（要我们供电）时拉低 → S3 的 GPIO17 读到，打开 OTG_EN（GPIO18）。
-    B.near('Package_DFN_QFN', 'Texas_X2QFN-12_1.6x1.6mm_P0.4mm', 'U12', 'TUSB320', -3.0, 5.0,
+    B.near('Package_DFN_QFN', 'Texas_X2QFN-12_1.6x1.6mm_P0.4mm', 'U12', 'TUSB320', *TUSB_XY,
            {'1': 'CC1', '2': 'CC2', '3': '', '4': 'VBUS_DET', '5': '+3V3', '6': '', '7': 'I2C_SDA', '8': 'I2C_SCL',
             '9': 'USB_ID', '10': 'GND', '11': 'GND', '12': '+3V3'}, '', 'TUSB320IRWBR')   # PORT 悬空 = 两用；ADDR 接 3.3V = I2C 地址 0x67
-    cap(B, 'C44', '100nF', -3.0, 5.0, '+3V3')
-    res(B, 'R32', '910k', -3.0, 5.0, 'VBUS', 'VBUS_DET')          # 数据手册：VBUS_DET 经约 900k 接 VBUS
+    cap(B, 'C44', '100nF', *TUSB_XY, '+3V3')
+    res(B, 'R32', '910k', *TUSB_XY, 'VBUS', 'VBUS_DET')          # 数据手册：VBUS_DET 经约 900k 接 VBUS
     B.near('Package_TO_SOT_SMD', 'SOT-23-6', 'U9', 'USBLC6-2SC6', 0.0, 4.0,
            {'1': 'USB_DM', '2': 'GND', '3': 'USB_DP', '4': 'USB_DP', '5': 'VBUS', '6': 'USB_DM'}, 'C7519', 'USBLC6-2SC6')
     # USB 的电直接进充电芯片（无线充由 qi_rx() 里的 BQ51050B 自己充电池，不用二极管合路了）
@@ -333,7 +338,8 @@ def qi_rx(B):
     照数据手册的典型电路：线圈 → 串联谐振电容（和线圈电感在 100 kHz 谐振）→ AC1/AC2，并联一个小电容（1 MHz 检测用），
     BOOT / COMM / CLAMP 各一对电容，RECT 储能电容，ILIM + FOD 设最大电流和异物检测，TERM 设充满判断，TS 接 10 kΩ（没装热敏电阻 = 常温）。
     **串联、并联电容和 FOD 电阻都要按买到的线圈实测调整**（数值见下，先按常见 11 µH 接收线圈算）。"""
-    x0, y0 = -10.5, -6.0                               # 左上那片（电池范围里的元件都很矮，≤ 0.9 mm）
+    test_pads(B, [('TP7', 'QI_COIL1', -13.5, 4.6, '无线充线圈 1'), ('TP8', 'QI_AC2', -12.6, 7.0, '无线充线圈 2')])   # 线圈的线焊在芯片旁边
+    x0, y0 = -8.5, 8.0                                 # 左下那片（电池外面；上一版挤在左上，布不通）
     u = B.near('Package_DFN_QFN', 'Texas_VQFN-RHL-20', 'U11', 'BQ51050B', x0, y0,
                {'1': 'GND', '2': 'QI_AC1', '3': 'QI_BOOT1', '4': 'VBAT', '5': 'QI_CLAMP1', '6': 'QI_COMM1', '7': 'QI_CHG',
                 '8': '', '9': 'GND', '10': 'QI_TERM', '11': 'GND', '12': 'QI_ILIM', '13': 'QI_TS', '14': 'QI_FOD',
@@ -379,12 +385,13 @@ def audio(B):
         cap(B, f'C{24 + i}', '100nF', cx, cy + 2.5, '+3V3')
     res(B, 'R16', '100k', 0.0, -12.0, 'MIC_DATA', 'GND', 'C25741')
     # 功放：MAX98357A，电池直接供电，推 Ø10 mm 小喇叭
-    B.near('Package_DFN_QFN', 'TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm', 'U7', 'MAX98357A', -6.0, 6.0,
+    B.near('Package_DFN_QFN', 'TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm', 'U7', 'MAX98357A', *AMP_XY,
            {'1': 'AMP_DIN', '3': 'GND', '4': 'AMP_SDM', '7': 'VBAT', '8': 'VBAT', '9': 'SPK_P', '10': 'SPK_N',
             '11': 'GND', '14': 'I2S_WS', '15': 'GND', '16': 'I2S_BCLK', '17': 'GND'}, 'C910544', 'MAX98357AETE+T')
-    res(B, 'R17', '100k', -6.0, 6.0, 'AMP_SD', 'AMP_SDM', 'C25741')    # SD_MODE 经 100 kΩ：开 = 左声道（单声道够了）
-    cap(B, 'C26', '10uF', -6.0, 6.0, 'VBAT')
-    cap(B, 'C27', '100nF', -6.0, 6.0, 'VBAT')
+    res(B, 'R17', '100k', *AMP_XY, 'AMP_SD', 'AMP_SDM', 'C25741')    # SD_MODE 经 100 kΩ：开 = 左声道（单声道够了）
+    cap(B, 'C26', '10uF', *AMP_XY, 'VBAT')
+    cap(B, 'C27', '100nF', *AMP_XY, 'VBAT')
+    test_pads(B, [('TP3', 'SPK_P', 6.0, 13.3, '喇叭 +'), ('TP4', 'SPK_N', 8.0, 13.0, '喇叭 −')])
 
 
 def sensors(B):
@@ -412,10 +419,12 @@ def ui(B):
 def wire_pads(B):
     """外接件的焊盘：电池、喇叭、振动马达、无线充线圈（线圈两根线直接焊上来，接收芯片在板上）；串口调试焊盘。"""
     pads = [('TP1', 'VBAT', 9.0, -12.0, '电池 +'), ('TP2', 'GND', 7.0, -13.0, '电池 −'),
-            ('TP3', 'SPK_P', -9.5, 9.0, '喇叭 +'), ('TP4', 'SPK_N', -9.5, 11.3, '喇叭 −'),
-            ('TP5', 'VBAT', 13.0, -6.0, '振动 +'), ('TP6', 'LRA_N', 12.0, -8.0, '振动 −'),
-            ('TP7', 'QI_COIL1', -12.6, 6.0, '无线充线圈 1'), ('TP8', 'QI_AC2', -12.6, 8.3, '无线充线圈 2')]
+            ('TP5', 'VBAT', 13.0, -6.0, '振动 +'), ('TP6', 'LRA_N', 12.0, -8.0, '振动 −')]
     # 串口调试焊盘不要了：S3 自带 USB，下载程序和看日志都走 USB-C
+    test_pads(B, pads)
+
+
+def test_pads(B, pads):
     for ref, net, x, y, label in pads:
         # 板子太挤，有的焊盘会压在电池边上：组装时先焊好线（线沿板面走到电池旁边出去），再贴上电池（电池底下垫一层绝缘泡棉）
         B.near('TestPoint', 'TestPoint_Pad_1.0x1.0mm', ref, label, x, y, {'1': net})
@@ -467,7 +476,14 @@ def led_board_pads(B):
 
 
 def keepouts(B):
-    eye.keepout(B, [(-R - 1, -ANT_KEEP_Y), (ANT_KEEP_X, -ANT_KEEP_Y), (ANT_KEEP_X, ANT_KEEP_Y), (-R - 1, ANT_KEEP_Y)], copper=True)
+    # 天线禁区留一条窄缝给馈线：匹配电容 C14 → 天线 1 脚，这一段由脚本直接画（自动布线进不了禁区）
+    ant = B.b.FindFootprintByReference('ANT1')
+    ax, fy = pin_xy(ant, '1')
+    cx, cy = pin_xy(B.b.FindFootprintByReference('C14'), '1')
+    w = 0.35
+    eye.keepout(B, [(-R - 1, -ANT_KEEP_Y), (ANT_KEEP_X, -ANT_KEEP_Y), (ANT_KEEP_X, fy - w), (ax + 0.3, fy - w), (ax + 0.3, fy + w),
+                    (ANT_KEEP_X, fy + w), (ANT_KEEP_X, ANT_KEEP_Y), (-R - 1, ANT_KEEP_Y)], copper=True)
+    B.track([(cx, cy), (ANT_KEEP_X + 0.4, fy), (ax, fy)], 'RF_ANT', 0.25)
     # 板边 0.5 mm 不走线
     z = pcbnew.ZONE(B.b)
     z.SetIsRuleArea(True)
@@ -498,7 +514,8 @@ def outline(inset):
 
 def fanout(B):
     """每个接地 / 3.3V 的贴片焊盘旁边打一个过孔连到内层平面（自动布线不做这一步）。S3 的细脚不在这里打，留给自动布线。"""
-    pads = [p for fp in B.b.GetFootprints() for p in fp.Pads()]
+    # 0201 封装里有不带编号的锡膏开口（不是铜），不算
+    pads = [p for fp in B.b.GetFootprints() for p in fp.Pads() if p.IsOnCopperLayer()]
     boxes = []
     for p in pads:
         bb = p.GetBoundingBox()
