@@ -762,7 +762,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 
 
   // ---------- 放你自己的歌：读封面、真的播放、实时频谱 → 球上「封面颜色的海 + 浮着的封面」（照 globe.c 的 GLOBE_COVER） ----------
-  const COVER_N = 24, SEA_N = 4, COVER_POLAR = 48, COVER_HALF = 27, TURN_S = 48, SWAP_MS = 1500;
+  const COVER_N = 24, SEA_N = 4, COVER_POLAR = 58, COVER_HALF = 40, TURN_S = 48, SWAP_MS = 1500;   // 和 globe.h 一样
+  const SEA_K = 0.95, MELT_DEG = 22;                                       // 海的亮度；封面边上的颜色往外化开多远（度）
   const ROWS_DEG = 27 * 3.769459;
   const LED_POLAR = new Float32Array(N), LED_AZ = new Float32Array(N);
   for (let k = 0; k < N; k++) {
@@ -772,6 +773,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   }
   const FACE_POLAR = 21 * 3.769459 * Math.PI / 180, LED_FRONT = new Float32Array(N);   // 和眼睛中心方向的夹角（度）
   for (let k = 0; k < N; k++) LED_FRONT[k] = Math.acos(Math.max(-1, Math.min(1, pos[k * 3 + 1] * Math.cos(FACE_POLAR) + pos[k * 3 + 2] * Math.sin(FACE_POLAR)))) * 180 / Math.PI;
+  // 正面（离眼睛中心 60° 以内）全亮，往后慢慢降到 15%（伊芙会转身面对人，背面一般朝墙）：整球只有 11 W，电留给看得见的那面
+  const LED_BACK = new Float32Array(N);
+  for (let k = 0; k < N; k++) { const t = Math.max(0, Math.min(1, (LED_FRONT[k] - 60) / 60)); LED_BACK[k] = 1 - 0.85 * t * t * (3 - 2 * t); }
   const MUS = { gain: null, win: 0, wakeUntil: 0, tint: [0.34, 0.87, 1], out: new Float32Array(N * 3), coverOnly: false, bpm: 100, beatT0: 0, taps: [], on: false, ctx: null, an: null, src: null, freq: null, list: [], idx: 0, paused: false, gen: 0,
                 cover: null, coverOld: null, sea: null, seaOld: null, swap: 0, az: -40, t: 0,
                 bands: new Float32Array(8), beat: 0, leds: new Float32Array(N * 3) };
@@ -796,6 +800,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       let sum = 0;
       for (let y = 0; y < b; y++) for (let x = 0; x < b; x++) sum += cov[((r * b + y) * COVER_N + c * b + x) * 3 + j];
       sea[(r * SEA_N + c) * 3 + j] = sum / (b * b);
+    }
+    // 暗的颜色按原来的色调提亮（最亮那个通道至少到 0.4 + 0.6 × 原来），深色封面化成的海也不发黑
+    for (let i = 0; i < SEA_N * SEA_N; i++) {
+      const mx = Math.max(sea[i * 3], sea[i * 3 + 1], sea[i * 3 + 2], 0.02), k = (0.4 + 0.6 * mx) / mx;
+      for (let j = 0; j < 3; j++) sea[i * 3 + j] = Math.min(1, sea[i * 3 + j] * k);
     }
     return sea;
   }
@@ -836,8 +845,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const s = Math.max(Math.sin(polar * Math.PI / 180), 0.2) / Math.max(Math.sin(COVER_POLAR * Math.PI / 180), 0.2);
     out[0] = 0.5 + wrap180(az - MUS.az) * s / (2 * COVER_HALF);
     out[1] = 0.5 + (polar - COVER_POLAR) / (2 * COVER_HALF);
-    const edge = 1 / COVER_N;
-    return Math.max(0, Math.min(1, Math.min(Math.min(out[0], 1 - out[0]), Math.min(out[1], 1 - out[1])) / edge + 0.5));
+    const edge = 4 / COVER_N;                                             // 边上 4 格软过渡
+    const m = Math.min(Math.min(out[0], 1 - out[0]), Math.min(out[1], 1 - out[1]));
+    return Math.max(0, Math.min(1, m / edge + 0.3));
   }
   const sm = x => x * x * (3 - 2 * x);
   function seaColor(az, polar, rgb) {
@@ -857,26 +867,27 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     }
   }
   function musicLeds() {
-    const out = MUS.leds, rgb = [0, 0, 0], cov = [0, 0, 0], uv = [0, 0], suv = [0, 0];
-    const pulse = 0.88 + 0.12 * MUS.beat;
+    const out = MUS.leds, rgb = [0, 0, 0], cov = [0, 0, 0], uv = [0, 0];
+    const pulse = 0.9 + 0.1 * MUS.beat;
     let sum = 0;
     for (let k = 0; k < N; k++) {
       const az = LED_AZ[k], pol = LED_POLAR[k];
       seaColor(az, pol, rgb);
-      for (let j = 0; j < 3; j++) rgb[j] *= 0.68;                        // 海比封面暗一点，封面才「浮」得起来
+      for (let j = 0; j < 3; j++) rgb[j] *= SEA_K;
       const kk = coverUV(az, pol, uv);
-      if (kk <= 0) {                                                      // 封面底下一圈淡淡的影子
-        const sk = coverUV(az, pol - 3, suv);
-        const du = Math.max(Math.abs(suv[0] - 0.5) - 0.5, 0), dv = Math.max(Math.abs(suv[1] - 0.5) - 0.5, 0);
-        const sh = sk > 0 ? 1 : Math.exp(-(du * du + dv * dv) / 0.004);
-        for (let j = 0; j < 3; j++) rgb[j] *= 1 - 0.45 * sh;
-      } else {
-        texel(uv[0], uv[1], cov);
+      texel(uv[0], uv[1], cov);                                           // 封面外面：取最近那条边的颜色
+      if (kk > 0) {
         for (let j = 0; j < 3; j++) rgb[j] = rgb[j] * (1 - kk) + cov[j] * kk;
+      } else {
+        // 封面边上的颜色往外化开，慢慢融进海里（越远越淡）
+        const du = Math.max(Math.abs(uv[0] - 0.5) - 0.5, 0), dv = Math.max(Math.abs(uv[1] - 0.5) - 0.5, 0);
+        const dist = Math.hypot(du, dv) * 2 * COVER_HALF, melt = 0.8 * Math.exp(-dist / MELT_DEG * 2.2);
+        for (let j = 0; j < 3; j++) rgb[j] = rgb[j] * (1 - melt) + cov[j] * melt;
       }
+      const back = LED_BACK[k];                                            // 背对人的那半边暗一些，电留给正面
       for (let j = 0; j < 3; j++) {
         const s = Math.max(0, Math.min(1, rgb[j] * pulse));
-        const v = s * s * Math.sqrt(s) * 255;                              // ≈ s^2.5：人眼亮度 → 灯珠占空比
+        const v = s * s * Math.sqrt(s) * 255 * back;                       // ≈ s^2.5：人眼亮度 → 灯珠占空比
         out[k * 3 + j] = v; sum += v;
       }
     }
@@ -884,6 +895,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     if (mw > 11000) { const f = 11000 / mw; for (let i = 0; i < out.length; i++) out[i] *= f; }
     return out;
   }
+
   // 频谱：8 段，低音 → 高音（对数分段），起得快落得慢；低音突然变大 = 一拍
   function drawBands() {
     const bc = musEl('mus-bands'), g = bc.getContext('2d'), cs = getComputedStyle(document.documentElement);
@@ -985,15 +997,6 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         if (ver === 4 && (fl & 0x02)) body = unsync(body);                // 2.4 单个帧去同步：FF 00 → FF
         if (id === 'TIT2' || id === 'TT2') tag.title = decodeText(body.subarray(1), body[0]);
         if (id === 'TPE1' || id === 'TP1') tag.artist = decodeText(body.subarray(1), body[0]);
-        if ((id === 'APIC' || id === 'PIC') && !tag.pic) {
-          const enc = body[0]; let p = 1;
-          if (id === 'APIC') { const m0 = p; while (body[p]) p++; tag.mime = str(d + m0, p - m0) || 'image/jpeg'; p++; }
-          else { tag.mime = str(d + 1, 3).toLowerCase() === 'png' ? 'image/png' : 'image/jpeg'; p = 4; }
-          p++;                                                             // 图片类型
-          if (enc === 1 || enc === 2) { while (p + 1 < body.length && (body[p] || body[p + 1])) p += 2; p += 2; }
-          else { while (p < body.length && body[p]) p++; p++; }
-          tag.pic = body.slice(p);
-        }
         o = d + size;
       }
       return tag;
@@ -1205,10 +1208,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     musEl('mus-artist').textContent = '选一首歌，或者先听听示例';
   }
   musEl('mus-file').addEventListener('change', e => {
-    const files = [...e.target.files]; if (!files.length) return;
+    const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
     MUS.list = files.map(f => ({ file: f, name: f.name }));
     musicPlay(0);
-    e.target.value = '';
   });
   musEl('mus-demo').addEventListener('click', () => { MUS.list = [{ demo: 0, name: '示例 1' }, { demo: 1, name: '示例 2' }]; musicPlay(0); });
   musEl('mus-next').addEventListener('click', () => musicPlay((MUS.idx + 1) % MUS.list.length));

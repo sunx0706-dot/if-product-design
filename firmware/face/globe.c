@@ -128,6 +128,12 @@ static void cover_sea(const uint8_t *rgb, float sea[GLOBE_SEA_N][GLOBE_SEA_N][3]
                     for (int x = 0; x < b; x++) sum += rgb[((r * b + y) * GLOBE_COVER_N + c * b + x) * 3 + j];
                 sea[r][c][j] = sum / (b * b) / 255.0f;
             }
+    /* 暗的颜色按原来的色调提亮（最亮的通道至少到 0.4 + 0.6 × 原来），深色封面化成的海也不发黑 */
+    for (int r = 0; r < GLOBE_SEA_N; r++)
+        for (int c = 0; c < GLOBE_SEA_N; c++) {
+            float mx = fmaxf(fmaxf(sea[r][c][0], sea[r][c][1]), fmaxf(sea[r][c][2], 0.02f)), k = (0.4f + 0.6f * mx) / mx;
+            for (int j = 0; j < 3; j++) sea[r][c][j] = fminf(1, sea[r][c][j] * k);
+        }
 }
 
 void globe_set_cover(globe_t *g, const uint8_t rgb[GLOBE_COVER_N * GLOBE_COVER_N * 3]) {
@@ -180,15 +186,15 @@ static float wrap180(float d) {
     return d < 0 ? d + 180.0f : d - 180.0f;
 }
 
-/* 球面上一点（方位角、极角，度）落在封面的哪里；返回封面在这一点「有多实」（边上半格软过渡），不在封面上返回 0 */
+/* 球面上一点（方位角、极角，度）落在封面的哪里；返回封面在这一点「有多实」（边上 4 格软过渡），不在封面上返回 0 */
 static float cover_uv(const globe_t *g, float az, float polar, float *u, float *v) {
     float s = sinf(polar * DEG);
     float dx = wrap180(az - g->cover_az) * fmaxf(s, 0.2f) / fmaxf(sinf(GLOBE_COVER_POLAR_DEG * DEG), 0.2f);
     float dy = polar - GLOBE_COVER_POLAR_DEG;
     *u = 0.5f + dx / (2 * GLOBE_COVER_HALF_DEG);
     *v = 0.5f + dy / (2 * GLOBE_COVER_HALF_DEG);
-    float edge = 0.5f / GLOBE_COVER_N * 2;
-    float k = clampf(fminf(fminf(*u, 1 - *u), fminf(*v, 1 - *v)) / edge + 0.5f, 0, 1);
+    float edge = 4.0f / GLOBE_COVER_N;
+    float k = clampf(fminf(fminf(*u, 1 - *u), fminf(*v, 1 - *v)) / edge + 0.3f, 0, 1);
     return k;
 }
 
@@ -570,23 +576,24 @@ static void scene_color(const globe_t *g, globe_mode_t m, const globe_led_info_t
         return;
     }
     if (m == GLOBE_COVER && g->has_cover) {
-        /* 封面浮在颜色的海上慢慢绕着球转；封面底下一圈淡淡的影子，看起来是浮在上面的 */
+        /* 封面浮在颜色的海上慢慢绕着球转；封面边上的颜色往外化开，越远越淡，融进海里 */
         float az = atan2f(L->x, L->z) / DEG, u, v, cov[3];
         sea_color(g, az, L->polar, rgb);
-        for (int i = 0; i < 3; i++) rgb[i] *= 0.68f;                  /* 海比封面暗一点，封面才「浮」得起来 */
+        for (int i = 0; i < 3; i++) rgb[i] *= GLOBE_SEA_K;
         float k = cover_uv(g, az, L->polar, &u, &v);
-        if (k <= 0) {
-            float su, sv;                                             /* 影子：封面稍微往下挪一点、放大一点 */
-            float sk = cover_uv(g, az, L->polar - 3.0f, &su, &sv);
-            float du = fmaxf(fabsf(su - 0.5f) - 0.5f, 0), dv = fmaxf(fabsf(sv - 0.5f) - 0.5f, 0);
-            float shadow = sk > 0 ? 1 : expf(-(du * du + dv * dv) / 0.004f);
-            for (int i = 0; i < 3; i++) rgb[i] *= 1 - 0.45f * shadow;
-        }
+        cover_texel(g, u, v, cov);                                    /* 封面外面：取最近那条边的颜色 */
         if (k > 0) {
-            cover_texel(g, u, v, cov);
             for (int i = 0; i < 3; i++) rgb[i] = rgb[i] * (1 - k) + cov[i] * k;
+        } else {
+            float du = fmaxf(fabsf(u - 0.5f) - 0.5f, 0), dv = fmaxf(fabsf(v - 0.5f) - 0.5f, 0);
+            float dist = hypotf(du, dv) * 2 * GLOBE_COVER_HALF_DEG, melt = 0.8f * expf(-dist / GLOBE_MELT_DEG * 2.2f);
+            for (int i = 0; i < 3; i++) rgb[i] = rgb[i] * (1 - melt) + cov[i] * melt;
         }
-        float pulse = 0.88f + 0.12f * g->beat;
+        /* 背对人的那半边：灯珠占空比降到 15%（人眼亮度 ≈ 0.15^0.4），电留给正面 */
+        float t = clampf((L->front - 60.0f) / 60.0f, 0, 1), back = 1 - 0.85f * t * t * (3 - 2 * t);
+        float pk = powf(back, 0.4f);
+        for (int i = 0; i < 3; i++) rgb[i] *= pk;
+        float pulse = 0.9f + 0.1f * g->beat;
         for (int i = 0; i < 3; i++) rgb[i] *= pulse;
         return;
     }

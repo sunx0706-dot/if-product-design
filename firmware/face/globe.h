@@ -11,7 +11,8 @@
  *   不会被音乐借走，安全表情（确认、出错、静音）永远用自己的颜色。
  *
  * 放歌还有一种「封面」样子（GLOBE_COVER）：整球是这张专辑封面的颜色化成的一片海，慢慢流动起伏；
- *   专辑封面浮在这片海上，慢慢绕着球转（换歌时封面和海一起渐变成新的）。
+ *   专辑封面浮在这片海上，慢慢绕着球转，边上的颜色往外化开、融进海里（换歌时封面和海一起渐变成新的）。
+ *   整球只有 11 W：背对人的那半边暗到 15%，电留给看得见的正面。
  *
  * 用法：
  *   globe_t g; globe_init(&g, 种子);
@@ -53,8 +54,10 @@ extern "C" {
 
 /* 专辑封面 */
 #define GLOBE_COVER_N 24              /* 封面缩成 24×24 喂进来（大脑那边缩好） */
-#define GLOBE_COVER_POLAR_DEG 48.0f   /* 封面中心的高度（从球顶算的极角） */
-#define GLOBE_COVER_HALF_DEG 27.0f    /* 封面半边多大（度）：约 14 × 14 颗灯 */
+#define GLOBE_COVER_POLAR_DEG 58.0f   /* 封面中心的高度（从球顶算的极角）：正前方眼睛那一带 */
+#define GLOBE_COVER_HALF_DEG 40.0f    /* 封面半边多大（度）：约 21 × 21 颗灯，正面看差不多半个球 */
+#define GLOBE_SEA_K 0.95f             /* 海的亮度 */
+#define GLOBE_MELT_DEG 22.0f          /* 封面边上的颜色往外化开多远（度） */
 #define GLOBE_COVER_TURN_S 48.0f      /* 绕球一圈多少秒 */
 #define GLOBE_COVER_SWAP_MS 1500      /* 换歌时封面渐变 */
 #define GLOBE_SEA_N 4                 /* 「颜色的海」用封面切成 4×4 块的平均色铺成 */
