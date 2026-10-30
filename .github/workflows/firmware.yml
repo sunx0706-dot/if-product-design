@@ -67,6 +67,7 @@ jobs:
         shell: bash
         # 错误写成「注释」，不用下载整份日志也能在 GitHub 页面（和 API）上直接看到
         run: |
+          set +eo pipefail
           cd /xz
           ( grep -E "error:|Error|undefined reference|No such file|FAILED" build.log | grep -v "^-- " | head -60; echo ----; tail -40 build.log ) \
             | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | fold -w 30000 | sed 's/^/::error::/'
