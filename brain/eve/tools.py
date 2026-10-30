@@ -195,7 +195,7 @@ def execute(store, uid, role, name, inp):
 # ---------- 确认与撤销（不经过模型，由设备或手机直接调用） ----------
 
 # 付款只认生物识别；发消息口头「确认」也行（声纹已认出是主人）
-CONFIRM_METHODS = {'payment': {'fingerprint', 'face_id'}, 'message': {'fingerprint', 'face_id', 'voice'}}
+CONFIRM_METHODS = {'payment': {'fingerprint', 'face_id'}, 'message': {'fingerprint', 'face_id', 'voice', 'wechat'}}   # 发消息可以在微信里回「确认」
 
 
 def confirm(store, uid, pid, method, payer=None):

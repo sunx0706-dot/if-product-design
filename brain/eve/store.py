@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS actions_log (
 CREATE TABLE IF NOT EXISTS phone_tasks (
   id TEXT PRIMARY KEY, user_id TEXT, kind TEXT, payload TEXT, status TEXT, route TEXT, error TEXT, created REAL, updated REAL
 );
+CREATE TABLE IF NOT EXISTS wechat_links (
+  user_id TEXT PRIMARY KEY, bot_token TEXT, base_url TEXT, cursor TEXT, peer TEXT, context_token TEXT, linked REAL
+);
 CREATE TABLE IF NOT EXISTS inbox (
   id TEXT PRIMARY KEY, user_id TEXT, app TEXT, sender TEXT, text TEXT, at REAL, read INTEGER DEFAULT 0
 );
@@ -201,6 +204,22 @@ class Store:
     def failed_phone_tasks(self, uid, since):
         rows = self._q("SELECT * FROM phone_tasks WHERE user_id=? AND status='failed' AND updated>=? ORDER BY updated", (uid, since))
         return [dict(r, payload=json.loads(r['payload'])) for r in rows]
+
+    # ---------- 微信 ClawBot 绑定（在微信里跟伊芙说话） ----------
+    def link_wechat(self, uid, bot_token, base_url):
+        self._q('INSERT OR REPLACE INTO wechat_links VALUES (?,?,?,?,?,?,?)', (uid, bot_token, base_url, '', None, None, time.time()))
+
+    def wechat_link(self, uid):
+        rows = self._q('SELECT * FROM wechat_links WHERE user_id=?', (uid,))
+        return dict(rows[0]) if rows else None
+
+    def update_wechat(self, uid, **fields):
+        for k, v in fields.items():
+            if k in ('cursor', 'peer', 'context_token') and v is not None:
+                self._q(f'UPDATE wechat_links SET {k}=? WHERE user_id=?', (v, uid))
+
+    def wechat_users(self):
+        return [r['user_id'] for r in self._q('SELECT user_id FROM wechat_links')]
 
     # ---------- 收到的消息（手机或挂坠转过来的微信、短信通知） ----------
     def add_inbox(self, uid, app, sender, text, at=None):

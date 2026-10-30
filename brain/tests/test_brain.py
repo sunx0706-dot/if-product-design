@@ -262,3 +262,61 @@ def test_patch_xiaozhi_server(tmp_path):
     ns = {}
     exec(s, ns)
     assert ns['EMOJI_MAP']['❓'] == 'question' and ns['EMOJI_MAP']['🤩'] == 'starry' and ns['EMOJI_MAP']['🙂'] == 'happy'
+
+
+# ---------- 在微信里跟伊芙说话（官方 ClawBot / iLink 接口，用假的微信服务器测） ----------
+from eve.wechat_bridge import Bridge
+
+
+class FakeWeixin:
+    def __init__(self):
+        self.inbound, self.sent, self.calls = [], [], []
+
+    def __call__(self, method, url, body, headers):
+        path = url.split('ilinkai.weixin.qq.com/')[-1].split('?')[0]
+        self.calls.append((path, headers))
+        if path == 'ilink/bot/get_bot_qrcode':
+            return {'qrcode': 'q1', 'qrcode_img_content': 'https://weixin.qq.com/x/q1'}
+        if path == 'ilink/bot/get_qrcode_status':
+            return {'status': 'confirmed', 'bot_token': 'tok', 'baseurl': 'https://ilinkai.weixin.qq.com'}
+        if path == 'ilink/bot/getupdates':
+            msgs, self.inbound = self.inbound, []
+            return {'ret': 0, 'msgs': msgs, 'get_updates_buf': f'c{len(self.calls)}'}
+        if path == 'ilink/bot/sendmessage':
+            self.sent.append(body['msg'])
+            return {'ret': 0}
+        raise AssertionError(path)
+
+    def say(self, text, voice=False):
+        item = {'type': 3, 'voice_item': {'text': text}} if voice else {'type': 1, 'text_item': {'text': text}}
+        self.inbound.append({'from_user_id': 'me@im.wechat', 'to_user_id': 'eve@im.bot', 'message_type': 1,
+                             'context_token': f'ctx{len(self.inbound)}', 'item_list': [item]})
+
+
+def test_talk_to_eve_inside_wechat(env):
+    settings, store, uid = env
+    wx = FakeWeixin()
+    llm = FakeLLM([text('[happy] 晚上好！')],
+                  [use('send_message', {'to': '王总', 'channel': '微信', 'text': '周四下午可以'})], [text('[calm] 发给王总：周四下午可以。确认吗？')],
+                  [use('request_payment', {'merchant': '影院', 'item': '两张票', 'amount_yuan': 90})], [text('[calm] 两张票 90 元。')])
+    bridge = Bridge(store, Agent(store, settings, llm), http=wx)
+    bridge.login(uid, poll_s=0)                                         # 主人扫码
+    assert store.wechat_link(uid)['bot_token'] == 'tok'
+    wx.say('晚上好')
+    assert bridge.poll_once(uid) == 1
+    assert wx.sent[-1]['item_list'][0]['text_item']['text'] == '晚上好！' and wx.sent[-1]['context_token'] == 'ctx0'
+    assert store.wechat_link(uid)['cursor']                              # 游标存下来了，不会重复收
+    assert all(h.get('Authorization') == 'Bearer tok' for p, h in wx.calls if p.endswith('getupdates'))
+    wx.say('回王总周四下午可以', voice=True)                             # 发语音也行（用微信的转文字）
+    bridge.poll_once(uid)
+    wx.say('确认')                                                      # 在微信里回「确认」
+    bridge.poll_once(uid)
+    assert '交给你的手机发出去' in wx.sent[-1]['item_list'][0]['text_item']['text']
+    assert len(store.take_phone_tasks(uid)) == 1
+    wx.say('帮我买两张电影票')
+    bridge.poll_once(uid)
+    wx.say('确认')                                                      # 付款不能在微信里确认
+    bridge.poll_once(uid)
+    assert '指纹' in wx.sent[-1]['item_list'][0]['text_item']['text'] and len(store.pending(uid)) == 1
+    assert bridge.notify(uid, '给王总的微信没发出去')                   # 伊芙主动告诉主人
+    assert wx.sent[-1]['to_user_id'] == 'me@im.wechat'

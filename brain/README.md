@@ -102,3 +102,11 @@ pytest -q
 - 真实的支付和充值（支付服务商）
 - 每个设备、每个用户单独的登录凭证（现在是一个总密码）
 - 挂坠和底座之间的交接、回家复盘的推送
+
+## 微信
+
+- **在微信里跟伊芙说话**（`eve/wechat_bridge.py`）：接腾讯官方的「微信 ClawBot」（iLink Bot 接口）。
+  `python3 -m eve.wechat_bridge login <用户 id>` 打印二维码，主人用微信扫一次；`python3 -m eve.wechat_bridge run` 一直收消息、回消息。
+  打字或语音都行；回「确认」「取消」处理等着的事（付款除外）；伊芙也能主动在这里提醒主人。只能主人和伊芙之间来回，不能替主人发给别人。
+- **读主人收到的微信、替主人回**：手机 App（安卓读通知）或挂坠（iPhone 蓝牙通知通道）把收到的微信转到 `POST /v1/users/{id}/inbox`；
+  主人说「确认」后，要发的消息进手机任务队列，手机 App 用 `GET /v1/users/{id}/phone_tasks` 取走，用 Siri / 手机语音助手发出，再 `POST .../phone_tasks/{任务}/result` 回报。
