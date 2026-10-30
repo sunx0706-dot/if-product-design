@@ -60,7 +60,8 @@ jobs:
           . $IDF_PATH/export.sh
           cd /xz
           set -o pipefail
-          { idf.py -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board" set-target ${{ matrix.target }} && idf.py reconfigure && ninja -C build -k 0; }   # -k 0：出错也接着编，一次看到所有错 2>&1 | tee build.log
+          # ninja -k 0：出错也接着编，一次看到所有错
+          { idf.py -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board" set-target ${{ matrix.target }} && idf.py reconfigure && ninja -C build -k 0; } 2>&1 | tee build.log
 
       - name: 编译出错时：把错误挑出来
         if: failure()
