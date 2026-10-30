@@ -84,12 +84,27 @@ def schematic(board, name, title):
     (HERE / f'schematic_{name}.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
+def dedupe_vias(pcb):
+    """布线结果里会带回扇出时就有的过孔，同一个位置叠了两个：去掉重复的。"""
+    board = pcbnew.LoadBoard(str(pcb))
+    seen, dup = set(), []
+    for t in board.Tracks():
+        if t.GetClass() == 'PCB_VIA':
+            k = (round(t.GetPosition().x / 10000), round(t.GetPosition().y / 10000), t.GetNetCode())   # 10 微米以内算同一个
+            (dup.append(t) if k in seen else seen.add(k))
+    for t in dup:
+        board.Remove(t)
+    board.Save(str(pcb))
+    print('去掉重复过孔', len(dup))
+
+
 def main():
     name = sys.argv[1]
     pcb = HERE / f'pendant_{name}.kicad_pcb'
     if name == 'main' and len(sys.argv) > 2:
         route.FULL = pcb
         route.merge(sys.argv[2])
+        dedupe_vias(pcb)
     board = pcbnew.LoadBoard(str(pcb))
     out = HERE / 'production'
     out.mkdir(exist_ok=True)
