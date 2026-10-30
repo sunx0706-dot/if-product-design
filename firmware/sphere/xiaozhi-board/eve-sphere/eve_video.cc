@@ -1,8 +1,8 @@
+#include "linux/videodev2.h"   // 要在小智的 esp_video.h 之前（它自己也定义了几个同名常量）
+
 #include "eve_video.h"
 
 #include <sys/ioctl.h>
-
-#include "linux/videodev2.h"
 
 #include <esp_log.h>
 
