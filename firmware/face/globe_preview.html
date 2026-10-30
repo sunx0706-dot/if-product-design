@@ -896,6 +896,32 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   }
 
   // ---------- 读歌里的标签：ID3（mp3）、MP4（m4a）、FLAC 的封面和歌名 ----------
+  function unsync(b) {
+    const out = new Uint8Array(b.length); let n = 0;
+    for (let i = 0; i < b.length; i++) { out[n++] = b[i]; if (b[i] === 0xff && b[i + 1] === 0x00) i++; }
+    return out.subarray(0, n);
+  }
+  // 按文件头认图片格式（标签里写的格式常常不准，比如写成 JPG、image/jpg）
+  function sniff(b) {
+    if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
+    if (b[0] === 0x89 && b[1] === 0x50) return 'image/png';
+    if (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57) return 'image/webp';
+    if (b[0] === 0x47 && b[1] === 0x49) return 'image/gif';
+    return '';
+  }
+  // 最后一招：在文件开头 8 MB 里直接找一张完整的 JPG / PNG
+  function scanPicture(u) {
+    const lim = Math.min(u.length, 8 << 20);
+    for (let i = 0; i + 4 < lim; i++) {
+      if (u[i] === 0xff && u[i + 1] === 0xd8 && u[i + 2] === 0xff && (u[i + 3] & 0xf0) === 0xe0) {
+        for (let j = i + 4; j + 1 < lim; j++) if (u[j] === 0xff && u[j + 1] === 0xd9 && j - i > 2000) return u.slice(i, j + 2);
+      }
+      if (u[i] === 0x89 && u[i + 1] === 0x50 && u[i + 2] === 0x4e && u[i + 3] === 0x47) {
+        for (let j = i + 8; j + 8 < lim; j++) if (u[j] === 0x49 && u[j + 1] === 0x45 && u[j + 2] === 0x4e && u[j + 3] === 0x44) return u.slice(i, j + 8);
+      }
+    }
+    return null;
+  }
   function decodeText(b, enc) {
     try { return new TextDecoder(enc === 0 ? 'latin1' : enc === 1 ? 'utf-16' : enc === 2 ? 'utf-16be' : 'utf-8').decode(b).replace(/\0+$/, ''); }
     catch (e) { return ''; }
@@ -903,6 +929,13 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   function readTags(buf) {
     const u = new Uint8Array(buf), dv = new DataView(buf), tag = { title: '', artist: '', pic: null, mime: 'image/jpeg' };
     const str = (o, n) => String.fromCharCode(...u.subarray(o, o + n));
+    if (str(0, 3) === 'ID3' && u[3] < 4 && (u[5] & 0x80)) {             // 2.2 / 2.3 整个标签去同步：先还原整段再拆
+      const n = (u[6] << 21) | (u[7] << 14) | (u[8] << 7) | u[9], body = unsync(u.subarray(10, 10 + n));
+      const fixed = new Uint8Array(10 + body.length);
+      fixed.set(u.subarray(0, 10)); fixed.set(body, 10); fixed[5] &= 0x7f;
+      const L = body.length; fixed[6] = (L >> 21) & 127; fixed[7] = (L >> 14) & 127; fixed[8] = (L >> 7) & 127; fixed[9] = L & 127;
+      return readTags(fixed.buffer);
+    }
     if (str(0, 3) === 'ID3') {
       const ver = u[3], syn = o => (u[o] << 21) | (u[o + 1] << 14) | (u[o + 2] << 7) | u[o + 3];
       const end = 10 + syn(6);
@@ -912,7 +945,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         const id = ver === 2 ? str(o, 3) : str(o, 4);
         if (!/^[A-Z0-9]+$/.test(id)) break;
         const size = ver === 2 ? (u[o + 3] << 16) | (u[o + 4] << 8) | u[o + 5] : ver === 4 ? syn(o + 4) : dv.getUint32(o + 4);
-        const d = o + (ver === 2 ? 6 : 10), body = u.subarray(d, d + size);
+        const d = o + (ver === 2 ? 6 : 10);
+        let body = u.subarray(d, d + size);
+        const fl = ver === 2 ? 0 : u[o + 9];
+        if (ver === 4 && (fl & 0x01)) body = body.subarray(4);           // 2.4：前面多 4 字节「数据长度」
+        if (ver === 4 && (fl & 0x02)) body = unsync(body);                // 2.4 单个帧去同步：FF 00 → FF
         if (id === 'TIT2' || id === 'TT2') tag.title = decodeText(body.subarray(1), body[0]);
         if (id === 'TPE1' || id === 'TP1') tag.artist = decodeText(body.subarray(1), body[0]);
         if ((id === 'APIC' || id === 'PIC') && !tag.pic) {
@@ -1045,7 +1082,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     if (MUS.ctx.state === 'suspended') await MUS.ctx.resume();
     if (MUS.src) { MUS.src.onended = null; try { MUS.src.stop(); } catch (e) {} MUS.src = null; }
     musEl('mus-note').textContent = '正在读这首歌…';
-    let buffer, img, title = item.name, artist = '';
+    let buffer, img, title = item.name, artist = '', noCover = false;
     try {
       if (item.demo !== undefined) {
         buffer = await demoBuffer(MUS.ctx, item.demo); img = demoCover(item.demo);
@@ -1058,10 +1095,12 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         const ab = await item.file.arrayBuffer();
         const tag = readTags(ab);
         title = tag.title || item.name.replace(/\.[^.]+$/, ''); artist = tag.artist || '';
-        if (tag.pic && tag.pic.length > 100) {
-          try { img = await loadImage(URL.createObjectURL(new Blob([tag.pic], { type: tag.mime }))); } catch (e) { img = null; }
-        }
-        if (!img) img = placeholderCover(title + artist);
+        const tryPic = async pic => {
+          if (!pic || pic.length < 100) return null;
+          try { return await loadImage(URL.createObjectURL(new Blob([pic], { type: sniff(pic) || tag.mime }))); } catch (e) { return null; }
+        };
+        img = await tryPic(tag.pic) || await tryPic(scanPicture(new Uint8Array(ab)));
+        if (!img) { img = placeholderCover(title + artist); noCover = true; }
         buffer = await MUS.ctx.decodeAudioData(ab.slice(0));
       }
     } catch (e) {
@@ -1080,12 +1119,18 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ['mus-pause', 'mus-next', 'mus-stop'].forEach(id => { musEl(id).disabled = false; });
     musEl('mus-next').disabled = MUS.list.length < 2;
     musEl('mus-pause').textContent = '暂停';
-    musEl('mus-note').textContent = MUS.list.length > 1 ? `第 ${i + 1} / ${MUS.list.length} 首。往上滚看大球（右下角也有个小球跟着）。` : '往上滚看大球（右下角也有个小球跟着）。';
+    musEl('mus-note').textContent = (noCover ? '这个文件里没带专辑封面，先用按歌名生成的颜色；点「只换封面」补一张（App 播放页截图就行），歌不会停。' : '')
+      + (MUS.list.length > 1 ? `第 ${i + 1} / ${MUS.list.length} 首。` : '') + '往上滚看大球（右下角也有个小球跟着）。';
   }
   // 只换封面：歌在酷我、QQ 音乐这些 App 里放，这里只拿封面，节拍模拟
   async function coverOnly(blob, name) {
     let img;
     try { img = await loadImage(URL.createObjectURL(blob)); } catch (e) { musEl('mus-note').textContent = '这张图打不开，换一张 jpg 或 png 试试。'; return; }
+    if (MUS.on && MUS.src && !MUS.coverOnly) {                            // 正在放你选的歌：只换封面，歌接着放
+      setCover(img);
+      musEl('mus-note').textContent = '封面换好了，歌接着放。';
+      return;
+    }
     MUS.gen++;
     if (MUS.src) { MUS.src.onended = null; try { MUS.src.stop(); } catch (e) {} MUS.src = null; }
     setCover(img);
