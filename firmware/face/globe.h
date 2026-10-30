@@ -76,7 +76,8 @@ extern "C" {
 #define GLOBE_MA_PER_CHANNEL 12.0f
 #define GLOBE_CAP_FACE_MW 3000        /* 只亮眼睛：3 W 足够 */
 #define GLOBE_CAP_STANDBY_MW 3500      /* 待机（时钟 + 天气）：一直亮着，3.5 W 封顶 */
-#define GLOBE_CAP_SCENE_MW 11000      /* 整球氛围灯 / 音乐：11 W（底座 5 V 预算里留给球的部分） */
+#define GLOBE_CAP_SCENE_MW 13000      /* 整球氛围灯 / 音乐最多 13 W：球里所有电都过滑环（2 路 × 2 A ≈ 19 W），扣掉主板和灯珠待机剩这么多；
+                                         实际用多少跟着底座每半秒报的预算走（电机在转、挂坠在充时自动少给）。13 W 的热要样机实测 */
 
 typedef enum { GLOBE_FACE, GLOBE_AMBIENT, GLOBE_MUSIC, GLOBE_COVER } globe_mode_t;
 typedef enum { AMBIENT_SOLID, AMBIENT_BREATHE, AMBIENT_AURORA } ambient_style_t;

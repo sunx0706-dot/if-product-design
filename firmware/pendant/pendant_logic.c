@@ -110,7 +110,7 @@ void pd_earphone(pd_t *p, int attached) {
 void pd_nav(pd_t *p, pd_nav_t dir) {
     p->nav = dir;
     p->nav_until = p->now + PD_NAV_MS;
-    p->vib = dir == PD_NAV_LEFT ? PD_VIB_LEFT : dir == PD_NAV_RIGHT ? PD_VIB_RIGHT : dir == PD_NAV_ARRIVE ? PD_VIB_ARRIVE : PD_VIB_TAP;
+    /* 导航只用语音报路（念出来由硬件那层交给大脑）+ 灯圈亮那一边；不震（震动导航首版不做） */
     screen(p, PD_NAV_MS);
 }
 
@@ -277,11 +277,9 @@ int pd_pop_event(pd_t *p, char out[PD_EVENT_LEN]) {
 }
 
 int pd_vib_step(pd_vib_t v, int i, uint16_t *on_ms, uint16_t *off_ms) {
-    /* 往左：长 – 短；往右：短 – 长（戴着就能分出来）；到了：三下短；提醒：长长长；问候：一下很轻的短震 */
-    static const uint16_t TAP[] = {60, 0}, DOUBLE[] = {60, 120, 60, 0}, LEFT[] = {300, 150, 80, 0}, RIGHT[] = {80, 150, 300, 0},
-                          ARRIVE[] = {80, 100, 80, 100, 80, 0}, ALERT[] = {500, 250, 500, 250, 500, 0}, CHECKIN[] = {40, 0};
-    const uint16_t *s = v == PD_VIB_TAP ? TAP : v == PD_VIB_DOUBLE ? DOUBLE : v == PD_VIB_LEFT ? LEFT : v == PD_VIB_RIGHT ? RIGHT
-                      : v == PD_VIB_ARRIVE ? ARRIVE : v == PD_VIB_ALERT ? ALERT : v == PD_VIB_CHECKIN ? CHECKIN : NULL;
+    /* 来消息：短震一下；等确认 / 电量低：两下；提醒：长长长；夜归问候：一下很轻的短震 */
+    static const uint16_t TAP[] = {60, 0}, DOUBLE[] = {60, 120, 60, 0}, ALERT[] = {500, 250, 500, 250, 500, 0}, CHECKIN[] = {40, 0};
+    const uint16_t *s = v == PD_VIB_TAP ? TAP : v == PD_VIB_DOUBLE ? DOUBLE : v == PD_VIB_ALERT ? ALERT : v == PD_VIB_CHECKIN ? CHECKIN : NULL;
     if (!s) return 0;
     int n = 0;
     while (1) { n++; if (s[2 * n - 1] == 0) break; }      /* 段数：每段 (开, 停)，最后一段停 = 0 */

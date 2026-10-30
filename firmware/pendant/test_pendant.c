@@ -47,15 +47,15 @@ int main(void) {
     run(40);
     pd_render(&P, px);
     assert(px[1] > px[0] && px[1] > px[2]);
-    /* 导航：往左 → 左边亮、右边不亮，长短震 */
+    /* 导航：往左 → 左边亮、右边不亮，不震（语音报路） */
     run(PD_NOTIF_MS);
     pd_nav(&P, PD_NAV_LEFT);
-    assert(pd_pop_vib(&P) == PD_VIB_LEFT);
+    assert(pd_pop_vib(&P) == PD_VIB_NONE);                  /* 导航不震，只念出来、灯圈亮那一边 */
     run(40);
     assert(ring_at(180) > 0 && ring_at(0) == 0);
     uint16_t on, off;
-    assert(pd_vib_step(PD_VIB_LEFT, 0, &on, &off) && on == 300 && pd_vib_step(PD_VIB_LEFT, 1, &on, &off) && on == 80 && off == 0);
-    assert(!pd_vib_step(PD_VIB_LEFT, 2, &on, &off));
+    assert(pd_vib_step(PD_VIB_ALERT, 0, &on, &off) && on == 500 && pd_vib_step(PD_VIB_ALERT, 2, &on, &off) && off == 0);
+    assert(!pd_vib_step(PD_VIB_ALERT, 3, &on, &off));
     run(PD_NAV_MS);
     /* 手机落下了：戴着走动，手机蓝牙断开 20 秒 → 红圈 + 长震 + 告诉大脑；按一下知道了 */
     pd_phone_link(&P, 1);

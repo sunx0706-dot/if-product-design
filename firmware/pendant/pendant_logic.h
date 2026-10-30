@@ -33,7 +33,7 @@ typedef enum { PD_APP_STARTING, PD_APP_SETUP, PD_APP_IDLE, PD_APP_LISTENING, PD_
 typedef enum { PD_BTN_SHORT, PD_BTN_DOUBLE, PD_BTN_LONG } pd_button_t;
 typedef enum { PD_NAV_NONE, PD_NAV_LEFT, PD_NAV_RIGHT, PD_NAV_STRAIGHT, PD_NAV_ARRIVE } pd_nav_t;
 /* 震动的样子（硬件那层按这个时间表开关马达） */
-typedef enum { PD_VIB_NONE, PD_VIB_TAP, PD_VIB_DOUBLE, PD_VIB_LEFT, PD_VIB_RIGHT, PD_VIB_ARRIVE, PD_VIB_ALERT, PD_VIB_CHECKIN } pd_vib_t;
+typedef enum { PD_VIB_NONE, PD_VIB_TAP, PD_VIB_DOUBLE, PD_VIB_ALERT, PD_VIB_CHECKIN } pd_vib_t;
 
 typedef struct {
     uint32_t now;

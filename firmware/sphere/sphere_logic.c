@@ -415,7 +415,9 @@ void eve_tick(eve_t *e, uint32_t now) {
     /* 用电：底座给的预算扣掉主板自己和灯珠待机，剩下的给灯发光 */
     uint32_t leds_on = (uint32_t)e->led_front_on + (uint32_t)e->led_back_on;
     if (e->budget_mw) {
-        int32_t left = (int32_t)e->budget_mw - EVE_BOARD_MW - (int32_t)(leds_on * EVE_LED_IDLE_MW);
+        /* 灯能用的 = 底座这会儿给球的（不超过滑环能过的）− 主板 − 灯珠待机；globe 里再按 13 W 封顶 */
+        int32_t give = e->budget_mw < EVE_SLIPRING_MW ? (int32_t)e->budget_mw : EVE_SLIPRING_MW;
+        int32_t left = give - EVE_BOARD_MW - (int32_t)(leds_on * EVE_LED_IDLE_MW);
         e->globe.budget_mw = left > 500 ? (uint32_t)left : 500;
     } else {
         e->globe.budget_mw = 0;
