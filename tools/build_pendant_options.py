@@ -30,7 +30,7 @@ def bail(body_fill):
 
 
 def front_a():
-    """A 小伊芙：暖白机身 + 黑色亮面小圆顶 + 交界处一圈灯。"""
+    """A 小 IF：暖白机身 + 黑色亮面小圆顶 + 交界处一圈灯。"""
     d = 14 * K
     return (bail('#E6E0D6') + f'<circle r="{R}" fill="url(#white)"></circle>'
             f'<circle r="{d + 5}" fill="{CYAN}" opacity=".55" filter="url(#pg)"></circle>'
@@ -75,7 +75,7 @@ def side_c():
 
 
 OPTIONS = [
-    ('A · 小伊芙', '推荐', front_a, side_a,
+    ('A · 小 IF', '推荐', front_a, side_a,
      ['和家里的球是同一套语言：暖白机身 + 黑色亮面圆顶 + 交界处一圈灯', '看一眼就知道是「同一个代理的另一个身体」',
       '黑色圆顶就是按键：按一下唤醒或确认，长按 3 秒关机'],
      ['两种材质拼接，工艺比纯色多一道']),

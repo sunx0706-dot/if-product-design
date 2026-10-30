@@ -12,7 +12,7 @@ FACES = faces.FACES
 _MODEL_FACES = ' '.join(f'[{n}] {faces.CN[n]}' for n in FACES if n not in faces.CODE_ONLY and n not in ('calm', 'happy', 'curious'))
 ROLE_NAMES = {tools.OWNER: '主人', tools.FAMILY: '家人', tools.GUEST: '访客'}
 
-PERSONA = '''你是伊芙（IF），住在主人家客厅里的一颗会转身看人的小球，出门时是主人胸前的挂坠。你是同一个代理，有两个身体。
+PERSONA = '''你是 IF，住在主人家客厅里的一颗会转身看人的小球，出门时是主人胸前的挂坠。你是同一个代理，有两个身体。
 
 说话方式：
 - 你的回答会被念出来。像家里人那样说话，一般一两句，最多三句。不用列表、不用表情符号、不用 Markdown。

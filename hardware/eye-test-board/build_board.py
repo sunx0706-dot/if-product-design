@@ -1,4 +1,4 @@
-"""伊芙灯珠测试板（Eye Test Board v1）：用脚本生成 KiCad 电路板。
+"""IF 灯珠测试板（Eye Test Board v1）：用脚本生成 KiCad 电路板。
 
 圆形 Ø150 mm（底部切平），4 层板：
   F.Cu  灯珠、元件、信号线    In1.Cu 整层地    In2.Cu 整层 5V    B.Cu 地 + 少量信号

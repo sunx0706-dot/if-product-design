@@ -1,5 +1,5 @@
 /*
- * 伊芙的球面：把表情、氛围灯、音乐灯效画到整球 1830 颗灯珠上。
+ * IF 的球面：把表情、氛围灯、音乐灯效画到整球 1830 颗灯珠上。
  *
  * 分三层，最后叠在一起：
  *   底层「整球灯效」：氛围灯（整球一种颜色慢慢呼吸 / 流动）或音乐（按纬度一圈圈往下流，跟着节拍亮）
@@ -67,7 +67,7 @@ typedef enum { GLOBE_FACE, GLOBE_AMBIENT, GLOBE_MUSIC } globe_mode_t;
 typedef enum { AMBIENT_SOLID, AMBIENT_BREATHE, AMBIENT_AURORA } ambient_style_t;
 
 typedef struct {
-    float x, y, z;          /* 单位方向：x 朝右（面对伊芙看），y 朝上，z 朝前 */
+    float x, y, z;          /* 单位方向：x 朝右（面对 IF 看），y 朝上，z 朝前 */
     float polar;            /* 从球顶算起的极角（度） */
     float gu, gv;           /* 在表情网格里是第几列、第几行（一格 = 一颗灯） */
     float front;            /* 和眼睛中心方向的夹角（度） */

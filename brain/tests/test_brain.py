@@ -1,4 +1,4 @@
-"""用一个「按剧本回答」的假模型测试伊芙的大脑：不联网、不花钱。"""
+"""用一个「按剧本回答」的假模型测试 IF 的大脑：不联网、不花钱。"""
 from types import SimpleNamespace
 
 import pytest
@@ -264,7 +264,7 @@ def test_patch_xiaozhi_server(tmp_path):
     assert ns['EMOJI_MAP']['❓'] == 'question' and ns['EMOJI_MAP']['🤩'] == 'starry' and ns['EMOJI_MAP']['🙂'] == 'happy'
 
 
-# ---------- 在微信里跟伊芙说话（官方 ClawBot / iLink 接口，用假的微信服务器测） ----------
+# ---------- 在微信里跟 IF 说话（官方 ClawBot / iLink 接口，用假的微信服务器测） ----------
 from eve.wechat_bridge import Bridge
 
 
@@ -318,5 +318,5 @@ def test_talk_to_eve_inside_wechat(env):
     wx.say('确认')                                                      # 付款不能在微信里确认
     bridge.poll_once(uid)
     assert '指纹' in wx.sent[-1]['item_list'][0]['text_item']['text'] and len(store.pending(uid)) == 1
-    assert bridge.notify(uid, '给王总的微信没发出去')                   # 伊芙主动告诉主人
+    assert bridge.notify(uid, '给王总的微信没发出去')                   # IF 主动告诉主人
     assert wx.sent[-1]['to_user_id'] == 'me@im.wechat'

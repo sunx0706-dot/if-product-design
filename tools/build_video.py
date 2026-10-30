@@ -1,6 +1,6 @@
 """生成产品介绍样片：网页动画 → 逐帧截图 → MP4（不需要 Blender）。
 
-用法：python3 tools/build_video.py            # 生成 video/sample.html 并渲染 video/伊芙IF_样片.mp4
+用法：python3 tools/build_video.py            # 生成 video/sample.html 并渲染 video/IF_样片.mp4
       python3 tools/build_video.py --html     # 只生成网页（浏览器里打开能直接播放预览）
 
 镜头和文案在下面的 SHOTS / TITLES 里；时间单位是秒。
@@ -29,11 +29,11 @@ FACES = ['calm', 'blink', 'happy', 'curious', 'talk_a', 'talk_b', 'talk_c', 'joy
 
 # 标题：文字, 出现, 消失, 样式（big / small / end）
 TITLES = [
-    ('伊芙。', 0.3, 2.3, 'big'),
+    ('IF。', 0.3, 2.3, 'big'),
     ('会转身，看着你。', 3.6, 6.3, 'small'),
     ('一双会说话的眼睛。', 6.9, 9.9, 'small'),
     ('出门，它跟着你。', 10.4, 13.2, 'bottom'),
-    ('伊芙 IF', 13.9, 16.0, 'end'),
+    ('IF', 13.9, 16.0, 'end'),
     ('一个代理，两个身体。', 14.3, 16.0, 'endsub'),
 ]
 
@@ -198,7 +198,7 @@ def html():
     script = (SCRIPT.replace('__TITLES__', json.dumps(TITLES, ensure_ascii=False))
               .replace('__FACES__', json.dumps(FACES)).replace('__DUR__', str(DURATION)))
     return f'''<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>伊芙 IF 样片</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>IF 样片</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;600&amp;display=swap">
 <style>
 html,body{{margin:0;background:#000;overflow:hidden}}
@@ -248,7 +248,7 @@ def main():
         frames = pathlib.Path(tmp) / 'frames'
         frames.mkdir()
         subprocess.run(['node', str(js), page.as_uri(), str(frames), str(FPS), str(DURATION), str(W), str(H)], check=True)
-        out = OUT / '伊芙IF_样片.mp4'
+        out = OUT / 'IF_样片.mp4'
         subprocess.run([shutil.which('ffmpeg'), '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(frames / 'f%05d.png'),
                         '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'slow', '-movflags', '+faststart', str(out)], check=True)
         print('built', out.relative_to(ROOT))

@@ -1,6 +1,6 @@
 """外观样机用的「眼睛播放器」：static-html/eyes.html。
 
-旧手机用浏览器打开这个网页，放进亚克力球罩后面，就能看到伊芙的像素眼睛在球里眨眼、换表情。
+旧手机用浏览器打开这个网页，放进亚克力球罩后面，就能看到 IF 的像素眼睛在球里眨眼、换表情。
 不用买像素屏、不用焊接。点一下屏幕换下一个表情；双击进入全屏。
 
 用法：python3 tools/build_eye_player.py
@@ -44,7 +44,7 @@ def build():
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
-<title>伊芙的眼睛</title>
+<title>IF 的眼睛</title>
 <style>
 html, body {{ margin: 0; height: 100%; background: #000; overflow: hidden; }}
 svg {{ position: fixed; inset: 0; width: 100vw; height: 100vh; }}
@@ -52,7 +52,7 @@ svg {{ position: fixed; inset: 0; width: 100vw; height: 100vh; }}
 </style>
 </head>
 <body>
-<svg viewBox="-170 -170 340 340" preserveAspectRatio="xMidYMid meet" aria-label="伊芙的像素眼睛">
+<svg viewBox="-170 -170 340 340" preserveAspectRatio="xMidYMid meet" aria-label="IF 的像素眼睛">
 <defs><filter id="g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"></feGaussianBlur></filter></defs>
 <g id="face"></g>
 </svg>

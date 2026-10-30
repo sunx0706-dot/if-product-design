@@ -205,7 +205,7 @@ class Store:
         rows = self._q("SELECT * FROM phone_tasks WHERE user_id=? AND status='failed' AND updated>=? ORDER BY updated", (uid, since))
         return [dict(r, payload=json.loads(r['payload'])) for r in rows]
 
-    # ---------- 微信 ClawBot 绑定（在微信里跟伊芙说话） ----------
+    # ---------- 微信 ClawBot 绑定（在微信里跟 IF 说话） ----------
     def link_wechat(self, uid, bot_token, base_url):
         self._q('INSERT OR REPLACE INTO wechat_links VALUES (?,?,?,?,?,?,?)', (uid, bot_token, base_url, '', None, None, time.time()))
 

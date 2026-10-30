@@ -1,7 +1,7 @@
-"""给小智开源服务端（xiaozhi-esp32-server）打一个小补丁，让伊芙的全部表情都能传到球上。
+"""给小智开源服务端（xiaozhi-esp32-server）打一个小补丁，让 IF 的全部表情都能传到球上。
 
 小智服务端只看回答里的第一个 emoji 决定表情，自己只认 21 个；不认识的一律当「开心」。
-这个补丁在它的 EMOJI_MAP 后面加上伊芙每个表情的 emoji → 伊芙的表情名（球里的程序直接认这些名字）。
+这个补丁在它的 EMOJI_MAP 后面加上 IF 每个表情的 emoji → IF 的表情名（球里的程序直接认这些名字）。
 
 用法：python3 patch_emotions.py /path/to/xiaozhi-esp32-server
 重复运行没关系（会替换上次加的那段）；小智服务端更新后重新跑一次。
@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from eve import faces  # noqa: E402
 
-BEGIN, END = '# --- 伊芙：表情 emoji → 伊芙的表情名（brain/xiaozhi-server/patch_emotions.py 加的）---', '# --- 伊芙 end ---'
+BEGIN, END = '# --- IF：表情 emoji → IF 的表情名（brain/xiaozhi-server/patch_emotions.py 加的）---', '# --- IF end ---'
 
 
 def block():

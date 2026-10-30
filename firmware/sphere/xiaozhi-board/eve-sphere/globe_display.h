@@ -1,5 +1,5 @@
-// 伊芙的「屏幕」：整球 1830 颗灯珠。对小智来说它是一个 Display——
-//   小智说「现在是开心」（SetEmotion）→ 交给伊芙的行为逻辑（sphere_logic）挑表情；
+// IF 的「屏幕」：整球 1830 颗灯珠。对小智来说它是一个 Display——
+//   小智说「现在是开心」（SetEmotion）→ 交给 IF 的行为逻辑（sphere_logic）挑表情；
 //   小智说「用户说完了一句话」（SetChatMessage user）→ 进入「在想」；
 // 自己有一个 50 帧 / 秒的任务：读小智的状态、底座串口、声音的音量和频谱，算好每颗灯的颜色推出去。
 #ifndef EVE_GLOBE_DISPLAY_H

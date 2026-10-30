@@ -4,7 +4,7 @@
 用法：
   (cd firmware/face && make preview)       # 先让固件把演示帧算出来（开机、氛围灯、音乐那几段要用）
   python3 tools/build_promo.py              # → video/out/promo.html
-  python3 tools/build_promo.py --mp4        # → video/伊芙IF_宣传片_1080p.mp4（几分钟）
+  python3 tools/build_promo.py --mp4        # → video/IF_宣传片_1080p.mp4（几分钟）
 """
 import json
 import pathlib
@@ -35,13 +35,13 @@ html.write_text(page, encoding='utf-8')
 # 发布成网页用的版本：只要 <head> 里的样式和 <body> 里的内容
 body = re.search(r'<body>(.*)</body>', page, re.S).group(1)
 style = re.search(r'(<link[^>]*>\s*<style>.*?</style>)', page, re.S).group(1)
-(OUT / 'promo_body.html').write_text('<title>伊芙 IF 宣传片</title>\n' + style + '\n' + body, encoding='utf-8')
+(OUT / 'promo_body.html').write_text('<title>IF 宣传片</title>\n' + style + '\n' + body, encoding='utf-8')
 print(html.relative_to(ROOT), f'{len(page) / 1e6:.1f} MB')
 
 if '--mp4' in sys.argv:
     # 可以先录到别的地方（录完再拷回来，录的过程中仓库里的文件一直是完整的）：--mp4 输出路径
     k = sys.argv.index('--mp4')
-    mp4 = pathlib.Path(sys.argv[k + 1]).resolve() if len(sys.argv) > k + 1 else ROOT / 'video' / '伊芙IF_宣传片_1080p.mp4'
+    mp4 = pathlib.Path(sys.argv[k + 1]).resolve() if len(sys.argv) > k + 1 else ROOT / 'video' / 'IF_宣传片_1080p.mp4'
     raw = OUT / 'promo_raw.mp4'
     subprocess.run(['node', str(ROOT / 'tools' / 'render_promo.js'), str(html), str(OUT), str(raw)], check=True)
     # 胶片颗粒每帧都变，直接存会有 160 MB；按颗粒优化重新压一遍，约 14 MB，画质看不出差别

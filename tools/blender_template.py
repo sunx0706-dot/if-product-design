@@ -694,7 +694,7 @@ def build():
 
     # 挂坠（半嵌在槽里）
     if SHOW_PENDANT:
-        # 小伊芙：白色机身（6 mm）+ 黑色亮面圆顶（3 mm，本身是按键）+ 交界处一圈状态灯
+        # 小 IF：白色机身（6 mm）+ 黑色亮面圆顶（3 mm，本身是按键）+ 交界处一圈状态灯
         body_t = PENDANT_T - 0.3
         back = floor_pt + normal * 0.05
         dome_r = PENDANT_D / 2 * 0.74
@@ -1051,12 +1051,12 @@ FACE_TIMELINE += [(410, 'calm'), (700, 'joy'), (770, 'calm'), (880, 'blink'), (8
 MINI_TIMELINE = [(1, None), (470, 'calm'), (600, None), (665, 'charging')]
 
 TITLES = [  # 文字, 开始帧, 结束帧, 字号（米）, 上下位置
-    ('伊芙。', 15, 88, 0.011, 0.0),
+    ('IF。', 15, 88, 0.011, 0.0),
     ('会转身，看着你。', 140, 205, 0.0072, 0.042),
     ('一双会说话的眼睛。', 225, 400, 0.0072, 0.042),
     ('出门，它跟着你。', 480, 595, 0.0072, 0.042),
     ('回家，它接着办。', 670, 770, 0.0072, 0.042),
-    ('伊芙 IF', 870, END, 0.013, 0.008),
+    ('IF', 870, END, 0.013, 0.008),
     ('一个代理，两个身体。', 885, END, 0.0055, -0.012),
 ]
 
@@ -1148,7 +1148,7 @@ def set_video_output(sc):
         sc.render.ffmpeg.format = 'MPEG4'
         sc.render.ffmpeg.codec = 'H264'
         sc.render.ffmpeg.constant_rate_factor = 'HIGH'
-        sc.render.filepath = os.path.join(VIDEO_DIR, '伊芙IF_产品视频_' + ('预览' if VIDEO_PREVIEW else '1080p') + '_')
+        sc.render.filepath = os.path.join(VIDEO_DIR, 'IF_产品视频_' + ('预览' if VIDEO_PREVIEW else '1080p') + '_')
         return '视频文件（MP4）'
     except (AttributeError, TypeError):
         try:

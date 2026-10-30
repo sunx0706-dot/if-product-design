@@ -70,7 +70,7 @@ def unit(uid, main, dark, tex=None, top=None, face='calm', size=210):
               if tex == 'stitch' else '')
     top = -235
     h = 205 - top
-    return f'''<svg viewBox="-215 {top} 430 {h}" width="{size}" height="{size * h / 430:.0f}" role="img" aria-label="伊芙">
+    return f'''<svg viewBox="-215 {top} 430 {h}" width="{size}" height="{size * h / 430:.0f}" role="img" aria-label="IF">
 <defs>
 <linearGradient id="sl{uid}" x1="0" x2="1"><stop offset="0" stop-color="{dark}"></stop><stop offset=".32" stop-color="{main}"></stop><stop offset=".62" stop-color="{main}"></stop><stop offset="1" stop-color="{dark}"></stop></linearGradient>
 <clipPath id="ab{uid}"><path d="M-300 -300H300V{clip_y:.1f}H{OPENING * 20:.1f}A{OPENING * 20:.1f} {OPENING * 20 * 0.147:.1f} 0 0 1 {-OPENING * 20:.1f} {clip_y:.1f}H-300Z"></path></clipPath>
@@ -106,7 +106,7 @@ DEFS = '''<radialGradient id="sshell" cx="36%" cy="26%" r="78%"><stop offset="0"
 '''
 
 RULES = [
-    ('脸不换', '屏幕、表情、性格都不变；换的只是「穿的」，每个人的伊芙都能不一样。'),
+    ('脸不换', '屏幕、表情、性格都不变；换的只是「穿的」，每个人的 IF 都能不一样。'),
     ('不挡功能', '底座套给挂坠槽、指纹留开口；上沿停在碗沿下，下沿停在底脚上，不挡状态灯、麦克风、出声孔和待机光。'),
     ('头上不戴东西', '球上不放任何配件，保证转动和显示。'),
     ('一套一对', '底座套和挂坠圈同色成套；季节款、联名款持续上新，是硬件之外的持续收入。'),

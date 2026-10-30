@@ -1,4 +1,4 @@
-"""伊芙大脑的网络接口。设备、手机 App、小智服务端都通过它说话。
+"""IF 大脑的网络接口。设备、手机 App、小智服务端都通过它说话。
 
 启动：uvicorn eve.server:create_app --factory --host 0.0.0.0 --port 8000
 如果设置了环境变量 EVE_TOKEN，所有请求都要带 `Authorization: Bearer <EVE_TOKEN>`。
@@ -63,7 +63,7 @@ def create_app(settings=None, llm=None, store=None):
         from .llm import ClaudeLLM
         llm = ClaudeLLM(settings)
     agent = Agent(store, settings, llm)
-    app = FastAPI(title='伊芙大脑')
+    app = FastAPI(title='IF 大脑')
     token = os.environ.get('EVE_TOKEN')
 
     def auth(authorization: str | None = Header(default=None)):
@@ -185,7 +185,7 @@ def create_app(settings=None, llm=None, store=None):
 
     # ---------- 给小智服务端用的兼容接口 ----------
     # 小智开源服务端可以把「大模型」配置成一个 OpenAI 格式的地址。把它指向这里，
-    # 小智设备说的话就会进到伊芙的大脑，回答念回去。用 `user` 字段（或 X-Eve-User 头）指定是哪个用户。
+    # 小智设备说的话就会进到 IF 的大脑，回答念回去。用 `user` 字段（或 X-Eve-User 头）指定是哪个用户。
     @app.post('/v1/chat/completions', dependencies=[Depends(auth)])
     def compat(body: dict, x_eve_user: str | None = Header(default=None)):
         uid = x_eve_user or body.get('user')
