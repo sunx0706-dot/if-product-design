@@ -76,7 +76,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 #mus-cover { width: 100%; max-width: 200px; aspect-ratio: 1; border-radius: 6px; background: var(--line); }
 .mus-meta { display: grid; gap: 10px; min-width: 0; }
 .mus-title { margin: 0; font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
-#mus-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+#mus-file, #mus-img { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .file-btn { cursor: pointer; display: inline-block; color: var(--fg); background: var(--panel); border: 1px solid var(--eye); border-radius: 6px; padding: 6px 12px; }
 .mus-meta .live:focus-within .file-btn { outline: 2px solid var(--eye); outline-offset: 2px; }
 .mus button:disabled { opacity: 0.4; cursor: default; }
@@ -202,13 +202,17 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
           <div class="live" role="group" aria-label="放歌">
             <label class="file-btn" for="mus-file">选歌…</label>
             <input type="file" id="mus-file" accept="audio/*,.mp3,.m4a,.flac,.aac,.wav,.ogg" multiple>
+            <label class="file-btn" for="mus-img">只换封面…</label>
+            <input type="file" id="mus-img" accept="image/*">
             <button type="button" id="mus-demo">听示例</button>
+            <button type="button" id="mus-tap" disabled>跟着拍子点</button>
             <button type="button" id="mus-pause" disabled>暂停</button>
             <button type="button" id="mus-next" disabled>下一首</button>
             <button type="button" id="mus-stop" disabled>不放了</button>
           </div>
           <canvas id="mus-bands" width="320" height="48" aria-label="此刻的频谱（8 段，低音在左）"></canvas>
           <p class="note say" id="mus-note" aria-live="polite">示例是网页现场合成的两段小曲，配两张自己画的封面（落日海面、青色底上的圆），不是别人的歌。</p>
+          <p class="note">歌在酷我、QQ 音乐这些 App 里（下载的是加密的 .kwm、.mflac 等，浏览器放不了）：歌在 App 里照常放，这里点「只换封面」选一张封面图（App 播放页截个图就行，也可以直接粘贴截图）。网页听不到 App 的声音，球按模拟的节拍动；跟着歌的鼓点点几下「跟着拍子点」，它就按这首歌的快慢跳。</p>
         </div>
       </div>
     </div>
@@ -754,7 +758,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     LED_POLAR[k] = Math.acos(Math.max(-1, Math.min(1, y))) * 180 / Math.PI;
     LED_AZ[k] = Math.atan2(x, z) * 180 / Math.PI;
   }
-  const MUS = { on: false, ctx: null, an: null, src: null, freq: null, list: [], idx: 0, paused: false, gen: 0,
+  const MUS = { coverOnly: false, bpm: 100, beatT0: 0, taps: [], on: false, ctx: null, an: null, src: null, freq: null, list: [], idx: 0, paused: false, gen: 0,
                 cover: null, coverOld: null, sea: null, seaOld: null, swap: 0, az: -40, t: 0,
                 bands: new Float32Array(8), beat: 0, leds: new Float32Array(N * 3) };
   const musEl = id => document.getElementById(id);
@@ -855,11 +859,28 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     return out;
   }
   // 频谱：8 段，低音 → 高音（对数分段），起得快落得慢；低音突然变大 = 一拍
+  function drawBands() {
+    const bc = musEl('mus-bands'), g = bc.getContext('2d'), cs = getComputedStyle(document.documentElement);
+    g.clearRect(0, 0, bc.width, bc.height);
+    g.fillStyle = cs.getPropertyValue('--eye').trim() || '#56DEFF';
+    for (let i = 0; i < 8; i++) { const h = MUS.bands[i] * bc.height; g.fillRect(i * 40 + 4, bc.height - h, 32, h); }
+  }
   function musicTick(dt) {
     MUS.t += dt;
     MUS.az = wrap180(MUS.az + dt * 0.36 / TURN_S);
     MUS.swap = Math.max(0, MUS.swap - dt);
     MUS.beat *= Math.exp(-dt / 180);
+    if (MUS.coverOnly) {                                                  // 只换了封面：歌在别的 App 里放，这里按节拍模拟（和 globe_preview.c 的 fake_music 一样）
+      const period = 60000 / MUS.bpm, ph = (MUS.t - MUS.beatT0) % period, prev = (ph - dt + period) % period;
+      if (ph < prev) MUS.beat = 1;                                        // 过了一拍
+      const kick = Math.exp(-ph / 120), t = MUS.t;
+      for (let i = 0; i < 8; i++) {
+        const v = i < 2 ? 0.35 + 0.65 * kick : 0.35 + 0.3 * Math.sin(t * 0.0021 * (i + 1) + i) + 0.2 * Math.sin(t * 0.0057 + i * 2.1);
+        MUS.bands[i] = Math.max(0, Math.min(1, v));
+      }
+      drawBands();
+      return;
+    }
     if (!MUS.an || MUS.paused) return;
     MUS.an.getByteFrequencyData(MUS.freq);
     const nyq = MUS.ctx.sampleRate / 2, n = MUS.freq.length, bassBefore = MUS.bands[0] + MUS.bands[1];
@@ -871,10 +892,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       MUS.bands[i] += (v - MUS.bands[i]) * (v > MUS.bands[i] ? 0.6 : 0.15);
     }
     if (MUS.bands[0] + MUS.bands[1] - bassBefore > 0.25 && MUS.beat < 0.4) MUS.beat = 1;
-    const bc = musEl('mus-bands'), g = bc.getContext('2d'), cs = getComputedStyle(document.documentElement);
-    g.clearRect(0, 0, bc.width, bc.height);
-    g.fillStyle = cs.getPropertyValue('--eye').trim() || '#56DEFF';
-    for (let i = 0; i < 8; i++) { const h = MUS.bands[i] * bc.height; g.fillRect(i * 40 + 4, bc.height - h, 32, h); }
+    drawBands();
   }
 
   // ---------- 读歌里的标签：ID3（mp3）、MP4（m4a）、FLAC 的封面和歌名 ----------
@@ -1033,6 +1051,10 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         buffer = await demoBuffer(MUS.ctx, item.demo); img = demoCover(item.demo);
         title = item.demo === 0 ? '示例：落日海面' : '示例：青色的圆'; artist = '伊芙现场合成';
       } else {
+        if (/\.(kwm|kgm|kgma|vpr|mflac\d*|mgg\d*|qmc\w*|ncm|tkm|bkc\w*)$/i.test(item.name)) {
+          musEl('mus-note').textContent = `「${item.name}」是音乐 App 加密的下载文件，只有那个 App 能放，浏览器解不开。歌在 App 里放，这里点「只换封面」选一张封面图，就能看球上的效果。`;
+          return;
+        }
         const ab = await item.file.arrayBuffer();
         const tag = readTags(ab);
         title = tag.title || item.name.replace(/\.[^.]+$/, ''); artist = tag.artist || '';
@@ -1052,15 +1074,51 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     musEl('mus-artist').textContent = artist || '（歌里没写歌手）';
     const s = MUS.ctx.createBufferSource(); s.buffer = buffer; s.connect(MUS.an);
     s.onended = () => { if (gen === MUS.gen && !MUS.paused) musicPlay((MUS.idx + 1) % MUS.list.length); };
-    s.start(); MUS.src = s; MUS.paused = false;
+    s.start(); MUS.src = s; MUS.paused = false; MUS.coverOnly = false;
+    musEl('mus-tap').disabled = true;
     if (!MUS.on) { stopLive(); playing = false; playBtn.textContent = '播放'; MUS.on = true; }
     ['mus-pause', 'mus-next', 'mus-stop'].forEach(id => { musEl(id).disabled = false; });
     musEl('mus-next').disabled = MUS.list.length < 2;
     musEl('mus-pause').textContent = '暂停';
     musEl('mus-note').textContent = MUS.list.length > 1 ? `第 ${i + 1} / ${MUS.list.length} 首。往上滚看大球（右下角也有个小球跟着）。` : '往上滚看大球（右下角也有个小球跟着）。';
   }
+  // 只换封面：歌在酷我、QQ 音乐这些 App 里放，这里只拿封面，节拍模拟
+  async function coverOnly(blob, name) {
+    let img;
+    try { img = await loadImage(URL.createObjectURL(blob)); } catch (e) { musEl('mus-note').textContent = '这张图打不开，换一张 jpg 或 png 试试。'; return; }
+    MUS.gen++;
+    if (MUS.src) { MUS.src.onended = null; try { MUS.src.stop(); } catch (e) {} MUS.src = null; }
+    setCover(img);
+    if (!MUS.on) { stopLive(); playing = false; playBtn.textContent = '播放'; MUS.on = true; }
+    MUS.coverOnly = true; MUS.paused = false; MUS.list = [];
+    musEl('mus-title').textContent = name || '你的封面';
+    musEl('mus-artist').textContent = '歌在 App 里放；球按模拟的节拍动';
+    musEl('mus-tap').disabled = false; musEl('mus-stop').disabled = false;
+    musEl('mus-pause').disabled = true; musEl('mus-next').disabled = true;
+    musEl('mus-note').textContent = `现在每分钟 ${MUS.bpm} 拍。跟着歌的鼓点点几下「跟着拍子点」，球就按这首歌的快慢跳。往上滚看大球。`;
+  }
+  musEl('mus-img').addEventListener('change', e => {
+    const f = e.target.files[0]; if (f) coverOnly(f, f.name.replace(/\.[^.]+$/, ''));
+    e.target.value = '';
+  });
+  document.addEventListener('paste', e => {                                // 直接粘贴截图
+    const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+    if (it) { e.preventDefault(); coverOnly(it.getAsFile(), '粘贴的封面'); }
+  });
+  musEl('mus-tap').addEventListener('click', () => {                       // 跟着拍子点：最近几下的间隔 → 每分钟几拍
+    const now = MUS.t;
+    MUS.taps = MUS.taps.filter(t => now - t < 3000).concat(now);
+    if (MUS.taps.length >= 3) {
+      const gaps = MUS.taps.slice(1).map((t, i) => t - MUS.taps[i]);
+      const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+      MUS.bpm = Math.round(Math.max(50, Math.min(200, 60000 / avg)));
+    }
+    MUS.beatT0 = now; MUS.beat = 1;                                       // 这一下就是拍子
+    musEl('mus-note').textContent = MUS.taps.length >= 3 ? `每分钟 ${MUS.bpm} 拍，跟上了。` : '再点几下……';
+  });
   function musicStop() {
     MUS.gen++;
+    MUS.coverOnly = false; musEl('mus-tap').disabled = true;
     if (MUS.src) { MUS.src.onended = null; try { MUS.src.stop(); } catch (e) {} MUS.src = null; }
     MUS.on = false; MUS.paused = false;
     ['mus-pause', 'mus-next', 'mus-stop'].forEach(id => { musEl(id).disabled = true; });
