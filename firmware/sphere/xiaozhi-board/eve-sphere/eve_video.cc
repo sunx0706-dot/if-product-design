@@ -2,6 +2,8 @@
 
 #include <sys/ioctl.h>
 
+#include "linux/videodev2.h"
+
 #include <esp_log.h>
 
 #define TAG "EveVideo"

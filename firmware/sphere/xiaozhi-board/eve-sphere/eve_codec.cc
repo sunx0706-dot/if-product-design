@@ -7,7 +7,11 @@
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_rom_gpio.h>
+#if __has_include(<hal/i2s_periph.h>)
+#include <hal/i2s_periph.h>                 // ESP-IDF 6 把外设信号表挪到了 hal/
+#else
 #include <soc/i2s_periph.h>
+#endif
 
 #define TAG "EveCodec"
 
