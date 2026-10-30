@@ -59,14 +59,17 @@ jobs:
         run: |
           . $IDF_PATH/export.sh
           cd /xz
-          idf.py -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board" set-target ${{ matrix.target }}
-          idf.py build 2>&1 | tee build.log
-          exit ${PIPESTATUS[0]}
+          set -o pipefail
+          { idf.py -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board" set-target ${{ matrix.target }} && idf.py build; } 2>&1 | tee build.log
 
       - name: 编译出错时：把错误挑出来
         if: failure()
         shell: bash
-        run: grep -n -E "error:|undefined reference|No such file" /xz/build.log | head -80 || true
+        # 错误写成「注释」，不用下载整份日志也能在 GitHub 页面（和 API）上直接看到
+        run: |
+          cd /xz
+          ( grep -E "error:|Error|undefined reference|No such file|FAILED" build.log | grep -v "^-- " | head -60; echo ----; tail -40 build.log ) \
+            | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | fold -w 30000 | sed 's/^/::error::/'
 
       - name: 存下固件
         if: success()
