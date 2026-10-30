@@ -10,7 +10,7 @@
   大脑（/v1/chat/completions）这一轮要设备做事时，不直接回文字，而是回一个工具调用 eve_device(cmds, say)：
   - say：要念的话（「好，放《晴天》」）；
   - cmds：一串命令，比如 {"type":"music","action":"play","track":{...},"url":"…","cover":"24×24 封面的 base64"}；
-    {"type":"link"}：把大脑地址交给设备（设备以后自己每隔几秒来取闹钟、导航提示这些命令，见 brain/README.md）。
+    {"type":"link"}：给这台设备领一把自己的钥匙，连同大脑地址交给它（设备以后自己每隔几秒来取闹钟、导航提示这些命令，见 brain/README.md）。
   小智服务端就调到这里：先念 say，再把歌的声音接在后面推给球；同时调用球上的 MCP 工具 self.light.cover 把封面交给球，
   球铺满封面颜色的海、封面浮在上面慢慢转。
   歌放完自动问大脑要下一首（/v1/users/{id}/music/next）。暂停记住放到哪儿，继续时从那儿接着放。
@@ -156,6 +156,18 @@ def _arm_next(conn, st, seconds):
     st["timer"] = asyncio.create_task(later())
 
 
+async def _device_key(conn, url, token):
+    """给这台设备领一把自己的钥匙（大脑总密码只留在服务端，不进设备）。没设总密码的大脑不用钥匙。"""
+    if not token:
+        return ""
+    device = getattr(conn, "device_id", None) or conn.headers.get("device-id", "unknown")
+    async with httpx.AsyncClient(timeout=10) as client:
+        r = await client.post(f"{url}/v1/users/{_uid(conn)}/device_keys", json={"device": device},
+                              headers={"Authorization": f"Bearer {token}"})
+        r.raise_for_status()
+        return r.json()["key"]
+
+
 async def run_cmds(conn, cmds, say=None):
     st = _state(conn)
     said = False
@@ -163,7 +175,12 @@ async def run_cmds(conn, cmds, say=None):
         if cmd.get("type") == "link":
             # 把大脑地址、密码、用户编号交给设备（存起来），设备以后自己定时来取命令（闹钟、导航提示……）
             url, token = _cfg(conn)
-            await _device_tool(conn, "self.eve.link", {"url": url, "token": token, "user": _uid(conn)})
+            try:
+                key = await _device_key(conn, url, token)
+            except Exception as e:
+                conn.logger.bind(tag=TAG).warning(f"没领到设备钥匙：{e}")
+                continue
+            await _device_tool(conn, "self.eve.link", {"url": url, "token": key, "user": _uid(conn)})
             continue
         if cmd.get("type") != "music":
             # 闹钟、计时器、待机画面等：原样交给球（self.eve.cmd），球里的程序自己处理（离线也能响）

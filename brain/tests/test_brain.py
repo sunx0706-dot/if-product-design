@@ -613,3 +613,23 @@ def test_messages_privacy_outside_and_wechat_notice(env, tmp_path):
     assert b.flush_notices(uid) == 1
     assert sent[0]['msg']['item_list'][0]['text_item']['text'] == '挂坠没带哦'
     assert b.flush_notices(uid) == 0
+
+
+def test_device_keys(tmp_path, monkeypatch):
+    monkeypatch.setenv('EVE_TOKEN', 'secret')
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 'k.db')), llm=FakeLLM()))
+    h = {'Authorization': 'Bearer secret'}
+    uid = c.post('/v1/users', json={'name': '小林'}, headers=h).json()['id']
+    other = c.post('/v1/users', json={'name': '小王'}, headers=h).json()['id']
+    key = c.post(f'/v1/users/{uid}/device_keys', json={'device': 'aa:bb'}, headers=h).json()['key']
+    k = {'Authorization': f'Bearer {key}'}
+    assert c.get(f'/v1/users/{uid}/device_cmds?target=pendant', headers=k).status_code == 200      # 设备钥匙能取命令
+    assert c.post(f'/v1/users/{uid}/pendant_state', json={'docked': True}, headers=k).status_code == 200
+    assert c.get(f'/v1/users/{other}/device_cmds', headers=k).status_code == 401                  # 别人的不行
+    assert c.get(f'/v1/users/{uid}/memories', headers=k).status_code == 401                       # 记忆这些不行
+    assert c.post(f'/v1/users/{uid}/device_keys', json={'device': 'x'}, headers=k).status_code == 401
+    assert [d['device'] for d in c.get(f'/v1/users/{uid}/device_keys', headers=h).json()] == ['aa:bb']
+    new = c.post(f'/v1/users/{uid}/device_keys', json={'device': 'aa:bb'}, headers=h).json()['key']
+    assert c.get(f'/v1/users/{uid}/device_cmds', headers=k).status_code == 401                    # 换了新钥匙，旧的作废
+    assert c.delete(f'/v1/users/{uid}/device_keys/aa:bb', headers=h).json() == {'ok': True}       # 挂坠丢了：作废
+    assert c.get(f'/v1/users/{uid}/device_cmds', headers={'Authorization': f'Bearer {new}'}).status_code == 401

@@ -75,6 +75,14 @@ def create_app(settings=None, llm=None, store=None):
         if token and authorization != f'Bearer {token}':
             raise HTTPException(401, '需要正确的 EVE_TOKEN')
 
+    def device_auth(uid: str, authorization: str | None = Header(default=None)):
+        # 设备用的接口：总密码可以，这个用户名下某台设备的钥匙也可以
+        if not token or authorization == f'Bearer {token}':
+            return
+        key = (authorization or '').removeprefix('Bearer ')
+        if not key.startswith('dk_') or store.device_key_user(key) != uid:
+            raise HTTPException(401, '需要正确的 EVE_TOKEN 或这台设备的钥匙')
+
     def user_or_404(uid):
         u = store.user(uid)
         if not u:
@@ -127,7 +135,7 @@ def create_app(settings=None, llm=None, store=None):
         return {'ok': True}
 
     # 手机 App / 挂坠把收到的微信、短信通知转过来（iPhone 经蓝牙通知通道，安卓读通知）
-    @app.post('/v1/users/{uid}/inbox', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/inbox', dependencies=[Depends(device_auth)])
     def inbox_add(uid: str, body: InboxIn):
         user_or_404(uid)
         return {'id': store.add_inbox(uid, body.app, body.sender, body.text, body.at)}
@@ -207,27 +215,48 @@ def create_app(settings=None, llm=None, store=None):
         docked: bool = False
         earphone: bool = False
 
-    @app.post('/v1/users/{uid}/pendant_state', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/pendant_state', dependencies=[Depends(device_auth)])
     def pendant_state(uid: str, body: PendantStateIn):
         user_or_404(uid)
         store.set_kv(uid, 'pendant_state', {'docked': body.docked, 'earphone': body.earphone, 'at': time.time()})
         return {'ok': True}
 
+    # 每台设备的钥匙：小智服务端插件第一次把大脑地址交给设备时来领一把（用总密码），设备之后只拿这把钥匙来
+    class DeviceKeyIn(BaseModel):
+        device: str                                              # 设备编号（小智里是 MAC 地址）
+
+    @app.post('/v1/users/{uid}/device_keys', dependencies=[Depends(auth)])
+    def device_key_new(uid: str, body: DeviceKeyIn):
+        user_or_404(uid)
+        return {'key': store.issue_device_key(uid, body.device)}
+
+    @app.get('/v1/users/{uid}/device_keys', dependencies=[Depends(auth)])
+    def device_key_list(uid: str):
+        user_or_404(uid)
+        return store.device_keys(uid)
+
+    @app.delete('/v1/users/{uid}/device_keys/{device}', dependencies=[Depends(auth)])
+    def device_key_revoke(uid: str, device: str):
+        user_or_404(uid)
+        if not store.revoke_device_key(uid, device):
+            raise HTTPException(404, '这台设备没有钥匙')
+        return {'ok': True}
+
     # 设备命令：球（target=sphere）、挂坠（target=pendant）定时来取
-    @app.get('/v1/users/{uid}/device_cmds', dependencies=[Depends(auth)])
+    @app.get('/v1/users/{uid}/device_cmds', dependencies=[Depends(device_auth)])
     def device_cmds(uid: str, target: str = 'sphere'):
         user_or_404(uid)
         store.set_kv(uid, f'poll_{target}', time.time())
         return {'cmds': store.take_device_cmds(uid, target)}
 
     # 歌放完了：直接换下一首（不经过模型），返回要设备执行的命令
-    @app.post('/v1/users/{uid}/music/next', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/music/next', dependencies=[Depends(device_auth)])
     def music_next(uid: str):
         user_or_404(uid)
         msg = tool_error(tools.execute, store, uid, tools.OWNER, 'music_control', {'action': 'next'})
         return {'result': msg, 'cmds': store.take_device_cmds(uid, 'any')}
 
-    @app.get('/v1/users/{uid}/music', dependencies=[Depends(auth)])
+    @app.get('/v1/users/{uid}/music', dependencies=[Depends(device_auth)])
     def music_now(uid: str):
         user_or_404(uid)
         return store.music(uid)

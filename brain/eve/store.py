@@ -3,6 +3,7 @@
 每个用户的数据只用自己的 user_id 读写，互不相通（对应产品里「每人一个隔离环境」）。
 """
 import json
+import secrets
 import sqlite3
 import threading
 import time
@@ -53,6 +54,9 @@ CREATE TABLE IF NOT EXISTS music_state (
 );
 CREATE TABLE IF NOT EXISTS kv (
   user_id TEXT, key TEXT, value TEXT, PRIMARY KEY (user_id, key)
+);
+CREATE TABLE IF NOT EXISTS device_keys (
+  key TEXT PRIMARY KEY, user_id TEXT, device TEXT, created REAL
 );
 CREATE TABLE IF NOT EXISTS inbox (
   id TEXT PRIMARY KEY, user_id TEXT, app TEXT, sender TEXT, text TEXT, at REAL, read INTEGER DEFAULT 0
@@ -275,6 +279,25 @@ class Store:
 
     def set_kv(self, uid, key, value):
         self._q('INSERT OR REPLACE INTO kv VALUES (?,?,?)', (uid, key, json.dumps(value, ensure_ascii=False)))
+
+    # ---------- 每台设备自己的钥匙 ----------
+    # 球、挂坠来取命令、报状态用自己的钥匙，不用大脑的总密码：一台丢了，只作废它那一把，别的设备和总密码都不受影响。
+    def issue_device_key(self, uid, device):
+        key = 'dk_' + secrets.token_urlsafe(24)
+        self._q('DELETE FROM device_keys WHERE user_id=? AND device=?', (uid, device))   # 一台设备只留最新的一把
+        self._q('INSERT INTO device_keys VALUES (?,?,?,?)', (key, uid, device, time.time()))
+        return key
+
+    def device_key_user(self, key):
+        r = self._q('SELECT user_id FROM device_keys WHERE key=?', (key,))
+        return r[0]['user_id'] if r else None
+
+    def device_keys(self, uid):
+        return [{'device': r['device'], 'created': r['created'], 'tail': r['key'][-4:]}
+                for r in self._q('SELECT * FROM device_keys WHERE user_id=? ORDER BY created', (uid,))]
+
+    def revoke_device_key(self, uid, device):
+        return len(self._q('DELETE FROM device_keys WHERE user_id=? AND device=? RETURNING key', (uid, device))) > 0
 
     # ---------- 正在放的歌 ----------
     def music(self, uid):

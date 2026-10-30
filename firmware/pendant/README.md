@@ -10,7 +10,8 @@
 | `../link/eve_cloud.*` | 球和挂坠共用：记住大脑地址、定时取命令、把通知转给大脑 | 要在小智工程里编译 |
 
 装进小智：`sh xiaozhi-board/install.sh /path/to/xiaozhi-esp32`，然后 `idf.py set-target esp32s3`、menuconfig 里选「伊芙挂坠」、`idf.py build`。
-板级代码按小智 2.x、ESP-IDF 5.4 写的，**还没在真板子上编译过**：小智联网的 Http 接口、乐鑫 `usb_host_uac` 组件的接口，装的时候按版本核对（文件开头都写了）。
+要用 **ESP-IDF 6.0.1 以上**（最新的小智不再支持 5.x）。每次推送代码，GitHub 会自动用乐鑫的编译工具把挂坠固件编一遍（`.github/workflows/firmware.yml`，小智钉在一个具体版本上），编出来的固件可以在 Actions 页面下载。
+唤醒词是「你好伊芙」（`config.json` 里 `CONFIG_CUSTOM_WAKE_WORD`，用拼音；越小越灵敏的阈值 `CONFIG_CUSTOM_WAKE_WORD_THRESHOLD`，到真机上再调）。
 
 ## 挂坠会做的事
 
