@@ -45,6 +45,12 @@ CREATE TABLE IF NOT EXISTS phone_tasks (
 CREATE TABLE IF NOT EXISTS wechat_links (
   user_id TEXT PRIMARY KEY, bot_token TEXT, base_url TEXT, cursor TEXT, peer TEXT, context_token TEXT, linked REAL
 );
+CREATE TABLE IF NOT EXISTS device_cmds (
+  id TEXT PRIMARY KEY, user_id TEXT, cmd TEXT, created REAL, taken REAL
+);
+CREATE TABLE IF NOT EXISTS music_state (
+  user_id TEXT PRIMARY KEY, track TEXT, queue TEXT, status TEXT, updated REAL
+);
 CREATE TABLE IF NOT EXISTS inbox (
   id TEXT PRIMARY KEY, user_id TEXT, app TEXT, sender TEXT, text TEXT, at REAL, read INTEGER DEFAULT 0
 );
@@ -236,6 +242,29 @@ class Store:
             self._q('UPDATE inbox SET read=1 WHERE user_id=? AND id=?', (uid, mid))
 
     # ---------- 她做过的事 ----------
+    # ---------- 给设备的命令（放歌、封面、闹钟……）：小智服务端那边取走去执行 ----------
+    def add_device_cmd(self, uid, cmd):
+        cid = new_id()
+        self._q('INSERT INTO device_cmds VALUES (?,?,?,?,NULL)', (cid, uid, json.dumps(cmd, ensure_ascii=False), time.time()))
+        return cid
+
+    def take_device_cmds(self, uid):
+        rows = self._q('UPDATE device_cmds SET taken=? WHERE user_id=? AND taken IS NULL RETURNING id, cmd, created',
+                       (time.time(), uid))
+        return [{'id': r['id'], **json.loads(r['cmd'])} for r in sorted(rows, key=lambda r: r['created'])]
+
+    # ---------- 正在放的歌 ----------
+    def music(self, uid):
+        r = self._q('SELECT * FROM music_state WHERE user_id=?', (uid,))
+        if not r:
+            return {'track': None, 'queue': [], 'status': 'stopped'}
+        return {'track': json.loads(r[0]['track']) if r[0]['track'] else None, 'queue': json.loads(r[0]['queue'] or '[]'),
+                'status': r[0]['status']}
+
+    def set_music(self, uid, track, queue, status):
+        self._q('INSERT OR REPLACE INTO music_state VALUES (?,?,?,?,?)',
+                (uid, json.dumps(track, ensure_ascii=False) if track else None, json.dumps(queue, ensure_ascii=False), status, time.time()))
+
     def log_action(self, uid, text, undo=None):
         self._q('INSERT INTO actions_log VALUES (?,?,?,?,?)', (new_id(), uid, text, json.dumps(undo, ensure_ascii=False) if undo else None, time.time()))
 

@@ -163,6 +163,49 @@ int main(void) {
         assert(!d.off && d.booting);
     }
 
+    /* 专辑封面：左半红、右半蓝的封面贴在球上转；封面盖住的地方是封面的颜色，封面下面淌下来的颜色也是封面的颜色，
+     * 整球没有黑的地方；转着转着封面跑到别处去 */
+    {
+        static globe_t c;
+        static uint8_t cov[GLOBE_COVER_N * GLOBE_COVER_N * 3];
+        globe_init(&c, 9);
+        globe_wake(&c, 0);
+        for (int y = 0; y < GLOBE_COVER_N; y++)
+            for (int x = 0; x < GLOBE_COVER_N; x++) {
+                uint8_t *q = &cov[(y * GLOBE_COVER_N + x) * 3];
+                q[0] = x < GLOBE_COVER_N / 2 ? 230 : 20; q[1] = 30; q[2] = x < GLOBE_COVER_N / 2 ? 20 : 230;
+            }
+        globe_set_cover(&c, cov);
+        globe_set_mode(&c, GLOBE_COVER);
+        c.cover_az = 0;
+        for (int k = 0; k < 150; k++) globe_tick(&c, 20);            /* 3 秒 */
+        globe_render(&c, out);
+        float az0 = c.cover_az;
+        assert(az0 > 15 && az0 < 30);                                 /* 48 秒一圈：3 秒转 22.5° */
+        int dark = 0, red_in = 0, blue_in = 0, melt_red = 0;
+        for (int k = 0; k < GLOBE_TOTAL; k++) {
+            const globe_led_info_t *L = &GLOBE_LEDS[k];
+            const uint8_t *o = &out[k * 3];
+            if (!lit(k)) dark++;
+            float az = atan2f(L->x, L->z) * 180 / 3.14159265f;
+            float d = az - az0, pd = L->polar - GLOBE_COVER_POLAR_DEG;
+            if (fabsf(pd) < 15 && d < -6 && d > -20 && o[0] > 2 * o[2] + 5) red_in++;      /* 封面左半（方位小的一边）红 */
+            if (fabsf(pd) < 15 && d > 6 && d < 20 && o[2] > 2 * o[0] + 5) blue_in++;
+            /* 封面下面、刚走过的地方（方位在封面后面）：淌下来的偏红 */
+            if (L->polar > GLOBE_COVER_POLAR_DEG + GLOBE_COVER_HALF_DEG + 6 && d < -10 && d > -40 && o[0] > o[2]) melt_red++;
+        }
+        printf("封面：灯全黑的 %d 颗，封面红 %d 蓝 %d，淌下来的红 %d，%u mW\n", dark, red_in, blue_in, melt_red, globe_power_mw(out));
+        fflush(stdout);
+        assert(dark < GLOBE_TOTAL / 50);
+        assert(red_in > 12 && blue_in > 12 && melt_red > 20);
+        assert(globe_power_mw(out) <= GLOBE_CAP_SCENE_MW);
+        /* 眼睛用封面的主色（红蓝里挑，避开安全色：红会被挪到 306°/72°），换封面会渐变 */
+        globe_set_cover(&c, cov);
+        assert(c.cover_swap_ms == GLOBE_COVER_SWAP_MS);
+        globe_tick(&c, GLOBE_COVER_SWAP_MS + 20);
+        assert(c.cover_swap_ms == 0);
+    }
+
     printf("球面层测试通过\n");
     return 0;
 }

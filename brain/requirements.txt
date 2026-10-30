@@ -1,6 +1,7 @@
 anthropic>=2.3
 fastapi>=0.110
 uvicorn>=0.29
+Pillow>=10          # 专辑封面缩成球上的小图
 # 测试
 pytest>=8
 httpx>=0.27

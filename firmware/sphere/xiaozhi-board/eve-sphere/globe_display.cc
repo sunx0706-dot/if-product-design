@@ -111,6 +111,11 @@ void GlobeDisplay::SetMusic(bool on) {
     eve_music(&eve_, on);
 }
 
+void GlobeDisplay::SetCover(const uint8_t* rgb) {
+    DisplayLockGuard lock(this);
+    eve_cover(&eve_, rgb);
+}
+
 void GlobeDisplay::SetBrightness(uint8_t brightness) {
     DisplayLockGuard lock(this);
     eve_.globe.brightness = brightness;

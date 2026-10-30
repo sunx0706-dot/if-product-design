@@ -102,7 +102,7 @@ def test_failed_wechat_is_reported_back(env):
     assert '手机锁着' in llm.calls[0]['system'][1]['text']             # 下次说话时主动告诉主人
 
 
-def test_family_cannot_pay_and_guest_has_no_tools(env):
+def test_family_cannot_pay_and_guest_can_only_play_music(env):
     settings, store, uid = env
     llm = FakeLLM([use('request_payment', {'merchant': 'x', 'item': 'y', 'amount_yuan': 1})], [text('[calm] 这个要主人来。')])
     out = Agent(store, settings, llm).handle(uid, '帮我买个东西', role=tools.FAMILY, speaker='小雨')
@@ -112,7 +112,7 @@ def test_family_cannot_pay_and_guest_has_no_tools(env):
     assert tool_result['is_error']                      # 就算模型硬调用，代码也会拒绝
     llm2 = FakeLLM([text('[happy] 你好呀')])
     Agent(store, settings, llm2).handle(uid, '你好', role=tools.GUEST)
-    assert llm2.calls[0]['tools'] == []
+    assert sorted(llm2.calls[0]['tools']) == ['music_control', 'music_play']     # 客人只能聊天、点歌
     assert '【说话人：访客】' in llm2.calls[0]['messages'][-1]['content'][-1]['text']
 
 
@@ -320,3 +320,94 @@ def test_talk_to_eve_inside_wechat(env):
     assert '指纹' in wx.sent[-1]['item_list'][0]['text_item']['text'] and len(store.pending(uid)) == 1
     assert bridge.notify(uid, '给王总的微信没发出去')                   # 伊芙主动告诉主人
     assert wx.sent[-1]['to_user_id'] == 'me@im.wechat'
+
+
+# ---------- 放歌 + 专辑封面 ----------
+from eve import music as _music
+
+
+@pytest.fixture
+def library(tmp_path):
+    """一个本地曲库：两张专辑，一张有封面（左红右蓝），一首没封面"""
+    from PIL import Image
+    lib = tmp_path / 'music'
+    (lib / '叶惠美').mkdir(parents=True)
+    (lib / '叶惠美' / '周杰伦 - 晴天.mp3').write_bytes(b'ID3fake')
+    im = Image.new('RGB', (300, 200), (0, 0, 255))
+    im.paste((255, 0, 0), (0, 0, 150, 200))
+    im.save(lib / '叶惠美' / 'cover.jpg')
+    (lib / '小雨 - 夜曲.mp3').write_bytes(b'ID3fake')
+    _music.SOURCES[:] = [_music.LocalSource(lib)]
+    yield lib
+    _music.SOURCES.clear()
+
+
+def test_cover_texture_center_crop():
+    from PIL import Image
+    import io
+    im = Image.new('RGB', (300, 200), (0, 0, 255))
+    im.paste((255, 0, 0), (0, 0, 150, 200))
+    buf = io.BytesIO()
+    im.save(buf, 'PNG')
+    tex = _music.cover_texture(buf.getvalue())
+    n = _music.COVER_N
+    assert len(tex) == n * n * 3
+    left, right = tex[(12 * n + 2) * 3:(12 * n + 2) * 3 + 3], tex[(12 * n + n - 3) * 3:(12 * n + n - 3) * 3 + 3]
+    assert left[0] > 200 and left[2] < 40 and right[2] > 200 and right[0] < 40     # 取中间正方形：左红右蓝
+    assert _music.cover_texture(b'not an image') is None
+    ph = _music.placeholder_texture('夜曲')
+    assert len(ph) == n * n * 3 and ph == _music.placeholder_texture('夜曲')       # 没封面：按歌名固定生成
+
+
+def test_music_play_with_cover_and_controls(env, library):
+    settings, store, uid = env
+    llm = FakeLLM([use('music_play', {'query': '晴天'})], [text('[happy] 好，放《晴天》。')])
+    out = Agent(store, settings, llm).handle(uid, '放一首晴天')
+    assert out['reply'] == '好，放《晴天》。'
+    cmds = store.take_device_cmds(uid)
+    assert len(cmds) == 1 and cmds[0]['action'] == 'play'
+    assert cmds[0]['track']['title'] == '晴天' and cmds[0]['track']['artist'] == '周杰伦' and cmds[0]['track']['album'] == '叶惠美'
+    assert cmds[0]['url'].startswith('file://')
+    import base64
+    tex = base64.b64decode(cmds[0]['cover'])
+    assert len(tex) == 24 * 24 * 3 and tex[0] > 200 and tex[-1] > 200                 # 封面左红右蓝传过去了
+    assert store.take_device_cmds(uid) == []                                            # 取走就没了
+    assert '晴天' in tools.execute(store, uid, tools.OWNER, 'music_control', {'action': 'now'})
+    assert tools.execute(store, uid, tools.OWNER, 'music_control', {'action': 'pause'}) == '暂停了'
+    assert store.music(uid)['status'] == 'paused' and store.take_device_cmds(uid)[0]['action'] == 'pause'
+    assert '夜曲' in tools.execute(store, uid, tools.OWNER, 'music_control', {'action': 'next'})
+    nxt = store.take_device_cmds(uid)[0]
+    assert nxt['action'] == 'play' and len(base64.b64decode(nxt['cover'])) == 24 * 24 * 3   # 没封面也有一张生成的
+    tools.execute(store, uid, tools.OWNER, 'music_control', {'action': 'stop'})
+    with pytest.raises(tools.ToolError):
+        tools.execute(store, uid, tools.OWNER, 'music_control', {'action': 'pause'})
+    with pytest.raises(tools.ToolError):
+        tools.execute(store, uid, tools.GUEST, 'music_play', {'query': '没有这首歌zzz'})
+
+
+def test_xiaozhi_gets_tool_call_for_music(tmp_path, monkeypatch, library):
+    monkeypatch.setenv('EVE_TOKEN', 'secret')
+    settings = Settings(db_path=str(tmp_path / 'm.db'))
+    llm = FakeLLM([use('music_play', {'query': '晴天'})], [text('[happy] 好，放《晴天》。')],
+                  [use('music_play', {'query': '夜曲'})], [text('[happy] 放《夜曲》。')])
+    c = TestClient(create_app(settings, llm=llm))
+    h = {'Authorization': 'Bearer secret'}
+    uid = c.post('/v1/users', json={'name': '小林'}, headers=h).json()['id']
+    c.post(f'/v1/users/{uid}/topup', json={'amount_fen': 500}, headers=h)
+    r = c.post('/v1/chat/completions', json={'user': uid, 'messages': [{'role': 'user', 'content': '放晴天'}]}, headers=h).json()
+    msg = r['choices'][0]
+    assert msg['finish_reason'] == 'tool_calls'
+    call = msg['message']['tool_calls'][0]['function']
+    args = _json.loads(call['arguments'])
+    assert call['name'] == 'eve_device' and args['say'] == '🙂好，放《晴天》。' and args['cmds'][0]['action'] == 'play'
+    # 流式：工具调用放在 delta 里
+    body = c.post('/v1/chat/completions', json={'user': uid, 'stream': True, 'messages': [{'role': 'user', 'content': '放夜曲'}]},
+                  headers=h).text
+    first = _json.loads(body.split('data: ')[1])
+    assert first['choices'][0]['delta']['tool_calls'][0]['function']['name'] == 'eve_device'
+    assert '"finish_reason": "tool_calls"' in body
+    # 放完了：直接要下一首
+    r = c.post(f'/v1/users/{uid}/music/next', headers=h).json()
+    assert r['cmds'][0]['action'] == 'play'
+    assert c.get(f'/v1/users/{uid}/music', headers=h).json()['status'] == 'playing'
+    assert c.get(f'/v1/users/{uid}/device_cmds', headers=h).json() == {'cmds': []}

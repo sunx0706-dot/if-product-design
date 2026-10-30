@@ -2,6 +2,7 @@
 #include <driver/gpio.h>
 #include <driver/i2c_master.h>
 #include <esp_log.h>
+#include <mbedtls/base64.h>
 
 #include <cstdio>
 #include <string>
@@ -100,6 +101,20 @@ private:
                     PropertyList({Property("on", kPropertyTypeBoolean, true)}),
                     [this](const PropertyList& p) -> ReturnValue {
                         display_->SetMusic(p["on"].value<bool>());
+                        return true;
+                    });
+        // 放歌时大脑（经小智服务端的 eve_device 插件）把这首歌的封面交过来：24×24 RGB，base64
+        mcp.AddTool("self.light.cover", "放歌时在球上显示这首歌的专辑封面（由服务端自动调用）。cover: 24×24 RGB 的 base64；title: 歌名",
+                    PropertyList({Property("cover", kPropertyTypeString), Property("title", kPropertyTypeString, std::string(""))}),
+                    [this](const PropertyList& p) -> ReturnValue {
+                        static uint8_t rgb[GLOBE_COVER_N * GLOBE_COVER_N * 3];
+                        std::string b = p["cover"].value<std::string>();
+                        size_t n = 0;
+                        if (mbedtls_base64_decode(rgb, sizeof(rgb), &n, (const unsigned char*)b.data(), b.size()) != 0 ||
+                            n != sizeof(rgb)) {
+                            return std::string("封面数据不对");
+                        }
+                        display_->SetCover(rgb);
                         return true;
                     });
         mcp.AddTool("self.light.brightness", "球的整体亮度，0–100",

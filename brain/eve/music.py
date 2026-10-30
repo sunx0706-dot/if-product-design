@@ -1,0 +1,232 @@
+"""放歌：从哪儿找歌（可以接好几个「曲库」），把专辑封面缩成球上用的 24×24 小图。
+
+曲库（都实现 search / cover / stream 三件事，按顺序找，先找到先用）：
+  - LocalSource：一个文件夹里的歌（mp3 / m4a / flac / wav），封面用同名图片或文件夹里的 cover.jpg
+  - SubsonicSource：自己架的 Navidrome / Subsonic 曲库（开放接口，手机 App 也能听同一个曲库）
+  - 以后：QQ 音乐、网易云音乐要拿到它们的开放平台授权才能接（没有公开的播放接口），接口留好了，写一个新的 Source 就行
+
+放歌这件事分两半：
+  - 大脑这边（这个文件 + tools.py 的 music_play / music_control）：找到歌、记下正在放什么、算好封面小图，
+    交给设备命令队列（store.add_device_cmd）；
+  - 小智服务端那边（xiaozhi-server/eve_device.py）：把歌的声音推给球，把封面小图交给球（self.light.cover），
+    球就把封面贴上去慢慢转、颜色往下淌（firmware/face/globe.c 的 GLOBE_COVER）。
+"""
+import base64
+import hashlib
+import io
+import json
+import os
+import pathlib
+import random
+import urllib.parse
+import urllib.request
+from dataclasses import asdict, dataclass
+
+COVER_N = 24                     # 和固件 GLOBE_COVER_N 一样
+AUDIO_EXT = {'.mp3', '.m4a', '.flac', '.wav', '.ogg', '.aac'}
+
+
+@dataclass
+class Track:
+    id: str                      # 「曲库名:曲库里的编号」，全局唯一
+    title: str
+    artist: str = ''
+    album: str = ''
+    duration_s: int = 0
+
+    def label(self):
+        return f'《{self.title}》' + (f' - {self.artist}' if self.artist else '')
+
+    def to_dict(self):
+        return asdict(self)
+
+
+class Source:
+    name = 'base'
+
+    def search(self, query, limit=5):
+        raise NotImplementedError
+
+    def random(self, limit=10):
+        return []
+
+    def cover(self, track):
+        """封面图片的原始字节（jpg / png），没有就 None"""
+        return None
+
+    def stream_url(self, track):
+        """放这首歌的地址（http(s):// 或 file://）"""
+        raise NotImplementedError
+
+
+def _match(query, *fields):
+    q = query.lower().replace(' ', '')
+    text = ''.join(f or '' for f in fields).lower().replace(' ', '')
+    if not q:
+        return 1.0
+    if q in text:
+        return 2.0 + len(q) / max(1, len(text))
+    hits = sum(1 for ch in set(q) if ch in text)
+    return hits / len(set(q))
+
+
+class LocalSource(Source):
+    """一个文件夹里的歌。文件名「歌手 - 歌名.mp3」或「歌名.mp3」都行；封面：同名 .jpg/.png，或同一文件夹里的 cover.jpg / folder.jpg"""
+    name = 'local'
+
+    def __init__(self, folder):
+        self.folder = pathlib.Path(folder)
+
+    def _tracks(self):
+        if not self.folder.is_dir():
+            return []
+        out = []
+        for p in sorted(self.folder.rglob('*')):
+            if p.suffix.lower() not in AUDIO_EXT:
+                continue
+            stem = p.stem
+            artist, title = (stem.split(' - ', 1) if ' - ' in stem else ('', stem))
+            album = p.parent.name if p.parent != self.folder else ''
+            out.append(Track(f'local:{p.relative_to(self.folder).as_posix()}', title.strip(), artist.strip(), album))
+        return out
+
+    def search(self, query, limit=5):
+        scored = [(_match(query, t.title, t.artist, t.album), t) for t in self._tracks()]
+        scored = [s for s in scored if s[0] >= 0.6]
+        scored.sort(key=lambda s: -s[0])
+        return [t for _, t in scored[:limit]]
+
+    def random(self, limit=10):
+        ts = self._tracks()
+        random.shuffle(ts)
+        return ts[:limit]
+
+    def _path(self, track):
+        return self.folder / track.id.split(':', 1)[1]
+
+    def cover(self, track):
+        p = self._path(track)
+        for c in [p.with_suffix(e) for e in ('.jpg', '.jpeg', '.png')] + [p.parent / n for n in ('cover.jpg', 'cover.png', 'folder.jpg')]:
+            if c.is_file():
+                return c.read_bytes()
+        return None
+
+    def stream_url(self, track):
+        return self._path(track).resolve().as_uri()
+
+
+class SubsonicSource(Source):
+    """Subsonic 开放接口（Navidrome、Airsonic、Gonic 都支持）：search3 找歌、getCoverArt 拿封面、stream 放歌"""
+    name = 'subsonic'
+
+    def __init__(self, base_url, user, password, http=None):
+        self.base_url, self.user, self.password = base_url.rstrip('/'), user, password
+        self.http = http or (lambda url: urllib.request.urlopen(url, timeout=10).read())
+
+    def _url(self, method, **params):
+        salt = os.urandom(6).hex()
+        token = hashlib.md5((self.password + salt).encode()).hexdigest()
+        q = {'u': self.user, 't': token, 's': salt, 'v': '1.16.1', 'c': 'eve', 'f': 'json', **params}
+        return f'{self.base_url}/rest/{method}.view?' + urllib.parse.urlencode(q)
+
+    def _get(self, method, **params):
+        r = json.loads(self.http(self._url(method, **params)))['subsonic-response']
+        if r.get('status') != 'ok':
+            raise RuntimeError((r.get('error') or {}).get('message', '曲库出错'))
+        return r
+
+    @staticmethod
+    def _track(s):
+        return Track(f'subsonic:{s["id"]}', s.get('title', ''), s.get('artist', ''), s.get('album', ''), int(s.get('duration') or 0))
+
+    def search(self, query, limit=5):
+        r = self._get('search3', query=query, songCount=limit, artistCount=0, albumCount=0)
+        return [self._track(s) for s in (r.get('searchResult3') or {}).get('song', [])]
+
+    def random(self, limit=10):
+        r = self._get('getRandomSongs', size=limit)
+        return [self._track(s) for s in (r.get('randomSongs') or {}).get('song', [])]
+
+    def cover(self, track):
+        try:
+            return self.http(self._url('getCoverArt', id=track.id.split(':', 1)[1], size=300))
+        except Exception:
+            return None
+
+    def stream_url(self, track):
+        return self._url('stream', id=track.id.split(':', 1)[1], format='mp3', maxBitRate=128)
+
+
+SOURCES = []
+
+
+def configure(settings):
+    """按设置接上曲库（环境变量见 config.py）"""
+    SOURCES.clear()
+    if settings.music_dir:
+        SOURCES.append(LocalSource(settings.music_dir))
+    if settings.subsonic_url:
+        SOURCES.append(SubsonicSource(settings.subsonic_url, settings.subsonic_user, settings.subsonic_password))
+
+
+def source_of(track_id):
+    name = track_id.split(':', 1)[0]
+    return next((s for s in SOURCES if s.name == name), None)
+
+
+def search(query, limit=5):
+    """所有曲库里找；query 为空就随便放几首"""
+    out = []
+    for s in SOURCES:
+        try:
+            out += s.search(query, limit) if query else s.random(limit)
+        except Exception:
+            continue                                        # 一个曲库连不上，不影响别的
+    return out[:limit] if query else out
+
+
+# ---------- 封面 → 球上的小图 ----------
+
+def cover_texture(image_bytes, n=COVER_N):
+    """封面图片 → n×n 的 RGB（一行行排，每颗 3 字节）。取中间的正方形，缩小时按面积平均（不会有锯齿），
+    颜色稍微提一点饱和度（灯珠透过熏黑球壳，颜色会显得淡）。不认识的图片返回 None。"""
+    try:
+        from PIL import Image, ImageEnhance
+    except ImportError:
+        return None
+    try:
+        im = Image.open(io.BytesIO(image_bytes)).convert('RGB')
+    except Exception:
+        return None
+    w, h = im.size
+    s = min(w, h)
+    im = im.crop(((w - s) // 2, (h - s) // 2, (w - s) // 2 + s, (h - s) // 2 + s))
+    im = im.resize((n, n), Image.BOX)
+    im = ImageEnhance.Color(im).enhance(1.25)
+    return im.tobytes()
+
+
+def placeholder_texture(seed, n=COVER_N):
+    """没有封面时：按歌名生成一张柔和的两色渐变（每首歌颜色固定）"""
+    import colorsys
+    h = int(hashlib.md5(seed.encode()).hexdigest()[:6], 16)
+    h1, h2 = (h % 360) / 360, ((h // 360) % 360) / 360
+    out = bytearray()
+    for y in range(n):
+        for x in range(n):
+            t = (x + y) / (2 * (n - 1))
+            hue = h1 + (h2 - h1) * t
+            r, g, b = colorsys.hsv_to_rgb(hue % 1, 0.7, 0.55 + 0.35 * (1 - t))
+            out += bytes((int(r * 255), int(g * 255), int(b * 255)))
+    return bytes(out)
+
+
+def texture_for(track):
+    src = source_of(track.id)
+    raw = src.cover(track) if src else None
+    tex = cover_texture(raw) if raw else None
+    return tex or placeholder_texture(track.title + track.artist)
+
+
+def b64(tex):
+    return base64.b64encode(tex).decode()

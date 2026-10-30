@@ -28,6 +28,30 @@ static void fake_music(uint32_t t, uint8_t lv[GLOBE_BANDS]) {
     }
 }
 
+/* 两张自己画的「专辑封面」（预览用）：落日海面、青色底上的圆和斜条 */
+static void make_cover(int which, uint8_t *c) {
+    for (int y = 0; y < GLOBE_COVER_N; y++)
+        for (int x = 0; x < GLOBE_COVER_N; x++) {
+            float u = (x + 0.5f) / GLOBE_COVER_N, v = (y + 0.5f) / GLOBE_COVER_N, r, g, b;
+            if (which == 0) {
+                float k = v / 0.62f;                                        /* 天：紫 → 橙 */
+                r = 70 + 180 * k; g = 25 + 95 * k * k; b = 100 - 60 * k;
+                float d = hypotf(u - 0.5f, (v - 0.5f) * 1.1f);
+                if (d < 0.2f) { r = 255; g = 205; b = 120; }                /* 太阳 */
+                if (v > 0.62f) {                                            /* 海：深蓝，中间一条橙色倒影 */
+                    float refl = expf(-powf((u - 0.5f) / (0.06f + 0.25f * (v - 0.62f)), 2)) * (0.5f + 0.5f * sinf(v * 90));
+                    r = 25 + 220 * refl; g = 30 + 120 * refl; b = 75 - 30 * refl;
+                }
+            } else {
+                r = 18; g = 128 + 30 * v; b = 140;                          /* 青色底 */
+                if (hypotf(u - 0.62f, v - 0.4f) < 0.26f) { r = 240; g = 222; b = 180; }   /* 奶白的圆 */
+                if (fabsf((u - v) - 0.12f) < 0.08f) { r = 232; g = 92; b = 125; }        /* 粉色斜条 */
+            }
+            uint8_t *q = &c[(y * GLOBE_COVER_N + x) * 3];
+            q[0] = (uint8_t)fmaxf(0, fminf(255, r)); q[1] = (uint8_t)fmaxf(0, fminf(255, g)); q[2] = (uint8_t)fmaxf(0, fminf(255, b));
+        }
+}
+
 typedef struct { float t; const char *label; } cue_t;
 
 int main(void) {
@@ -69,14 +93,18 @@ int main(void) {
         {29.5f, "放歌时叫它：正前方开一个黑窗口，眼睛用音乐的颜色睁开"},
         {35.5f, "需要确认时：琥珀色是安全颜色，不会被音乐借走"},
         {38.5f, "说完了：窗口合上，音乐继续"},
-        {42.5f, "对它说「关机」：眼睛慢慢闭上，收成一个光点，光沉回碗沿，全黑（只有关机才全黑）"},
+        {40.5f, "放歌（有封面）：这首歌的专辑封面贴在球上慢慢绕着转，走过的地方颜色像从封面上融化下来，往下淌、慢慢晕开"},
+        {47, "换下一首：封面渐变成新的，旧封面的颜色还在往下淌，慢慢被新颜色盖住"},
+        {53, "对它说「关机」：眼睛慢慢闭上，收成一个光点，光沉回碗沿，全黑（只有关机才全黑）"},
     };
     int nc = sizeof(cues) / sizeof(cues[0]);
     for (int i = 0; i < nc; i++) fprintf(f, "%s[%.1f,\"%s\"]", i ? "," : "", cues[i].t, cues[i].label);
     fprintf(f, "],frames:\"");
-    const float END = 47, BOOT = 7;                      /* 前 7 秒是开机动画 */
+    const float END = 57.5f, BOOT = 7;                      /* 前 7 秒是开机动画 */
     globe_boot(&g);
     uint8_t lv[GLOBE_BANDS];
+    static uint8_t cover[GLOBE_COVER_N * GLOBE_COVER_N * 3];
+    int swapped = 0;
     int frames = 0;
     for (uint32_t t = 0; t < END * 1000; t += 1000 / FPS) {
         float s = t / 1000.0f - BOOT;
@@ -90,10 +118,14 @@ int main(void) {
         else if (s < 28.5f) { globe_wake(&g, 1); face_set(&g.face, s < 25.5f ? FACE_LISTENING : FACE_HAPPY);
                               face_set_talk(&g.face, s >= 25.5f && s < 27.5f ? (uint8_t)(120 + 120 * sinf(t * 0.017f)) : 0); }
         else if (s < 31.5f) { face_set_talk(&g.face, 0); face_set(&g.face, FACE_CONFIRM); }
-        else if (s < 35.5f) { globe_wake(&g, 0); face_set(&g.face, FACE_CALM); }
-        else if (s < 36) { globe_set_mode(&g, GLOBE_FACE); globe_wake(&g, 1); }   /* 关机前先停掉音乐、看着你，再关 */
+        else if (s < 33.5f) { globe_wake(&g, 0); face_set(&g.face, FACE_CALM); }
+        else if (s < 46) {
+            if (g.mode != GLOBE_COVER) { make_cover(0, cover); globe_set_cover(&g, cover); g.cover_az = -40; globe_set_mode(&g, GLOBE_COVER); }
+            if (s >= 40 && !swapped) { make_cover(1, cover); globe_set_cover(&g, cover); swapped = 1; }
+        }
+        else if (s < 46.5f) { globe_set_mode(&g, GLOBE_FACE); globe_wake(&g, 1); }   /* 关机前先停掉音乐、看着你，再关 */
         else { globe_shutdown(&g); }
-        if (g.mode == GLOBE_MUSIC || g.prev_mode == GLOBE_MUSIC) { fake_music(t, lv); globe_music_levels(&g, lv); }
+        if (g.mode >= GLOBE_MUSIC || g.prev_mode >= GLOBE_MUSIC) { fake_music(t, lv); globe_music_levels(&g, lv); }
         globe_tick(&g, 1000 / FPS);
         globe_render(&g, out);
         b64(f, out, sizeof(out));

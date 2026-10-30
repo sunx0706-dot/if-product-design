@@ -101,7 +101,7 @@ static void wake(eve_t *e) {
 
 void eve_shutdown(eve_t *e) {
     if (e->off || e->globe.shutting) return;
-    e->music = e->ambient = 0;
+    e->music = e->ambient = e->cover = 0;
     e->confirm_pending = 0;
     e->asleep = 0;
     globe_rest(&e->globe, 0);
@@ -163,10 +163,17 @@ void eve_voice(eve_t *e, float az_base_deg) {
 void eve_music(eve_t *e, int on) {
     e->music = on;
     if (on) e->ambient = 0;
+    else e->cover = 0;
     e->last_activity = e->now;
 }
 
 void eve_music_levels(eve_t *e, const uint8_t levels[GLOBE_BANDS]) { globe_music_levels(&e->globe, levels); }
+
+void eve_cover(eve_t *e, const uint8_t rgb[GLOBE_COVER_N * GLOBE_COVER_N * 3]) {
+    globe_set_cover(&e->globe, rgb);
+    eve_music(e, 1);
+    e->cover = 1;
+}
 
 void eve_ambient(eve_t *e, int on, uint8_t r, uint8_t g, uint8_t b, ambient_style_t style) {
     e->ambient = on;
@@ -302,7 +309,7 @@ void eve_tick(eve_t *e, uint32_t now) {
     if (e->globe.off && !e->off) e->off = 1;                 /* 关机动画放完了 */
 
     /* 灯光模式 */
-    globe_set_mode(&e->globe, e->music ? GLOBE_MUSIC : e->ambient ? GLOBE_AMBIENT : GLOBE_FACE);
+    globe_set_mode(&e->globe, e->music ? (e->cover ? GLOBE_COVER : GLOBE_MUSIC) : e->ambient ? GLOBE_AMBIENT : GLOBE_FACE);
     if (!e->off && !e->globe.shutting) globe_wake(&e->globe, 1);
     if (!e->globe.booting && !e->globe.shutting && !e->off) {   /* 开机、关机动画自己管表情和眼睛往哪看 */
         face_set(&e->globe.face, pick_face(e));

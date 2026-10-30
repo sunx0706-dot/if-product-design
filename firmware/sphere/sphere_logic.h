@@ -65,6 +65,7 @@ typedef struct {
     uint32_t mute_face_until;
     /* 灯光模式 */
     int music, ambient;
+    int cover;                       /* 1 = 放歌时有专辑封面（球上贴封面转，颜色往下淌） */
     /* 输出 */
     int led_front_on, led_back_on;    /* 两组灯珠电源开关（前两片 / 后一片） */
     int amp_on;
@@ -88,6 +89,7 @@ void eve_person(eve_t *e, int present, float az_deg);
 void eve_voice(eve_t *e, float az_base_deg);
 void eve_music(eve_t *e, int on);
 void eve_music_levels(eve_t *e, const uint8_t levels[GLOBE_BANDS]);
+void eve_cover(eve_t *e, const uint8_t rgb[GLOBE_COVER_N * GLOBE_COVER_N * 3]);   /* 放歌 + 这首歌的封面（换歌再调一次） */
 void eve_ambient(eve_t *e, int on, uint8_t r, uint8_t g, uint8_t b, ambient_style_t style);
 void eve_pendant_full(eve_t *e, int full);
 void eve_shutdown(eve_t *e);                         /* 关机（语音说「关机」）：放关机动画，放完全黑 */

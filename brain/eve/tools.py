@@ -2,11 +2,12 @@
 
 规则写在代码里，不靠模型自觉：
 - 付款、发消息只会生成「待确认」，永远不会在这里直接执行；
-- 家人只能用基础功能，访客只能聊天；
+- 家人只能用基础功能，访客只能聊天和点歌；
 - 改了东西的操作都记进「她做过的事」，能撤销的附上撤销信息。
 """
 import json
 
+from . import music
 from .store import new_id
 
 OWNER, FAMILY, GUEST = 'owner', 'family', 'guest'
@@ -83,13 +84,28 @@ TOOLS = [
             'channel': {'type': 'string', 'enum': ['微信', '短信', '邮件']},
             'text': {'type': 'string'}}},
     },
+    {
+        'name': 'music_play',
+        'description': ('放歌。query 是歌名、歌手、专辑或风格（「周杰伦」「晴天」「轻松一点的」）；随便放就留空。'
+                        '找到后球上会显示这首歌的专辑封面。调用后用一句很短的话告诉对方放的是什么。'),
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'properties': {
+            'query': {'type': 'string'}}},
+    },
+    {
+        'name': 'music_control',
+        'description': '控制正在放的歌：pause 暂停、resume 继续、next 下一首、stop 不放了、now 现在放的是什么。',
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['action'], 'properties': {
+            'action': {'type': 'string', 'enum': ['pause', 'resume', 'next', 'stop', 'now']}}},
+    },
 ]
+
+MUSIC_TOOLS = {'music_play', 'music_control'}
 
 # 每种身份能用哪些工具
 ALLOWED = {
     OWNER: {t['name'] for t in TOOLS},
-    FAMILY: {'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'},   # 私人消息只有主人能听
-    GUEST: set(),
+    FAMILY: {'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'} | MUSIC_TOOLS,   # 私人消息只有主人能听
+    GUEST: set(MUSIC_TOOLS),                                                                             # 客人也能点歌
 }
 
 
@@ -189,7 +205,53 @@ def execute(store, uid, role, name, inp):
         pid = store.add_pending(uid, 'message', summary, inp)
         return f'已生成待确认（编号 {pid}），还没有发出。请向主人复述收件人和内容，主人说「确认」才发。'
 
+    if name in MUSIC_TOOLS:
+        return _music(store, uid, name, inp)
+
     raise ToolError(f'不认识的工具 {name}')
+
+
+def _play(store, uid, track, queue):
+    """开始放一首：记下来，给设备一条「放这首 + 这张封面」的命令"""
+    t = music.Track(**track)
+    src = music.source_of(t.id)
+    store.set_music(uid, track, queue, 'playing')
+    store.add_device_cmd(uid, {'type': 'music', 'action': 'play', 'track': track, 'url': src.stream_url(t),
+                               'cover': music.b64(music.texture_for(t))})
+    return t
+
+
+def _music(store, uid, name, inp):
+    now = store.music(uid)
+    if name == 'music_play':
+        if not music.SOURCES:
+            raise ToolError('还没接曲库（设置 EVE_MUSIC_DIR 或 EVE_SUBSONIC_URL）。告诉对方：要先在 App 里接一个曲库才能放歌。')
+        found = music.search(inp.get('query', ''), 10)
+        if not found:
+            raise ToolError('曲库里没找到。问问对方换个歌名，或者说「随便放」。')
+        t = _play(store, uid, found[0].to_dict(), [x.to_dict() for x in found[1:]])
+        return f'开始放 {t.label()}' + (f'（专辑《{t.album}》）' if t.album else '') + f'，后面还排了 {len(found) - 1} 首'
+    action = inp.get('action')
+    if action == 'now':
+        if not now['track'] or now['status'] == 'stopped':
+            return '现在没在放歌'
+        return ('暂停中：' if now['status'] == 'paused' else '正在放：') + music.Track(**now['track']).label()
+    if not now['track'] or now['status'] == 'stopped':
+        raise ToolError('现在没在放歌')
+    if action == 'next':
+        if not now['queue']:
+            more = [x.to_dict() for x in music.search('', 10) if x.id != now['track']['id']]
+            if not more:
+                raise ToolError('没有下一首了')
+            now['queue'] = more
+        t = _play(store, uid, now['queue'][0], now['queue'][1:])
+        return f'换成 {t.label()}'
+    if action in ('pause', 'stop', 'resume'):
+        status = {'pause': 'paused', 'stop': 'stopped', 'resume': 'playing'}[action]
+        store.set_music(uid, now['track'], now['queue'], status)
+        store.add_device_cmd(uid, {'type': 'music', 'action': action, 'track': now['track']})
+        return {'pause': '暂停了', 'stop': '不放了', 'resume': '继续放'}[action]
+    raise ToolError('不认识的操作')
 
 
 # ---------- 确认与撤销（不经过模型，由设备或手机直接调用） ----------

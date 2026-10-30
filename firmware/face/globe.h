@@ -10,6 +10,9 @@
  * 放歌时叫它：底层继续流，前面的窗口慢慢张开变黑，眼睛用音乐此刻的颜色睁开；安全颜色（琥珀、粉红、静音红）
  *   不会被音乐借走，安全表情（确认、出错、静音）永远用自己的颜色。
  *
+ * 放歌还有一种「封面」样子（GLOBE_COVER）：这首歌的专辑封面贴在球上，慢慢绕着球转；封面走过的地方，
+ *   颜色像从封面上融化下来一样往下淌、慢慢晕开，整球都是这张封面的颜色（换歌时封面渐变成新的）。
+ *
  * 用法：
  *   globe_t g; globe_init(&g, 种子);
  *   globe_set_mode(&g, GLOBE_MUSIC);           // 放歌
@@ -47,6 +50,15 @@ extern "C" {
 #define GLOBE_FACE_HALF_DEG 70.0f
 #define GLOBE_WINDOW_MS 450           /* 放歌时被叫到，窗口张开的时间 */
 #define GLOBE_MODE_FADE_MS 600        /* 底层灯效切换的渐变 */
+
+/* 专辑封面 */
+#define GLOBE_COVER_N 24              /* 封面缩成 24×24 喂进来（大脑那边缩好） */
+#define GLOBE_COVER_POLAR_DEG 48.0f   /* 封面中心的高度（从球顶算的极角） */
+#define GLOBE_COVER_HALF_DEG 27.0f    /* 封面半边多大（度）：约 14 × 14 颗灯 */
+#define GLOBE_COVER_TURN_S 48.0f      /* 绕球一圈多少秒 */
+#define GLOBE_COVER_SWAP_MS 1500      /* 换歌时封面渐变 */
+#define GLOBE_MELT_W 96               /* 融化下来的颜色记在一张 96 × 28 的图上（一格 ≈ 一颗灯） */
+#define GLOBE_MELT_H 28
 /* 开机动画（一共 6.5 秒）：先黑一下 → 碗沿一个光点绕一圈（底座那边画）→ 光从碗沿「倒」进球里，一圈圈往上流、
  * 往正前方收拢 → 在两眼中间聚成一个小光点，呼吸一下 → 眼睛从中线慢慢睁开一半、停一下（像刚睡醒），再完全睁开
  * → 眨一下，左右看看，看向你 */
@@ -63,7 +75,7 @@ extern "C" {
 #define GLOBE_CAP_FACE_MW 3000        /* 只亮眼睛：3 W 足够 */
 #define GLOBE_CAP_SCENE_MW 11000      /* 整球氛围灯 / 音乐：11 W（底座 5 V 预算里留给球的部分） */
 
-typedef enum { GLOBE_FACE, GLOBE_AMBIENT, GLOBE_MUSIC } globe_mode_t;
+typedef enum { GLOBE_FACE, GLOBE_AMBIENT, GLOBE_MUSIC, GLOBE_COVER } globe_mode_t;
 typedef enum { AMBIENT_SOLID, AMBIENT_BREATHE, AMBIENT_AURORA } ambient_style_t;
 
 typedef struct {
@@ -95,6 +107,14 @@ typedef struct {
     int off;                          /* 1 = 关机了（全黑），globe_boot 再开 */
     int rest;                         /* 1 = 休息：眼睛暗下来、慢慢呼吸（表情由调用的人设成「睡着了」） */
     float rest_mix;                   /* 休息的程度 0–1（渐变过去） */
+    /* 专辑封面 */
+    uint8_t cover[GLOBE_COVER_N * GLOBE_COVER_N * 3], cover_old[GLOBE_COVER_N * GLOBE_COVER_N * 3];
+    int has_cover;
+    uint32_t cover_swap_ms;           /* 换封面的渐变还剩多久 */
+    float cover_az;                   /* 封面中心现在转到哪个方位（度，0 = 正前方） */
+    float cover_mean[3];              /* 封面的平均色：融化的颜色最后都慢慢变成它（暗一些），整球不会黑 */
+    float cover_hue;                  /* 封面的主色（度）：眼睛用它 */
+    float melt[GLOBE_MELT_H][GLOBE_MELT_W][3];
 } globe_t;
 
 extern globe_led_info_t GLOBE_LEDS[GLOBE_TOTAL];   /* globe_init 时算好，按输出顺序 */
@@ -103,6 +123,7 @@ void globe_init(globe_t *g, uint32_t seed);
 void globe_set_mode(globe_t *g, globe_mode_t m);
 void globe_set_ambient(globe_t *g, uint8_t r, uint8_t gg, uint8_t b, ambient_style_t style);
 void globe_music_levels(globe_t *g, const uint8_t levels[GLOBE_BANDS]);   /* 每帧喂一次频谱 */
+void globe_set_cover(globe_t *g, const uint8_t rgb[GLOBE_COVER_N * GLOBE_COVER_N * 3]);   /* 换一张专辑封面（一行行 RGB） */
 void globe_boot(globe_t *g);                /* 放开机动画（放完自动变成醒着、平静的眼睛） */
 void globe_shutdown(globe_t *g);            /* 放关机动画，放完全黑（g->off = 1） */
 void globe_rest(globe_t *g, int on);        /* 休息：眼睛暗下来慢慢呼吸（不是全黑） */

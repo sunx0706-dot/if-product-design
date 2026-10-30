@@ -29,6 +29,7 @@ public:
     // 给 MCP 工具（语音控制）用
     void SetAmbient(bool on, uint8_t r, uint8_t g, uint8_t b, ambient_style_t style);
     void SetMusic(bool on);
+    void SetCover(const uint8_t* rgb);           // 放歌 + 专辑封面（24×24 RGB）：封面贴在球上转，颜色往下淌
     void SetBrightness(uint8_t brightness);
     void PowerOff();                              // 关机：放关机动画，放完全黑；碰一下底座指纹区再开机
     void SetPendantFull(bool full);

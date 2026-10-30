@@ -126,6 +126,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         <div class="live" role="group" aria-label="状态" id="states">
           <button type="button" id="s-boot">开机</button>
           <button type="button" id="s-off">说「关机」</button>
+          <button type="button" id="s-cover">放歌（专辑封面）</button>
           <button type="button" data-app="idle">平时</button>
           <button type="button" data-app="listening">在听你说</button>
           <button type="button" data-app="thinking">在想</button>
@@ -656,7 +657,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const t = f / FPS;
     let cur = 0;
     G.cues.forEach(([ct], i) => { if (t >= ct) cur = i; });
-    document.getElementById('r-cap').textContent = (live || cur < 4 || cur === 9 ? '3' : '11') + ' W';
+    document.getElementById('r-cap').textContent = (live || cur < 4 || cur === G.cues.length - 1 ? '3' : '11') + ' W';
     cueBtns.forEach((b, i) => b.classList.toggle('now', !live && i === cur));
     scrub.value = f;
     document.getElementById('time').textContent = live ? '表情库' : t.toFixed(1) + ' s';
@@ -871,6 +872,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     stopLive(); f = 0; acc = 0; playing = true; playBtn.textContent = '暂停'; draw();
     sNote.textContent = '开机：碗沿先醒（一个光点绕一圈），光从底下流进球里、往正前方收拢，聚成一点呼吸一下，从中线睁开眼睛，眨一下、左右看看。挂坠的灯圈也跟着绕一圈。';
   });
+  document.getElementById('s-cover').addEventListener('click', () => {  // 封面灯效也是固件算的：放演示里那一段
+    const c = G.cues.findIndex(([, l]) => l.includes('封面'));
+    stopLive(); f = Math.round(G.cues[c][0] * FPS); acc = 0; playing = true; playBtn.textContent = '暂停'; draw();
+    sNote.textContent = '放歌时：这首歌的专辑封面贴在球上，慢慢绕着球转（48 秒一圈）；封面走过的地方，颜色像从封面上融化下来一样往下淌、慢慢晕开，整球都是这张封面的颜色。换歌时封面渐变成新的。叫它时前面照样开窗口，眼睛用封面的主色。';
+  });
   document.getElementById('s-off').addEventListener('click', () => {    // 关机动画也是固件算的：放演示的最后一段
     stopLive(); f = Math.round(G.cues[G.cues.length - 1][0] * FPS); acc = 0; playing = true; playBtn.textContent = '暂停'; draw();
     sNote.textContent = '关机（只在你明确说「关机」时）：开机倒过来——眼睛慢慢闭成一条线，收成一个光点，光沉回碗沿绕一圈，全黑。关机后碰一下底座右前方的指纹区才会开机。';
@@ -1055,7 +1061,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   }));
 
   // 碗沿灯现在的样子：互动时按上面的规则；看演示时按剧本那一段
-  const CUE_RIM = [['boot', 200], ['breathe', 60], ['solid', 140], ['breathe', 25], ['off', 0], ['off', 0], ['listen', 200], ['confirm', 255], ['off', 0], ['shutdown', 200]];
+  const CUE_RIM = [['boot', 200], ['breathe', 60], ['solid', 140], ['breathe', 25], ['off', 0], ['off', 0], ['listen', 200], ['confirm', 255], ['off', 0], ['off', 0], ['off', 0], ['shutdown', 200]];
   function rimState() {
     if (live) return { mode: SIM.rim.mode, rgb: SIM.rim.rgb, b: SIM.rim.b, t: SIM.now - SIM.rim.since };
     const t = f / FPS;

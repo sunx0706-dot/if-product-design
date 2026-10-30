@@ -28,3 +28,8 @@ class Settings:
     default_auto_topup_below_fen: int = field(default_factory=lambda: _env('EVE_AUTO_TOPUP_BELOW_FEN', 1000))
     default_auto_topup_amount_fen: int = field(default_factory=lambda: _env('EVE_AUTO_TOPUP_AMOUNT_FEN', 3000))
     timezone: str = field(default_factory=lambda: _env('EVE_TZ', 'Asia/Shanghai'))
+    # 放歌的曲库（见 music.py）：本地文件夹，和 / 或自己架的 Navidrome / Subsonic
+    music_dir: str = field(default_factory=lambda: _env('EVE_MUSIC_DIR', ''))
+    subsonic_url: str = field(default_factory=lambda: _env('EVE_SUBSONIC_URL', ''))
+    subsonic_user: str = field(default_factory=lambda: _env('EVE_SUBSONIC_USER', ''))
+    subsonic_password: str = field(default_factory=lambda: _env('EVE_SUBSONIC_PASSWORD', ''))

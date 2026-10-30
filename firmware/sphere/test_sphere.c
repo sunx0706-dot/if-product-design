@@ -217,6 +217,18 @@ int main(void) {
     run(2000);
     assert(lit() > 0 && lit() < 300 && !E.led_back_on);   /* 歌停了：回到休息的样子（只剩闭着的眼睛） */
 
+    /* 10b. 放歌带封面：球上贴封面（整球都亮）；歌停了封面也收掉 */
+    {
+        static uint8_t cov[GLOBE_COVER_N * GLOBE_COVER_N * 3];
+        for (int i = 0; i < (int)sizeof(cov); i++) cov[i] = (uint8_t)(i % 3 == 0 ? 200 : 60);
+        eve_cover(&E, cov);
+        run(1000);
+        assert(E.music && E.cover && E.globe.mode == GLOBE_COVER && E.led_back_on && lit() > 1000);
+        eve_music(&E, 0);
+        run(2000);
+        assert(!E.cover && E.globe.mode != GLOBE_COVER && !E.led_back_on);
+    }
+
     /* 11. 挂坠充满了：告诉底座停止充电 */
     drain(MSG_QI, NULL);
     eve_pendant_full(&E, 1);

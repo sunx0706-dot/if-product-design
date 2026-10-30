@@ -113,6 +113,137 @@ void globe_music_levels(globe_t *g, const uint8_t levels[GLOBE_BANDS]) {
 
 void globe_wake(globe_t *g, int on) { g->awake = on ? 1 : 0; }
 
+/* ---------------- 专辑封面 ---------------- */
+
+void globe_set_cover(globe_t *g, const uint8_t rgb[GLOBE_COVER_N * GLOBE_COVER_N * 3]) {
+    const int n = GLOBE_COVER_N * GLOBE_COVER_N;
+    if (g->has_cover) {
+        memcpy(g->cover_old, g->cover, sizeof(g->cover));
+        g->cover_swap_ms = GLOBE_COVER_SWAP_MS;
+    }
+    memcpy(g->cover, rgb, sizeof(g->cover));
+    /* 平均色，和按「鲜艳 × 亮」加权的主色 */
+    float m[3] = {0, 0, 0}, w[3] = {0, 0, 0}, wsum = 1e-6f;
+    for (int i = 0; i < n; i++) {
+        const uint8_t *c = &rgb[i * 3];
+        float mx = fmaxf(c[0], fmaxf(c[1], c[2])) / 255.0f, mn = fminf(c[0], fminf(c[1], c[2])) / 255.0f;
+        float k = (mx - mn) * mx;
+        for (int j = 0; j < 3; j++) { m[j] += c[j] / 255.0f / n; w[j] += k * c[j]; }
+        wsum += k;
+    }
+    uint8_t dom[3];
+    for (int j = 0; j < 3; j++) { g->cover_mean[j] = m[j]; dom[j] = (uint8_t)clampf(w[j] / wsum, 0, 255); }
+    g->cover_hue = hue_of(dom);
+    if (!g->has_cover) {                     /* 第一张：整球先铺一层暗暗的平均色，免得一开始是黑的 */
+        for (int r = 0; r < GLOBE_MELT_H; r++)
+            for (int c = 0; c < GLOBE_MELT_W; c++)
+                for (int j = 0; j < 3; j++) g->melt[r][c][j] = m[j] * 0.6f;
+    }
+    g->has_cover = 1;
+}
+
+/* 封面上 (u, v)（0–1，v = 0 在上）的颜色，换歌时新旧两张渐变 */
+static void cover_texel(const globe_t *g, float u, float v, float rgb[3]) {
+    float fx = clampf(u * GLOBE_COVER_N - 0.5f, 0, GLOBE_COVER_N - 1.001f);
+    float fy = clampf(v * GLOBE_COVER_N - 0.5f, 0, GLOBE_COVER_N - 1.001f);
+    int x0 = (int)fx, y0 = (int)fy;
+    float ax = fx - x0, ay = fy - y0;
+    float swap = (float)g->cover_swap_ms / GLOBE_COVER_SWAP_MS;
+    for (int j = 0; j < 3; j++) {
+        float a = 0, b = 0;
+        for (int dy = 0; dy < 2; dy++)
+            for (int dx = 0; dx < 2; dx++) {
+                float wgt = (dx ? ax : 1 - ax) * (dy ? ay : 1 - ay);
+                int idx = ((y0 + dy) * GLOBE_COVER_N + x0 + dx) * 3 + j;
+                a += wgt * g->cover[idx];
+                b += wgt * g->cover_old[idx];
+            }
+        rgb[j] = (a * (1 - swap) + b * swap) / 255.0f;
+    }
+}
+
+static float wrap180(float d) {
+    d = fmodf(d + 180.0f, 360.0f);
+    return d < 0 ? d + 180.0f : d - 180.0f;
+}
+
+/* 球面上一点（方位角、极角，度）落在封面的哪里；返回封面在这一点「有多实」（边上半格软过渡），不在封面上返回 0 */
+static float cover_uv(const globe_t *g, float az, float polar, float *u, float *v) {
+    float s = sinf(polar * DEG);
+    float dx = wrap180(az - g->cover_az) * fmaxf(s, 0.2f) / fmaxf(sinf(GLOBE_COVER_POLAR_DEG * DEG), 0.2f);
+    float dy = polar - GLOBE_COVER_POLAR_DEG;
+    *u = 0.5f + dx / (2 * GLOBE_COVER_HALF_DEG);
+    *v = 0.5f + dy / (2 * GLOBE_COVER_HALF_DEG);
+    float edge = 0.5f / GLOBE_COVER_N * 2;
+    float k = clampf(fminf(fminf(*u, 1 - *u), fminf(*v, 1 - *v)) / edge + 0.5f, 0, 1);
+    return k;
+}
+
+/* 每列往下淌的快慢不一样（像蜡、像颜料），用一个固定的伪随机 */
+static float drip_speed(int col) {
+    uint32_t h = (uint32_t)col * 2654435761u;
+    h ^= h >> 15;
+    return 0.55f + 0.9f * (float)(h % 1000) / 1000.0f;
+}
+
+/* 融化：封面盖住的格子染成封面的颜色 → 整张图往下淌 → 左右慢慢晕开 → 时间长了褪成封面平均色（暗） */
+static void melt_tick(globe_t *g, uint32_t dt_ms) {
+    float dt = dt_ms / 1000.0f;
+    static float tmp[GLOBE_MELT_H][GLOBE_MELT_W][3];
+    const float cell_az = 360.0f / GLOBE_MELT_W;
+    float paint = 1 - expf(-dt / 0.25f);
+    for (int r = 0; r < GLOBE_MELT_H; r++) {
+        float polar = (r + 0.5f) * GLOBE_ROW_DEG;
+        for (int c = 0; c < GLOBE_MELT_W; c++) {
+            float u, v, rgb[3];
+            float k = cover_uv(g, (c + 0.5f) * cell_az - 180.0f, polar, &u, &v);
+            if (k <= 0) continue;
+            cover_texel(g, u, v, rgb);
+            for (int j = 0; j < 3; j++) g->melt[r][c][j] += (rgb[j] - g->melt[r][c][j]) * paint * k;
+        }
+    }
+    /* 往下淌：越往下越快（重力），上面补进来的是暗暗的平均色 */
+    for (int c = 0; c < GLOBE_MELT_W; c++) {
+        float sp = drip_speed(c);
+        for (int r = 0; r < GLOBE_MELT_H; r++) {
+            float rows = dt * sp * (0.8f + 2.2f * r / GLOBE_MELT_H);          /* 每秒淌 0.4–2.8 格 */
+            float src = r - rows;
+            int r0 = (int)floorf(src);
+            float a = src - r0;
+            for (int j = 0; j < 3; j++) {
+                float top = g->cover_mean[j] * 0.6f;
+                float c0 = r0 < 0 ? top : g->melt[r0][c][j];
+                float c1 = r0 + 1 < 0 ? top : g->melt[r0 + 1][c][j];
+                tmp[r][c][j] = c0 * (1 - a) + c1 * a;
+            }
+        }
+    }
+    /* 左右晕开（越往下越开），再慢慢褪成平均色 */
+    float fade = 1 - expf(-dt / 14.0f);
+    for (int r = 0; r < GLOBE_MELT_H; r++) {
+        float blur = clampf(dt * (0.6f + 2.4f * r / GLOBE_MELT_H), 0, 0.45f);
+        for (int c = 0; c < GLOBE_MELT_W; c++) {
+            int cl = (c + GLOBE_MELT_W - 1) % GLOBE_MELT_W, cr = (c + 1) % GLOBE_MELT_W;
+            for (int j = 0; j < 3; j++) {
+                float x = tmp[r][c][j] * (1 - blur) + (tmp[r][cl][j] + tmp[r][cr][j]) * 0.5f * blur;
+                g->melt[r][c][j] = x + (g->cover_mean[j] * 0.6f - x) * fade;
+            }
+        }
+    }
+}
+
+static void melt_sample(const globe_t *g, float az, float polar, float rgb[3]) {
+    float fc = (az + 180.0f) / (360.0f / GLOBE_MELT_W) - 0.5f;
+    float fr = clampf(polar / GLOBE_ROW_DEG - 0.5f, 0, GLOBE_MELT_H - 1.001f);
+    int c0 = (int)floorf(fc), r0 = (int)fr;
+    float ac = fc - c0, ar = fr - r0;
+    c0 = (c0 % GLOBE_MELT_W + GLOBE_MELT_W) % GLOBE_MELT_W;
+    int c1 = (c0 + 1) % GLOBE_MELT_W;
+    for (int j = 0; j < 3; j++)
+        rgb[j] = (g->melt[r0][c0][j] * (1 - ac) + g->melt[r0][c1][j] * ac) * (1 - ar)
+               + (g->melt[r0 + 1][c0][j] * (1 - ac) + g->melt[r0 + 1][c1][j] * ac) * ar;
+}
+
 void globe_boot(globe_t *g) {
     g->off = g->shutting = 0;
     g->rest = 0;
@@ -178,6 +309,11 @@ void globe_tick(globe_t *g, uint32_t dt_ms) {
     g->mode_fade_ms = dt_ms >= g->mode_fade_ms ? 0 : g->mode_fade_ms - dt_ms;
     g->beat *= expf(-(float)dt_ms / 180.0f);
     g->music_hue = fmodf(g->music_hue + dt_ms * 0.012f, 360.0f);     /* 30 秒转一圈色相 */
+    if (g->has_cover && (g->mode == GLOBE_COVER || g->prev_mode == GLOBE_COVER)) {
+        g->cover_az = wrap180(g->cover_az + dt_ms * 0.36f / GLOBE_COVER_TURN_S);     /* 360° / 转一圈的秒数 */
+        g->cover_swap_ms = dt_ms >= g->cover_swap_ms ? 0 : g->cover_swap_ms - dt_ms;
+        melt_tick(g, dt_ms);
+    }
     int scene = g->mode != GLOBE_FACE;
     g->window = approach(g->window, g->awake && scene ? 1.0f : 0.0f, (float)dt_ms / GLOBE_WINDOW_MS);
     g->eyes = approach(g->eyes, g->awake ? 1.0f : 0.0f, (float)dt_ms / 300.0f);
@@ -263,6 +399,20 @@ static void scene_color(const globe_t *g, globe_mode_t m, const globe_led_info_t
         for (int i = 0; i < 3; i++) rgb[i] = base[i] * k;
         return;
     }
+    if (m == GLOBE_COVER && g->has_cover) {
+        /* 封面：贴在球上转；其他地方是从封面上融化下来的颜色（暗一些，封面自己像被照亮的一张画）。跟着节拍轻轻一亮 */
+        float az = atan2f(L->x, L->z) / DEG, u, v, cov[3];
+        melt_sample(g, az, L->polar, rgb);
+        for (int i = 0; i < 3; i++) rgb[i] *= 0.85f;
+        float k = cover_uv(g, az, L->polar, &u, &v);
+        if (k > 0) {
+            cover_texel(g, u, v, cov);
+            for (int i = 0; i < 3; i++) rgb[i] = rgb[i] * (1 - k) + cov[i] * k;
+        }
+        float pulse = 0.88f + 0.12f * g->beat;
+        for (int i = 0; i < 3; i++) rgb[i] *= pulse;
+        return;
+    }
     /* 音乐：一圈圈往下流。球顶是高音、越往下越是低音；颜色沿纬度慢慢变，打拍子时下半球闪一下 */
     float lat = clampf(L->polar / (GLOBE_ROWS * GLOBE_ROW_DEG), 0, 1);      /* 0 球顶 → 1 碗沿 */
     int band = (int)((1 - lat) * (GLOBE_BANDS - 0.001f));
@@ -305,10 +455,11 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
     face_render(&g->face, grid);
     int safety = face_is_safety(&g->face);
     float mix = g->mode_fade_ms ? (float)g->mode_fade_ms / GLOBE_MODE_FADE_MS : 0;   /* 旧模式还占多少 */
-    float music_w = (g->mode == GLOBE_MUSIC ? 1 - mix : 0) + (g->prev_mode == GLOBE_MUSIC ? mix : 0);
-    /* 眼睛的颜色：放歌时用音乐此刻的主色（避开安全色）；安全表情永远用自己的颜色 */
+#define IS_MUSIC(m) ((m) == GLOBE_MUSIC || (m) == GLOBE_COVER)
+    float music_w = (IS_MUSIC(g->mode) ? 1 - mix : 0) + (IS_MUSIC(g->prev_mode) ? mix : 0);
+    /* 眼睛的颜色：放歌时用音乐此刻的主色（有封面就用封面的主色），避开安全色；安全表情永远用自己的颜色 */
     float tint[3];
-    hsv(globe_eye_hue(g->music_hue), 0.65f, 1, tint);
+    hsv(globe_eye_hue(g->mode == GLOBE_COVER && g->has_cover ? g->cover_hue : g->music_hue), 0.65f, 1, tint);
     float tint_w = safety ? 0 : music_w * g->window;
     float radius = g->window * (GLOBE_FACE_HALF_DEG + 8) - 8;             /* 窗口半径（度），边缘 8° 软过渡 */
     float duck = 1 - 0.35f * g->window;                                   /* 被叫到时音乐声音变小，灯也收一点 */

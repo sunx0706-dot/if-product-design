@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from . import faces as _faces
+from . import music
 from . import tools
 from .agent import Agent
 from .config import Settings
@@ -63,6 +64,8 @@ def create_app(settings=None, llm=None, store=None):
         from .llm import ClaudeLLM
         llm = ClaudeLLM(settings)
     agent = Agent(store, settings, llm)
+    if not music.SOURCES:
+        music.configure(settings)
     app = FastAPI(title='伊芙大脑')
     token = os.environ.get('EVE_TOKEN')
 
@@ -186,6 +189,24 @@ def create_app(settings=None, llm=None, store=None):
     # ---------- 给小智服务端用的兼容接口 ----------
     # 小智开源服务端可以把「大模型」配置成一个 OpenAI 格式的地址。把它指向这里，
     # 小智设备说的话就会进到伊芙的大脑，回答念回去。用 `user` 字段（或 X-Eve-User 头）指定是哪个用户。
+    # 设备命令：没经过小智对话的（比如在微信里说「放首歌」），小智服务端那边来取
+    @app.get('/v1/users/{uid}/device_cmds', dependencies=[Depends(auth)])
+    def device_cmds(uid: str):
+        user_or_404(uid)
+        return {'cmds': store.take_device_cmds(uid)}
+
+    # 歌放完了：直接换下一首（不经过模型），返回要设备执行的命令
+    @app.post('/v1/users/{uid}/music/next', dependencies=[Depends(auth)])
+    def music_next(uid: str):
+        user_or_404(uid)
+        msg = tool_error(tools.execute, store, uid, tools.OWNER, 'music_control', {'action': 'next'})
+        return {'result': msg, 'cmds': store.take_device_cmds(uid)}
+
+    @app.get('/v1/users/{uid}/music', dependencies=[Depends(auth)])
+    def music_now(uid: str):
+        user_or_404(uid)
+        return store.music(uid)
+
     @app.post('/v1/chat/completions', dependencies=[Depends(auth)])
     def compat(body: dict, x_eve_user: str | None = Header(default=None)):
         uid = x_eve_user or body.get('user')
@@ -199,6 +220,23 @@ def create_app(settings=None, llm=None, store=None):
         # 最前面放这个表情的 emoji：小智服务端靠它知道表情（不会念出来），见 faces.py
         reply = _faces.EMOJI.get(out['face'], '') + out['reply']
         base = {'id': 'eve-' + str(int(time.time() * 1000)), 'created': int(time.time()), 'model': 'eve'}
+        cmds = store.take_device_cmds(uid)
+        if cmds:
+            # 这一轮要设备做事（放歌、闹钟……）：回一个工具调用，小智服务端交给 eve_device 插件（xiaozhi-server/eve_device.py）
+            # 去执行，要念的话也交给它（念完再接着放歌）
+            call = {'id': 'call_' + base['id'], 'type': 'function',
+                    'function': {'name': 'eve_device', 'arguments': json.dumps({'cmds': cmds, 'say': reply}, ensure_ascii=False)}}
+            if body.get('stream'):
+                def gen_call():
+                    chunk = {**base, 'object': 'chat.completion.chunk', 'choices': [{'index': 0, 'delta': {
+                        'role': 'assistant', 'content': None, 'tool_calls': [{'index': 0, **call}]}, 'finish_reason': None}]}
+                    yield f'data: {json.dumps(chunk, ensure_ascii=False)}\n\n'
+                    done = {**base, 'object': 'chat.completion.chunk', 'choices': [{'index': 0, 'delta': {}, 'finish_reason': 'tool_calls'}]}
+                    yield f'data: {json.dumps(done)}\n\ndata: [DONE]\n\n'
+                return StreamingResponse(gen_call(), media_type='text/event-stream')
+            return {**base, 'object': 'chat.completion', 'eve': {'face': out['face'], 'pending': out['pending']},
+                    'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': None, 'tool_calls': [call]},
+                                 'finish_reason': 'tool_calls'}]}
         if body.get('stream'):
             def gen():
                 chunk = {**base, 'object': 'chat.completion.chunk',
