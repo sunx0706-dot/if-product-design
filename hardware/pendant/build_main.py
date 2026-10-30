@@ -588,12 +588,8 @@ def main():
     fanout(B)
     keepouts(B)
     full = outline(0.0)
-    B.zone(pcbnew.In1_Cu, 'GND', full)
-    B.zone(pcbnew.In2_Cu, 'GND', full)        # 走线层：走完线剩下的地方铺地
-    B.zone(pcbnew.In3_Cu, 'GND', full)
-    B.zone(pcbnew.In4_Cu, '+3V3', full)
-    B.zone(pcbnew.B_Cu, 'GND', full)
-    B.zone(pcbnew.F_Cu, 'GND', full)
+    B.zone(pcbnew.In1_Cu, 'GND', full)        # 两层整片的平面；走线层（F、In2、In3、B）的铺地等导出给自动布线以后再加，
+    B.zone(pcbnew.In4_Cu, '+3V3', full)       # 不然自动布线会把整层的地当成占住的地方，绕不过去
     B.text('iF PENDANT v0.2', 0.0, -12.0, 0.8)
     out = HERE / 'pendant_main.kicad_pcb'
     B.b.Save(str(out))
@@ -603,6 +599,13 @@ def main():
     board.Save(str(out))
     dsn = out.with_suffix('.dsn')
     pcbnew.ExportSpecctraDSN(board, str(dsn))
+    # 导出完再给走线层加上铺地（finish.py 导回布线结果后重新铺）
+    B.b = board
+    for layer in (pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.B_Cu):
+        B.zone(layer, 'GND', full)
+    board.BuildConnectivity()
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    board.Save(str(out))
     text = dsn.read_text(encoding='utf-8')
     # In1 整层地、In4 整层 3.3V 不走线；F、In2、In3、B 四层走线
     for layer in ('In1.Cu', 'In4.Cu'):
