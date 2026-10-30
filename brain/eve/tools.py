@@ -107,6 +107,12 @@ TOOLS = [
         'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['action'], 'properties': {
             'action': {'type': 'string', 'enum': ['pause', 'resume', 'next', 'stop', 'now']}}},
     },
+    {
+        'name': 'pair_phone',
+        'description': ('主人要在手机上装伊芙 App、或者换了新手机要登录时用（「绑定手机」「App 怎么登录」）。'
+                        '拿到一个 6 位配对码，5 分钟内有效、只能用一次。把数字一个一个念给主人，请主人在 App 里输入。'),
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'properties': {}},
+    },
 ]
 
 TOOLS += home.TOOLS + outdoor.TOOLS
@@ -150,6 +156,10 @@ def execute(store, uid, role, name, inp):
         if not store.delete_memory(uid, inp['memory_id']):
             raise ToolError('没有这条记忆')
         return '已删除'
+
+    if name == 'pair_phone':
+        code = store.new_pair_code(uid)
+        return f'配对码 {" ".join(code)}，5 分钟内有效、只能用一次。念给主人，请主人在手机 App 里输入。'
 
     if name == 'calendar_list':
         _need(inp, 'date')

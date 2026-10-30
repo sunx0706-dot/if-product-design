@@ -633,3 +633,35 @@ def test_device_keys(tmp_path, monkeypatch):
     assert c.get(f'/v1/users/{uid}/device_cmds', headers=k).status_code == 401                    # 换了新钥匙，旧的作废
     assert c.delete(f'/v1/users/{uid}/device_keys/aa:bb', headers=h).json() == {'ok': True}       # 挂坠丢了：作废
     assert c.get(f'/v1/users/{uid}/device_cmds', headers={'Authorization': f'Bearer {new}'}).status_code == 401
+
+
+def test_app_pairing(tmp_path, monkeypatch):
+    monkeypatch.setenv('EVE_TOKEN', 'secret')
+    store = Store(str(tmp_path / 'p.db'))
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 'p.db')), llm=FakeLLM(), store=store))
+    h = {'Authorization': 'Bearer secret'}
+    uid = c.post('/v1/users', json={'name': '小林'}, headers=h).json()['id']
+    other = c.post('/v1/users', json={'name': '小王'}, headers=h).json()['id']
+    with pytest.raises(tools.ToolError):                                         # 家人、客人拿不到配对码
+        tools.execute(store, uid, tools.FAMILY, 'pair_phone', {})
+    said = tools.execute(store, uid, tools.OWNER, 'pair_phone', {})                   # 主人对伊芙说「绑定手机」
+    code = ''.join(ch for ch in said.split('，')[0] if ch.isdigit())
+    assert len(code) == 6
+    assert c.post('/v1/pair', json={'code': '000000' if code != '000000' else '111111'}).status_code == 400
+    got = c.post('/v1/pair', json={'code': code, 'name': 'iPhone'}).json()
+    assert got['user_id'] == uid and got['token'].startswith('at_')
+    assert c.post('/v1/pair', json={'code': code}).status_code == 400             # 码只能用一次
+    a = {'Authorization': f'Bearer {got["token"]}'}
+    assert c.get(f'/v1/users/{uid}/memories', headers=a).status_code == 200      # App 能看自己的
+    assert c.get(f'/v1/users/{other}/memories', headers=a).status_code == 401    # 别人的不行
+    assert c.post('/v1/users', json={'name': 'x'}, headers=a).status_code == 401  # 建用户只认总密码
+    tid = c.get(f'/v1/users/{uid}/app_tokens', headers=a).json()[0]['id']
+    assert c.delete(f'/v1/users/{uid}/app_tokens/{tid}', headers=h).json() == {'ok': True}   # 手机丢了：退出登录
+    assert c.get(f'/v1/users/{uid}/memories', headers=a).status_code == 401
+
+
+def test_pair_code_guessing_locked(tmp_path):
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 'g.db')), llm=FakeLLM()))
+    for _ in range(20):
+        assert c.post('/v1/pair', json={'code': '123456'}).status_code == 400
+    assert c.post('/v1/pair', json={'code': '123456'}).status_code == 429

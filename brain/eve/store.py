@@ -58,6 +58,12 @@ CREATE TABLE IF NOT EXISTS kv (
 CREATE TABLE IF NOT EXISTS device_keys (
   key TEXT PRIMARY KEY, user_id TEXT, device TEXT, created REAL
 );
+CREATE TABLE IF NOT EXISTS pair_codes (
+  code TEXT PRIMARY KEY, user_id TEXT, expires REAL
+);
+CREATE TABLE IF NOT EXISTS app_tokens (
+  token TEXT PRIMARY KEY, id TEXT, user_id TEXT, name TEXT, created REAL
+);
 CREATE TABLE IF NOT EXISTS inbox (
   id TEXT PRIMARY KEY, user_id TEXT, app TEXT, sender TEXT, text TEXT, at REAL, read INTEGER DEFAULT 0
 );
@@ -298,6 +304,38 @@ class Store:
 
     def revoke_device_key(self, uid, device):
         return len(self._q('DELETE FROM device_keys WHERE user_id=? AND device=? RETURNING key', (uid, device))) > 0
+
+    # ---------- 手机 App 的登录：伊芙当面给一个 6 位配对码，App 输进去换一把自己的钥匙 ----------
+    PAIR_TTL = 300
+
+    def new_pair_code(self, uid):
+        self._q('DELETE FROM pair_codes WHERE user_id=? OR expires<?', (uid, time.time()))   # 一个用户同时只有一个码
+        while True:
+            code = f'{secrets.randbelow(10 ** 6):06d}'
+            if not self._q('SELECT 1 FROM pair_codes WHERE code=?', (code,)):
+                break
+        self._q('INSERT INTO pair_codes VALUES (?,?,?)', (code, uid, time.time() + self.PAIR_TTL))
+        return code
+
+    def redeem_pair_code(self, code, name):
+        """配对码换钥匙；码只能用一次。返回 (用户, 钥匙) 或 None。"""
+        r = self._q('DELETE FROM pair_codes WHERE code=? AND expires>=? RETURNING user_id', (code, time.time()))
+        if not r:
+            return None
+        uid, token = r[0]['user_id'], 'at_' + secrets.token_urlsafe(32)
+        self._q('INSERT INTO app_tokens VALUES (?,?,?,?,?)', (token, uuid.uuid4().hex[:8], uid, name or '手机', time.time()))
+        return uid, token
+
+    def app_token_user(self, token):
+        r = self._q('SELECT user_id FROM app_tokens WHERE token=?', (token,))
+        return r[0]['user_id'] if r else None
+
+    def app_tokens(self, uid):
+        return [{'id': r['id'], 'name': r['name'], 'created': r['created']}
+                for r in self._q('SELECT * FROM app_tokens WHERE user_id=? ORDER BY created', (uid,))]
+
+    def revoke_app_token(self, uid, tid):
+        return len(self._q('DELETE FROM app_tokens WHERE user_id=? AND id=? RETURNING id', (uid, tid))) > 0
 
     # ---------- 正在放的歌 ----------
     def music(self, uid):

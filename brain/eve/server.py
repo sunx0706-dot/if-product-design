@@ -19,6 +19,11 @@ from .config import Settings
 from .store import Store
 
 
+class Pair(BaseModel):
+    code: str
+    name: str = '手机'
+
+
 class NewUser(BaseModel):
     name: str
 
@@ -83,6 +88,16 @@ def create_app(settings=None, llm=None, store=None):
         if not key.startswith('dk_') or store.device_key_user(key) != uid:
             raise HTTPException(401, '需要正确的 EVE_TOKEN 或这台设备的钥匙')
 
+    def user_auth(uid: str, authorization: str | None = Header(default=None)):
+        # 主人的手机 App：总密码可以，这个用户配对过的 App 钥匙也可以（只能看、改自己的）
+        if not token or authorization == f'Bearer {token}':
+            return
+        key = (authorization or '').removeprefix('Bearer ')
+        if not key.startswith('at_') or store.app_token_user(key) != uid:
+            raise HTTPException(401, '需要正确的 EVE_TOKEN 或这个用户的 App 钥匙')
+
+    pair_fails = []                       # 配对码输错的时间：5 分钟里错 20 次就先停 5 分钟（防猜）
+
     def user_or_404(uid):
         u = store.user(uid)
         if not u:
@@ -95,40 +110,63 @@ def create_app(settings=None, llm=None, store=None):
         except tools.ToolError as e:
             raise HTTPException(400, str(e))
 
+    @app.post('/v1/pair')
+    def pair(body: Pair):
+        now = time.time()
+        pair_fails[:] = [t for t in pair_fails if now - t < 300]
+        if len(pair_fails) >= 20:
+            raise HTTPException(429, '输错太多次了，过 5 分钟再试')
+        got = store.redeem_pair_code(body.code.strip(), body.name)
+        if not got:
+            pair_fails.append(now)
+            raise HTTPException(400, '配对码不对或过期了：请对伊芙说「绑定手机」再拿一个')
+        return {'user_id': got[0], 'token': got[1]}
+
+    @app.get('/v1/users/{uid}/app_tokens', dependencies=[Depends(user_auth)])
+    def app_tokens(uid: str):
+        user_or_404(uid)
+        return store.app_tokens(uid)
+
+    @app.delete('/v1/users/{uid}/app_tokens/{tid}', dependencies=[Depends(user_auth)])
+    def revoke_app_token(uid: str, tid: str):
+        if not store.revoke_app_token(uid, tid):
+            raise HTTPException(404, '没有这个 App 登录')
+        return {'ok': True}
+
     @app.post('/v1/users', dependencies=[Depends(auth)])
     def new_user(body: NewUser):
         return {'id': store.create_user(body.name, settings)}
 
-    @app.get('/v1/users/{uid}', dependencies=[Depends(auth)])
+    @app.get('/v1/users/{uid}', dependencies=[Depends(user_auth)])
     def get_user(uid: str):
         u = user_or_404(uid)
         return {**u, 'month_spent_fen': store.month_spent_fen(uid)}
 
-    @app.patch('/v1/users/{uid}', dependencies=[Depends(auth)])
+    @app.patch('/v1/users/{uid}', dependencies=[Depends(user_auth)])
     def set_rules(uid: str, body: Rules):
         user_or_404(uid)
         store.update_user(uid, **{k: (int(v) if isinstance(v, bool) else v) for k, v in body.model_dump().items() if v is not None})
         return store.user(uid)
 
-    @app.post('/v1/users/{uid}/chat', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/chat', dependencies=[Depends(user_auth)])
     def chat(uid: str, body: ChatIn):
         user_or_404(uid)
         if body.role not in tools.ALLOWED:
             raise HTTPException(400, 'role 只能是 owner / family / guest')
         return agent.handle(uid, body.text, body.role, body.speaker)
 
-    @app.get('/v1/users/{uid}/pending', dependencies=[Depends(auth)])
+    @app.get('/v1/users/{uid}/pending', dependencies=[Depends(user_auth)])
     def pending(uid: str):
         user_or_404(uid)
         return store.pending(uid)
 
-    @app.post('/v1/users/{uid}/pending/{pid}/confirm', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/pending/{pid}/confirm', dependencies=[Depends(user_auth)])
     def confirm(uid: str, pid: str, body: ConfirmIn):
         user_or_404(uid)
         p = tool_error(tools.confirm, store, uid, pid, body.method)
         return {'ok': True, 'summary': p['summary']}
 
-    @app.post('/v1/users/{uid}/pending/{pid}/cancel', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/pending/{pid}/cancel', dependencies=[Depends(user_auth)])
     def cancel(uid: str, pid: str):
         user_or_404(uid)
         tool_error(tools.cancel, store, uid, pid)
@@ -141,35 +179,35 @@ def create_app(settings=None, llm=None, store=None):
         return {'id': store.add_inbox(uid, body.app, body.sender, body.text, body.at)}
 
     # 手机 App 来取要它做的事（比如确认过的微信），做完回报
-    @app.get('/v1/users/{uid}/phone_tasks', dependencies=[Depends(auth)])
+    @app.get('/v1/users/{uid}/phone_tasks', dependencies=[Depends(user_auth)])
     def phone_tasks(uid: str):
         user_or_404(uid)
         return store.take_phone_tasks(uid)
 
-    @app.post('/v1/users/{uid}/phone_tasks/{tid}/result', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/phone_tasks/{tid}/result', dependencies=[Depends(user_auth)])
     def phone_task_result(uid: str, tid: str, body: PhoneResultIn):
         user_or_404(uid)
         tool_error(tools.phone_result, store, uid, tid, body.ok, body.route, body.error)
         return {'ok': True}
 
-    @app.get('/v1/users/{uid}/memories', dependencies=[Depends(auth)])
+    @app.get('/v1/users/{uid}/memories', dependencies=[Depends(user_auth)])
     def memories(uid: str):
         user_or_404(uid)
         return store.memories(uid)
 
-    @app.delete('/v1/users/{uid}/memories/{mid}', dependencies=[Depends(auth)])
+    @app.delete('/v1/users/{uid}/memories/{mid}', dependencies=[Depends(user_auth)])
     def forget(uid: str, mid: str):
         user_or_404(uid)
         if not store.delete_memory(uid, mid):
             raise HTTPException(404, '没有这条记忆')
         return {'ok': True}
 
-    @app.get('/v1/users/{uid}/actions', dependencies=[Depends(auth)])
+    @app.get('/v1/users/{uid}/actions', dependencies=[Depends(user_auth)])
     def actions(uid: str):
         user_or_404(uid)
         return store.actions(uid)
 
-    @app.post('/v1/users/{uid}/actions/{aid}/undo', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/actions/{aid}/undo', dependencies=[Depends(user_auth)])
     def undo(uid: str, aid: str):
         user_or_404(uid)
         act = next((a for a in store.actions(uid, 500) if a['id'] == aid), None)
@@ -178,12 +216,12 @@ def create_app(settings=None, llm=None, store=None):
         tool_error(tools.undo, store, uid, act)
         return {'ok': True}
 
-    @app.get('/v1/users/{uid}/devices', dependencies=[Depends(auth)])
+    @app.get('/v1/users/{uid}/devices', dependencies=[Depends(user_auth)])
     def devices(uid: str):
         user_or_404(uid)
         return store.devices(uid)
 
-    @app.post('/v1/users/{uid}/topup', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/topup', dependencies=[Depends(user_auth)])
     def topup(uid: str, body: TopupIn):
         user_or_404(uid)
         if body.amount_fen <= 0:
@@ -191,7 +229,7 @@ def create_app(settings=None, llm=None, store=None):
         store.add_ledger(uid, 'topup', body.amount_fen, '手动充值')   # 真实接入时先走支付服务商
         return store.user(uid)
 
-    @app.get('/v1/users/{uid}/ledger', dependencies=[Depends(auth)])
+    @app.get('/v1/users/{uid}/ledger', dependencies=[Depends(user_auth)])
     def ledger(uid: str):
         user_or_404(uid)
         return store.ledger(uid)
@@ -205,7 +243,7 @@ def create_app(settings=None, llm=None, store=None):
         lon: float
         coord: str = 'wgs84'                                     # 手机 GPS 一般是 wgs84；已经是国内地图坐标就填 gcj02
 
-    @app.post('/v1/users/{uid}/location', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/location', dependencies=[Depends(user_auth)])
     def location(uid: str, body: LocationIn):
         user_or_404(uid)
         return {'fired': outdoor.on_location(store, uid, body.lat, body.lon, body.coord)}
@@ -225,17 +263,17 @@ def create_app(settings=None, llm=None, store=None):
     class DeviceKeyIn(BaseModel):
         device: str                                              # 设备编号（小智里是 MAC 地址）
 
-    @app.post('/v1/users/{uid}/device_keys', dependencies=[Depends(auth)])
+    @app.post('/v1/users/{uid}/device_keys', dependencies=[Depends(user_auth)])
     def device_key_new(uid: str, body: DeviceKeyIn):
         user_or_404(uid)
         return {'key': store.issue_device_key(uid, body.device)}
 
-    @app.get('/v1/users/{uid}/device_keys', dependencies=[Depends(auth)])
+    @app.get('/v1/users/{uid}/device_keys', dependencies=[Depends(user_auth)])
     def device_key_list(uid: str):
         user_or_404(uid)
         return store.device_keys(uid)
 
-    @app.delete('/v1/users/{uid}/device_keys/{device}', dependencies=[Depends(auth)])
+    @app.delete('/v1/users/{uid}/device_keys/{device}', dependencies=[Depends(user_auth)])
     def device_key_revoke(uid: str, device: str):
         user_or_404(uid)
         if not store.revoke_device_key(uid, device):
