@@ -58,8 +58,14 @@ std::string EveCloud::Request(const char* method, const std::string& path, const
         http->SetHeader("Content-Type", "application/json");
         http->SetContent(std::string(body));
     }
-    if (!http->Open(method, url_ + path)) return "";
-    *status = http->GetStatusCode();
+    // 小智（ESP-IDF 6 以后）的 Open / GetStatusCode 返回「结果或错误」
+    if (auto opened = http->Open(method, url_ + path); !opened) {
+        ESP_LOGW(TAG, "连不上大脑：%s", opened.error().ToString().c_str());
+        return "";
+    }
+    auto code = http->GetStatusCode();
+    if (!code) return "";
+    *status = *code;
     std::string out = http->ReadAll();
     http->Close();
     return out;
