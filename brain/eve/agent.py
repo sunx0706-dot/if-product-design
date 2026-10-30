@@ -26,6 +26,8 @@ PERSONA = '''你是伊芙（IF），住在主人家客厅里的一颗会转身�
 - 不确定主人要什么时，先问一句，别猜。
 - 用户消息开头的【说话人】是声纹识别的结果。家人只能用基础功能，访客只能聊天；他们要办付款这类事时，礼貌地说需要主人来。
 - 「关于主人你记得的事」里有编号。主人让你忘掉某件事时，用 forget 删掉对应编号。
+- 微信、短信：主人问新消息时用 messages_unread；回复用 send_message（渠道选微信或短信），主人说「确认」后由主人的手机自动发出，主人不用动手。
+- 「刚才没发出去的消息」里有的，主动告诉主人没发出去和原因，说已经在手机上准备好了、点一下就能发。
 - 你没有的能力（比如订外卖、上网搜索）就直说现在还做不到，不要假装做了。'''.replace('__MODEL_FACES__', _MODEL_FACES)
 
 
@@ -35,8 +37,10 @@ def system_prompt(store, uid, role, tz):
     mem_text = '\n'.join(f'- （{m["id"]}）[{m["category"]}] {m["text"]}' for m in mems) or '（还没有）'
     waiting = store.pending(uid)
     wait_text = '\n'.join(f'- （{p["id"]}）{p["summary"]}' for p in waiting) or '（没有）'
+    failed = store.failed_phone_tasks(uid, time.time() - 3600) if role == tools.OWNER else []
+    fail_text = '\n'.join(f'- {t["payload"]["channel"]}给{t["payload"]["to"]}：{t["error"] or "原因不明"}' for t in failed) or '（没有）'
     dynamic = (f'现在是 {now:%Y-%m-%d %H:%M}（{"一二三四五六日"[now.weekday()]}），时区 {tz}。\n\n'
-               f'关于主人你记得的事：\n{mem_text}\n\n还在等主人确认的事：\n{wait_text}')
+               f'关于主人你记得的事：\n{mem_text}\n\n还在等主人确认的事：\n{wait_text}\n\n刚才没发出去的消息：\n{fail_text}')
     # 固定的人设放前面并开启缓存；时间、记忆这些会变的放后面
     return [{'type': 'text', 'text': PERSONA, 'cache_control': {'type': 'ephemeral'}}, {'type': 'text', 'text': dynamic}]
 

@@ -32,6 +32,19 @@ class ConfirmIn(BaseModel):
     method: str          # fingerprint / face_id / voice
 
 
+class InboxIn(BaseModel):
+    app: str            # 微信 / 短信
+    sender: str
+    text: str
+    at: float | None = None
+
+
+class PhoneResultIn(BaseModel):
+    ok: bool
+    route: str | None = None     # 用哪条路发的：siri（iPhone）/ oem_assistant（安卓手机自带语音助手）……
+    error: str | None = None
+
+
 class TopupIn(BaseModel):
     amount_fen: int
 
@@ -106,6 +119,24 @@ def create_app(settings=None, llm=None, store=None):
     def cancel(uid: str, pid: str):
         user_or_404(uid)
         tool_error(tools.cancel, store, uid, pid)
+        return {'ok': True}
+
+    # 手机 App / 挂坠把收到的微信、短信通知转过来（iPhone 经蓝牙通知通道，安卓读通知）
+    @app.post('/v1/users/{uid}/inbox', dependencies=[Depends(auth)])
+    def inbox_add(uid: str, body: InboxIn):
+        user_or_404(uid)
+        return {'id': store.add_inbox(uid, body.app, body.sender, body.text, body.at)}
+
+    # 手机 App 来取要它做的事（比如确认过的微信），做完回报
+    @app.get('/v1/users/{uid}/phone_tasks', dependencies=[Depends(auth)])
+    def phone_tasks(uid: str):
+        user_or_404(uid)
+        return store.take_phone_tasks(uid)
+
+    @app.post('/v1/users/{uid}/phone_tasks/{tid}/result', dependencies=[Depends(auth)])
+    def phone_task_result(uid: str, tid: str, body: PhoneResultIn):
+        user_or_404(uid)
+        tool_error(tools.phone_result, store, uid, tid, body.ok, body.route, body.error)
         return {'ok': True}
 
     @app.get('/v1/users/{uid}/memories', dependencies=[Depends(auth)])

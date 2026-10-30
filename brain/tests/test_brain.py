@@ -66,7 +66,40 @@ def test_message_can_be_confirmed_by_voice(env):
     llm = FakeLLM([use('send_message', {'to': '王总', 'channel': '微信', 'text': '周四下午可以'})], [text('[calm] 发给王总：周四下午可以。确认吗？')])
     out = Agent(store, settings, llm).handle(uid, '回王总周四下午可以')
     tools.confirm(store, uid, out['new_pending'][0]['id'], 'voice')
-    assert any('已发出' in a['text'] for a in store.actions(uid))
+    assert any('已交给手机发送' in a['text'] for a in store.actions(uid))   # 微信由主人的手机发出
+
+
+def test_wechat_read_and_reply_without_touching_phone(env):
+    settings, store, uid = env
+    # 手机（或挂坠经蓝牙）把收到的微信通知转给大脑
+    store.add_inbox(uid, '微信', '妈妈', '周末回家吃饭吗？')
+    llm = FakeLLM([use('messages_unread', {})], [text('[calm] 妈妈问你周末回不回家吃饭。')],
+                  [use('send_message', {'to': '妈妈', 'channel': '微信', 'text': '回，周六中午到'})], [text('[calm] 回妈妈：回，周六中午到。确认吗？')])
+    agent = Agent(store, settings, llm)
+    agent.handle(uid, '有什么新消息')
+    assert store.inbox(uid) == []                                    # 看过的标成已读
+    out = agent.handle(uid, '回她：回，周六中午到')
+    pid = out['new_pending'][0]['id']
+    assert store.take_phone_tasks(uid) == []                         # 没确认之前，手机拿不到
+    tools.confirm(store, uid, pid, 'voice')                          # 主人说「确认」
+    tasks = store.take_phone_tasks(uid)
+    assert len(tasks) == 1 and tasks[0]['payload']['text'] == '回，周六中午到' and tasks[0]['status'] == 'sending'
+    assert store.take_phone_tasks(uid) == []                         # 不会被取两次
+    tools.phone_result(store, uid, tasks[0]['id'], True, 'siri')
+    assert any('微信已发出：给妈妈' in a['text'] for a in store.actions(uid))
+    with pytest.raises(tools.ToolError):
+        tools.phone_result(store, uid, tasks[0]['id'], True)         # 不能回报两次
+
+
+def test_failed_wechat_is_reported_back(env):
+    settings, store, uid = env
+    pid = store.add_pending(uid, 'message', '微信给王总：好的', {'to': '王总', 'channel': '微信', 'text': '好的'})
+    tools.confirm(store, uid, pid, 'voice')
+    t = store.take_phone_tasks(uid)[0]
+    tools.phone_result(store, uid, t['id'], False, error='手机锁着，Siri 发不了')
+    llm = FakeLLM([text('[calm] 刚才给王总的微信没发出去，手机锁着。已经在手机上准备好了，点一下就能发。')])
+    Agent(store, settings, llm).handle(uid, '在吗')
+    assert '手机锁着' in llm.calls[0]['system'][1]['text']             # 下次说话时主动告诉主人
 
 
 def test_family_cannot_pay_and_guest_has_no_tools(env):
@@ -176,6 +209,10 @@ def test_http_api_and_xiaozhi_compat(tmp_path, monkeypatch):
     assert c.post(f'/v1/users/{uid}/pending/{pid}/confirm', json={'method': 'face_id'}, headers=h).json()['ok']
     r = c.post('/v1/chat/completions', json={'user': uid, 'messages': [{'role': 'user', 'content': '晚上好'}]}, headers=h).json()
     assert r['choices'][0]['message']['content'] == '🙂晚上好' and r['eve']['face'] == 'happy'
+    # 手机转来微信通知；手机来取要发的消息、回报结果
+    assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': '妈妈', 'text': '吃了吗'}, headers=h).status_code == 200
+    assert c.get(f'/v1/users/{uid}/phone_tasks', headers=h).json() == []
+    assert c.post(f'/v1/users/{uid}/phone_tasks/nope/result', json={'ok': True}, headers=h).status_code == 400
 
 
 # ---------- 表情传到球上 ----------

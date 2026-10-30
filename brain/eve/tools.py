@@ -70,8 +70,14 @@ TOOLS = [
             'note': {'type': 'string', 'description': '可选：退改规则等主人该知道的事'}}},
     },
     {
+        'name': 'messages_unread',
+        'description': '看主人新收到的微信、短信（手机和挂坠转过来的通知）。主人问「有什么新消息」「谁找我」时用；看完的会标成已读。',
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'properties': {}},
+    },
+    {
         'name': 'send_message',
-        'description': '替主人发消息或邮件。调用后不会马上发，而是生成一条「等你确认」；主人说「确认」后才发。调用后要把收件人和内容复述一遍。',
+        'description': ('替主人发消息或邮件，也用来回复刚收到的微信。调用后不会马上发，而是生成一条「等你确认」；'
+                        '主人说「确认」后，微信和短信由主人的手机发出（不用主人动手），邮件直接发。调用后要把收件人和内容复述一遍。'),
         'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['to', 'channel', 'text'], 'properties': {
             'to': {'type': 'string'},
             'channel': {'type': 'string', 'enum': ['微信', '短信', '邮件']},
@@ -82,7 +88,7 @@ TOOLS = [
 # 每种身份能用哪些工具
 ALLOWED = {
     OWNER: {t['name'] for t in TOOLS},
-    FAMILY: {'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'},
+    FAMILY: {'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'},   # 私人消息只有主人能听
     GUEST: set(),
 }
 
@@ -170,6 +176,13 @@ def execute(store, uid, role, name, inp):
         pid = store.add_pending(uid, 'payment', summary, {**inp, 'amount_fen': round(amount * 100)})
         return (f'已生成待确认（编号 {pid}），还没有付款。请向主人复述：{summary}'
                 + (f'；{inp["note"]}' if inp.get('note') else '') + '。告诉主人：在家按底座指纹，或在手机锁屏上用面容确认。')
+    if name == 'messages_unread':
+        msgs = store.inbox(uid)
+        if not msgs:
+            return '没有新消息'
+        store.mark_inbox_read(uid, [m['id'] for m in msgs])
+        return json.dumps([{'来自': m['sender'], 'App': m['app'], '内容': m['text']} for m in msgs], ensure_ascii=False)
+
     if name == 'send_message':
         _need(inp, 'to', 'channel', 'text')
         summary = f'{inp["channel"]}给{inp["to"]}：{inp["text"]}'
@@ -197,10 +210,32 @@ def confirm(store, uid, pid, method, payer=None):
         if not result.get('ok'):
             raise ToolError('付款没有成功：' + result.get('error', '未知原因'))
         store.log_action(uid, f'已付款：{p["summary"]}（{method}确认）')
+    elif p['payload'].get('channel') in PHONE_CHANNELS:
+        # 微信、短信：交给主人的手机，用系统和微信官方的语音发送通道发出去（iPhone 走 Siri / 快捷指令，安卓走手机自带的语音助手），
+        # 主人不用动手；手机发完回报结果，没发出去时伊芙会告诉主人
+        tid = store.add_phone_task(uid, 'send_message', p['payload'])
+        store.log_action(uid, f'已交给手机发送：{p["summary"]}（{method}确认，任务 {tid}）')
     else:
         store.log_action(uid, f'已发出：{p["summary"]}（{method}确认）')
     store.decide_pending(uid, pid, 'done', method)
     return p
+
+
+PHONE_CHANNELS = {'微信', '短信'}
+
+
+def phone_result(store, uid, tid, ok, route=None, error=None):
+    """手机报告一件事办得怎么样"""
+    t = store.phone_task(uid, tid)
+    if not t or t['status'] != 'sending':
+        raise ToolError('没有这件正在办的事')
+    store.finish_phone_task(uid, tid, ok, route, error)
+    p = t['payload']
+    if ok:
+        store.log_action(uid, f'{p["channel"]}已发出：给{p["to"]}（经 {route or "手机"}）')
+    else:
+        store.log_action(uid, f'{p["channel"]}没发出去：给{p["to"]}，原因：{error or "未知"}。已在手机上准备好，点一下就能发')
+    return t
 
 
 def cancel(store, uid, pid):

@@ -39,6 +39,12 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS actions_log (
   id TEXT PRIMARY KEY, user_id TEXT, text TEXT, undo TEXT, created REAL
 );
+CREATE TABLE IF NOT EXISTS phone_tasks (
+  id TEXT PRIMARY KEY, user_id TEXT, kind TEXT, payload TEXT, status TEXT, route TEXT, error TEXT, created REAL, updated REAL
+);
+CREATE TABLE IF NOT EXISTS inbox (
+  id TEXT PRIMARY KEY, user_id TEXT, app TEXT, sender TEXT, text TEXT, at REAL, read INTEGER DEFAULT 0
+);
 '''
 
 # 新用户家里默认有几台演示设备，方便第一次试用「开灯」「开空调」
@@ -170,6 +176,45 @@ class Store:
 
     def save_session(self, uid, messages):
         self._q('INSERT OR REPLACE INTO sessions VALUES (?,?,?)', (uid, json.dumps(messages, ensure_ascii=False), time.time()))
+
+    # ---------- 交给手机去做的事（比如用微信发消息） ----------
+    # 状态：queued 等手机来取 → sending 手机正在发 → sent 发出去了 / failed 没发出去
+    def add_phone_task(self, uid, kind, payload):
+        tid = new_id()
+        now = time.time()
+        self._q('INSERT INTO phone_tasks VALUES (?,?,?,?,?,?,?,?,?)', (tid, uid, kind, json.dumps(payload, ensure_ascii=False), 'queued', None, None, now, now))
+        return tid
+
+    def take_phone_tasks(self, uid):
+        """手机来取活：把排着队的都标成「正在发」并交出去"""
+        rows = self._q("UPDATE phone_tasks SET status='sending', updated=? WHERE user_id=? AND status='queued' RETURNING *", (time.time(), uid))
+        return sorted((dict(r, payload=json.loads(r['payload'])) for r in rows), key=lambda r: r['created'])
+
+    def phone_task(self, uid, tid):
+        rows = self._q('SELECT * FROM phone_tasks WHERE user_id=? AND id=?', (uid, tid))
+        return dict(rows[0], payload=json.loads(rows[0]['payload'])) if rows else None
+
+    def finish_phone_task(self, uid, tid, ok, route=None, error=None):
+        self._q('UPDATE phone_tasks SET status=?, route=?, error=?, updated=? WHERE user_id=? AND id=?',
+                ('sent' if ok else 'failed', route, error, time.time(), uid, tid))
+
+    def failed_phone_tasks(self, uid, since):
+        rows = self._q("SELECT * FROM phone_tasks WHERE user_id=? AND status='failed' AND updated>=? ORDER BY updated", (uid, since))
+        return [dict(r, payload=json.loads(r['payload'])) for r in rows]
+
+    # ---------- 收到的消息（手机或挂坠转过来的微信、短信通知） ----------
+    def add_inbox(self, uid, app, sender, text, at=None):
+        mid = new_id()
+        self._q('INSERT INTO inbox VALUES (?,?,?,?,?,?,?)', (mid, uid, app, sender, text, at or time.time(), 0))
+        return mid
+
+    def inbox(self, uid, unread_only=True, limit=50):
+        sql = 'SELECT * FROM inbox WHERE user_id=?' + (' AND read=0' if unread_only else '') + ' ORDER BY at LIMIT ?'
+        return [dict(r) for r in self._q(sql, (uid, limit))]
+
+    def mark_inbox_read(self, uid, ids):
+        for mid in ids:
+            self._q('UPDATE inbox SET read=1 WHERE user_id=? AND id=?', (uid, mid))
 
     # ---------- 她做过的事 ----------
     def log_action(self, uid, text, undo=None):
