@@ -695,6 +695,18 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     let src = bytes.subarray(f * FRAME, (f + 1) * FRAME), full = G.full;
     if (MUS.on) {
       src = musicLeds(); full = G.full;                                 // 和固件算的画面同一个曝光
+      if (MUS.win > 0) {
+        const eyes = gridToLeds(engine.render(), liveLeds), out = MUS.out;
+        const radius = MUS.win * (70 + 8) - 8, duck = 1 - 0.35 * MUS.win, ek = G.full / 255 * MUS.win;
+        const safety = SIM.confirm || SIM.app === 'error';               // 安全表情永远用自己的颜色
+        for (let k = 0; k < N; k++) {
+          const hole = Math.max(0, Math.min(1, (LED_FRONT[k] - radius) / 8)) * duck;
+          const er = eyes[k * 3], eg = eyes[k * 3 + 1], eb = eyes[k * 3 + 2], lum = Math.max(er, eg, eb);
+          const e = safety ? [er, eg, eb] : [lum * MUS.tint[0], lum * MUS.tint[1], lum * MUS.tint[2]];
+          for (let i = 0; i < 3; i++) out[k * 3 + i] = src[k * 3 + i] * hole + e[i] * ek;
+        }
+        src = out;
+      }
     } else if (live) {
       src = gridToLeds(engine.render(), liveLeds); full = 255;
       if (SIM.eyes < 0.999) for (let i = 0; i < src.length; i++) src[i] *= SIM.eyes;     // 睡着：眼睛慢慢灭
@@ -758,7 +770,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     LED_POLAR[k] = Math.acos(Math.max(-1, Math.min(1, y))) * 180 / Math.PI;
     LED_AZ[k] = Math.atan2(x, z) * 180 / Math.PI;
   }
-  const MUS = { coverOnly: false, bpm: 100, beatT0: 0, taps: [], on: false, ctx: null, an: null, src: null, freq: null, list: [], idx: 0, paused: false, gen: 0,
+  const FACE_POLAR = 21 * 3.769459 * Math.PI / 180, LED_FRONT = new Float32Array(N);   // 和眼睛中心方向的夹角（度）
+  for (let k = 0; k < N; k++) LED_FRONT[k] = Math.acos(Math.max(-1, Math.min(1, pos[k * 3 + 1] * Math.cos(FACE_POLAR) + pos[k * 3 + 2] * Math.sin(FACE_POLAR)))) * 180 / Math.PI;
+  const MUS = { gain: null, win: 0, wakeUntil: 0, tint: [0.34, 0.87, 1], out: new Float32Array(N * 3), coverOnly: false, bpm: 100, beatT0: 0, taps: [], on: false, ctx: null, an: null, src: null, freq: null, list: [], idx: 0, paused: false, gen: 0,
                 cover: null, coverOld: null, sea: null, seaOld: null, swap: 0, az: -40, t: 0,
                 bands: new Float32Array(8), beat: 0, leds: new Float32Array(N * 3) };
   const musEl = id => document.getElementById(id);
@@ -789,6 +803,18 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const cov = coverFromImage(img);
     if (MUS.cover) { MUS.coverOld = MUS.cover; MUS.seaOld = MUS.sea; MUS.swap = SWAP_MS; }
     MUS.cover = cov; MUS.sea = seaFromCover(cov);
+    // 眼睛的颜色：封面里「鲜艳 × 亮」加权的主色，避开安全色（琥珀、粉红、静音红那一段挪到 72° / 306°），和 globe.c 一样
+    const wsum = [0, 0, 0]; let ws = 1e-6;
+    for (let i = 0; i < COVER_N * COVER_N; i++) {
+      const r = cov[i * 3], g = cov[i * 3 + 1], b = cov[i * 3 + 2], mx = Math.max(r, g, b), k = (mx - Math.min(r, g, b)) * mx;
+      wsum[0] += k * r; wsum[1] += k * g; wsum[2] += k * b; ws += k;
+    }
+    const [cr, cg, cb] = wsum.map(v => v / ws), cmx = Math.max(cr, cg, cb), cd = cmx - Math.min(cr, cg, cb);
+    let hue = cd <= 0 ? 0 : cmx === cr ? ((cg - cb) / cd) % 6 : cmx === cg ? (cb - cr) / cd + 2 : (cr - cg) / cd + 4;
+    hue = (hue * 60 + 360) % 360;
+    if (hue < 72 || hue > 306) hue = (hue < 72 ? 72 - hue : 72 + 360 - hue) <= (hue > 306 ? hue - 306 : hue + 360 - 306) ? 72 : 306;
+    const hsvc = (h, sat) => { const f = n => { const kk = (n + h / 60) % 6; return 1 - sat * Math.max(0, Math.min(kk, 4 - kk, 1)); }; return [f(5), f(3), f(1)]; };
+    MUS.tint = hsvc(hue, 0.65);
     if (!MUS.coverOld) { MUS.coverOld = MUS.cover; MUS.seaOld = MUS.sea; }
     const cc = musEl('mus-cover'), g = cc.getContext('2d');
     const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, m = Math.min(w, h);
@@ -865,8 +891,15 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     g.fillStyle = cs.getPropertyValue('--eye').trim() || '#56DEFF';
     for (let i = 0; i < 8; i++) { const h = MUS.bands[i] * bc.height; g.fillRect(i * 40 + 4, bc.height - h, 32, h); }
   }
+  // 放歌时叫它：歌不停、声音变小；正前方开黑窗口，眼睛用封面的主色睁开；说完了窗口合上（和 globe.c、sphere_logic.c 一样）
+  function musicCalled() {
+    return live && !SIM.asleep && (SIM.app !== 'idle' || SIM.confirm || talkOn || performance.now() < MUS.wakeUntil);
+  }
   function musicTick(dt) {
     MUS.t += dt;
+    const want = musicCalled() ? 1 : 0;
+    MUS.win = want > MUS.win ? Math.min(1, MUS.win + dt / 450) : Math.max(0, MUS.win - dt / 450);
+    if (MUS.gain) MUS.gain.gain.setTargetAtTime(want ? 0.4 : 1, MUS.ctx.currentTime, 0.15);
     MUS.az = wrap180(MUS.az + dt * 0.36 / TURN_S);
     MUS.swap = Math.max(0, MUS.swap - dt);
     MUS.beat *= Math.exp(-dt / 180);
@@ -1077,7 +1110,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     if (!MUS.ctx) {
       MUS.ctx = new (window.AudioContext || window.webkitAudioContext)();
       MUS.an = MUS.ctx.createAnalyser(); MUS.an.fftSize = 2048; MUS.an.smoothingTimeConstant = 0.5;
-      MUS.an.connect(MUS.ctx.destination); MUS.freq = new Uint8Array(MUS.an.frequencyBinCount);
+      MUS.gain = MUS.ctx.createGain(); MUS.an.connect(MUS.gain).connect(MUS.ctx.destination);   // 频谱在调音量之前量，被叫到时声音变小灯不乱
+      MUS.freq = new Uint8Array(MUS.an.frequencyBinCount);
     }
     if (MUS.ctx.state === 'suspended') await MUS.ctx.resume();
     if (MUS.src) { MUS.src.onended = null; try { MUS.src.stop(); } catch (e) {} MUS.src = null; }
@@ -1187,7 +1221,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 
   let talkOn = false, tour = false, tourNext = 0, talkT = 0, wasTalking = false;
   function startLive() {
-    if (MUS.on) musicStop();                                               // 点了别的：歌停下
+    if (MUS.on) MUS.wakeUntil = performance.now() + 4000;                  // 放歌时被叫到 / 点了表情：歌不停，前面开窗口
     if (!live) { live = true; playing = false; playBtn.textContent = '播放'; }
   }
   function stopLive() {
@@ -1640,10 +1674,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   function loop(now, fallback) {
     lastLoop = performance.now();
     const dt = Math.max(0, Math.min(500, now - last)); last = now;   // 按真实时间走：网页卡的时候也不会把变形拖慢
-    if (MUS.on) {
+    if (MUS.on && !live) {
       musicTick(dt);
       draw();
     } else if (live) {
+      if (MUS.on) musicTick(dt);                     // 放歌时叫它：歌继续，窗口和眼睛照上面的规则
       simTick(dt);
       const speaking = SIM.app === 'speaking' && !SIM.confirm && !SIM.asleep;
       if (talkOn || speaking) {                      // 模拟说话：音量一会儿大一会儿小
