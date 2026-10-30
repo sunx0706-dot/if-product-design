@@ -16,11 +16,11 @@ cp "$FW"/link/eve_cloud.cc "$FW"/link/eve_cloud.h "$DST"/
 
 K="$XZ/main/Kconfig.projbuild"
 if ! grep -q BOARD_TYPE_EVE_PENDANT "$K"; then
-  awk '{print} /config BOARD_TYPE_ESP_BOX_3/ {f=1} f && /depends on IDF_TARGET_ESP32S3/ {print "    config BOARD_TYPE_EVE_PENDANT\n        bool \"Eve pendant board (伊芙挂坠)\"\n        depends on IDF_TARGET_ESP32S3"; f=0}' "$K" > "$K.new" && mv "$K.new" "$K"
+  awk '{print} /config BOARD_TYPE_ESP32_S3_BOX$/ {f=1} f && /depends on IDF_TARGET_ESP32S3/ {print "    config BOARD_TYPE_EVE_PENDANT\n        bool \"Eve pendant board (伊芙挂坠)\"\n        depends on IDF_TARGET_ESP32S3"; f=0}' "$K" > "$K.new" && mv "$K.new" "$K"
 fi
 C="$XZ/main/CMakeLists.txt"
 if ! grep -q BOARD_TYPE_EVE_PENDANT "$C"; then
-  awk '{print} /set\(BOARD_DIR "esp-box-3"\)/ {print "elseif(CONFIG_BOARD_TYPE_EVE_PENDANT)\n    set(BOARD_DIR \"eve/eve-pendant\")"}' "$C" > "$C.new" && mv "$C.new" "$C"
+  awk '{print} /set\(BOARD_DIR "espressif\/esp32-s3-box"\)/ {print "elseif(CONFIG_BOARD_TYPE_EVE_PENDANT)\n    set(BOARD_DIR \"eve/eve-pendant\")"}' "$C" > "$C.new" && mv "$C.new" "$C"
 fi
 Y="$XZ/main/idf_component.yml"
 for dep in "espressif/usb_host_uac:\n    version: ^1.0.0\n    rules:\n    - if: target in [esp32s3]" "espressif/led_strip: ^3.0.0"; do

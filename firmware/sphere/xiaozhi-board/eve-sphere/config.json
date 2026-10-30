@@ -11,7 +11,16 @@
                 "CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y",
                 "CONFIG_ESP_HOSTED_SDIO_4_BIT_BUS=y",
                 "CONFIG_SPI_FLASH_SUPPORT_GD_CHIP=y",
-                "CONFIG_SPIRAM_SPEED_200M=y"
+                "CONFIG_SPIRAM_SPEED_200M=y",
+                "CONFIG_WAKE_WORD_DISABLED=n",
+                "CONFIG_USE_ESP_WAKE_WORD=n",
+                "CONFIG_USE_AFE_WAKE_WORD=n",
+                "CONFIG_USE_CUSTOM_WAKE_WORD=y",
+                "CONFIG_CUSTOM_WAKE_WORD=\"ni hao yi fu\"",
+                "CONFIG_CUSTOM_WAKE_WORD_DISPLAY=\"你好伊芙\"",
+                "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=20",
+                "CONFIG_SR_MN_CN_MULTINET7_QUANT=y",
+                "CONFIG_SR_MN_EN_NONE=y"
             ]
         }
     ]

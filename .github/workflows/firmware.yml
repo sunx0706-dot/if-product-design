@@ -1,0 +1,79 @@
+# 每次推送代码，在 GitHub 的服务器上用乐鑫的编译工具把球（ESP32-P4）和挂坠（ESP32-S3）的固件各编一遍。
+# 不用等硬件就能发现编译错误。小智固件钉在一个具体版本上（XIAOZHI_REF），升级时改这一行、确认编得过再合。
+name: 固件编译
+
+on:
+  push:
+    paths:
+      - 'firmware/**'
+      - '.github/workflows/firmware.yml'
+  workflow_dispatch:
+
+env:
+  XIAOZHI_REF: addb1ed59bd7
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: espressif/idf:release-v6.1
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 球（ESP32-P4）
+            board: sphere
+            target: esp32p4
+            kconfig: CONFIG_BOARD_TYPE_EVE_SPHERE
+            config: firmware/sphere/xiaozhi-board/eve-sphere/config.json
+          - name: 挂坠（ESP32-S3）
+            board: pendant
+            target: esp32s3
+            kconfig: CONFIG_BOARD_TYPE_EVE_PENDANT
+            config: firmware/pendant/xiaozhi-board/eve-pendant/config.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 取小智固件
+        run: |
+          git clone --filter=blob:none https://github.com/78/xiaozhi-esp32 /xz
+          cd /xz && git checkout "$XIAOZHI_REF"
+
+      - name: 装上伊芙的板子
+        run: sh firmware/${{ matrix.board }}/xiaozhi-board/install.sh /xz
+
+      - name: 板子的设置
+        shell: bash
+        run: |
+          python3 - "${{ matrix.config }}" "${{ matrix.kconfig }}" > /xz/sdkconfig.board <<'PY'
+          import json, sys
+          cfg = json.load(open(sys.argv[1], encoding='utf-8'))
+          print(f'{sys.argv[2]}=y')
+          for line in cfg['builds'][0].get('sdkconfig_append', []):
+              print(line)
+          PY
+          cat /xz/sdkconfig.board
+
+      - name: 编译
+        shell: bash
+        run: |
+          . $IDF_PATH/export.sh
+          cd /xz
+          idf.py -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board" set-target ${{ matrix.target }}
+          idf.py build 2>&1 | tee build.log
+          exit ${PIPESTATUS[0]}
+
+      - name: 编译出错时：把错误挑出来
+        if: failure()
+        shell: bash
+        run: grep -n -E "error:|undefined reference|No such file" /xz/build.log | head -80 || true
+
+      - name: 存下固件
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.board }}
+          path: |
+            /xz/build/*.bin
+            /xz/build/bootloader/*.bin
+            /xz/build/partition_table/*.bin
