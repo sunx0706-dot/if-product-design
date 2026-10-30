@@ -317,7 +317,8 @@ def keepout(B, pts, copper=False):
     z.SetDoNotAllowCopperPour(copper)
     z.SetDoNotAllowFootprints(False)
     ls = pcbnew.LSET()
-    for layer in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+    n = B.b.GetCopperLayerCount()                  # 板子有几层铜就禁几层（4 层板、6 层板都对）
+    for layer in [pcbnew.F_Cu] + [pcbnew.In1_Cu + i for i in range(n - 2)] + [pcbnew.B_Cu]:
         ls.AddLayer(layer)
     z.SetLayerSet(ls)
     ol = z.Outline()

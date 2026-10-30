@@ -1,12 +1,12 @@
 """挂坠主板（Pendant Main Board v0.1）：用脚本生成 KiCad 电路板。
 
-圆形 Ø34 mm、底边切平（USB-C 在这里），4 层板。装在挂坠里时：元件面朝后（朝电池），光面朝前，灯板平贴在光面上。
+圆形 Ø34 mm、底边切平（USB-C 在这里），6 层板（0.8 mm）。装在挂坠里时：元件面朝后（朝电池），光面朝前，灯板平贴在光面上。
 这份脚本按「看元件面」画：F.Cu 是元件面，B.Cu 是贴灯板的光面。从正面看到的左右，在这里是反的
 （灯板上右边的天线空格、半孔焊盘，在这里都在左边）。
-  F.Cu 元件和信号线        In1.Cu 整层地        In2.Cu 整层 3.3V        B.Cu 地 + 接灯板的 6 个焊盘 + 少量信号
+  6 层：F.Cu 元件和走线 / In1.Cu 整层地 / In2、In3 走线（其余铺地）/ In4.Cu 整层 3.3V / B.Cu 地 + 接灯板的 6 个焊盘 + 少量走线
 
 板上有：ESP32-S3R8（芯片内 8 MB PSRAM）+ 16 MB 闪存 + 40 MHz 晶振 + 贴片天线（照乐鑫官方 ESP32-S3 参考电路）；
-USB-C（充电、下载）；充电（USB 和无线充接收两路，充满自动停）；3.3V 稳压；给灯板的 5V 升压（带电源开关，不亮时彻底断电）；
+USB-C（充电、下载；也能插 USB-C 数字耳机，TUSB320 判断、给耳机供电）；充电（USB 经 MCP73831，无线充由 BQ51050B 接收并直接充电池，两路都充满自动停）；3.3V 稳压；给灯板的 5V 升压（带电源开关，不亮时彻底断电）；
 数据 3.3V → 5V；2 颗 I2S 数字麦克风 + I2S 功放（小喇叭）；线性振动马达驱动；三轴加速度计（拿起来亮屏）；按键（圆顶按下去）。
 电池、喇叭、振动马达、无线充线圈都是外接件，焊在板边的焊盘上。
 
@@ -17,6 +17,7 @@ USB-C（充电、下载）；充电（USB 和无线充接收两路，充满自�
 """
 import importlib.util
 import math
+import os
 import pathlib
 
 import pcbnew
@@ -44,8 +45,16 @@ MIC_PORT_R = 15.5
 
 R0402, C0402, C0603, C0805 = (('Resistor_SMD', 'R_0402_1005Metric'), ('Capacitor_SMD', 'C_0402_1005Metric'),
                               ('Capacitor_SMD', 'C_0603_1608Metric'), ('Capacitor_SMD', 'C_0805_2012Metric'))
+R0201, C0201 = ('Resistor_SMD', 'R_0201_0603Metric'), ('Capacitor_SMD', 'C_0201_0603Metric')
+# 板子只有 Ø34，又加了无线充：普通的小电阻、小电容（低压、≤ 1 µF）都用 0201（嘉立创能贴），省出来的地方给无线充和走线。
+# 射频匹配、无线充的高压电容还是 0402
+MID_0402 = {'4.7uF': '0402 4.7µF 10V X5R', '10uF': '0402 10µF 10V X5R'}
+SMALL_CAP = {'100nF': '0201 100nF 10V X5R', '1uF': '0201 1µF 6.3V X5R', '10nF': '0201 10nF 16V X7R', '15pF': '0201 15pF 50V C0G'}
 CAP_LCSC = {'100nF': ('C1525', '0402 100nF 16V'), '1uF': ('C52923', '0402 1µF 16V'), '10nF': ('C15195', '0402 10nF 50V'),
-            '10uF': ('C19702', '0603 10µF 10V'), '15pF': ('C1548', '0402 15pF 50V'), '4.7uF': ('C23733', '0603 4.7µF 10V')}
+            '10uF': ('C19702', '0603 10µF 10V'), '15pF': ('C1548', '0402 15pF 50V'), '4.7uF': ('C23733', '0603 4.7µF 10V'),
+            # 无线充接收用（耐压 25V 以上，线圈两端电压会到十几伏）
+            '22nF': ('', '0402 22nF 25V X7R'), '2.2nF': ('', '0402 2.2nF 50V C0G'), '470nF': ('', '0402 470nF 25V X5R'),
+            '10uF25': ('', '0603 10µF 25V X5R'), '100nF50': ('', '0402 100nF 50V X7R'), '68nF': ('', '0402 68nF 50V X7R')}
 
 
 def mirror(x, y):
@@ -69,6 +78,9 @@ class MainBuilder(Builder):
         nc.SetViaDiameter(MM(0.4))
         nc.SetViaDrill(MM(0.2))
         self.boxes = []                    # 已经放下的元件（外框），自动摆放时避开
+        # 6 层：F 元件和走线 / In1 整层地 / In2、In3 走线 / In4 整层 3.3V / B 地 + 接灯板的焊盘
+        self.b.SetCopperLayerCount(6)
+        ds.SetCopperLayerCount(6)
 
     def put(self, lib, name, ref, value, x, y, rot, pads, lcsc='', mpn=''):
         fp = self.place(lib, name, ref, value, x, y, rot, pads, lcsc, mpn)
@@ -80,7 +92,7 @@ class MainBuilder(Builder):
         """放在 (x, y) 附近第一个不和别人重叠、在板子里面的地方（由近到远一圈圈找）。"""
         fp = self.place(lib, name, ref, value, x, y, rot, pads, lcsc, mpn)
         fp.Value().SetVisible(False)
-        for d in [0] + [0.2 * k for k in range(1, 90)]:
+        for d in [0] + [0.2 * k for k in range(1, 180)]:      # 最远找到 36 mm：整块板都能找到
             n = max(1, int(2 * math.pi * d / 0.2))
             for k in range(n):
                 a = 2 * math.pi * k / n
@@ -135,15 +147,18 @@ def pin_xy(fp, num):
     raise KeyError(num)
 
 
-def cap(B, ref, val, x, y, a, b='GND', rot=0):
-    big = False
-    mid = val in ('4.7uF', '10uF')
+def cap(B, ref, val, x, y, a, b='GND', rot=0, small=True):
+    if small and val in SMALL_CAP:
+        return B.near(*C0201, ref, val, x, y, {'1': a, '2': b}, '', SMALL_CAP[val], rot)
+    if val in MID_0402:                    # 4.7 µF、10 µF 也用 0402（10V），省地方；无线充那颗 25V 的还是 0603
+        return B.near(*C0402, ref, val, x, y, {'1': a, '2': b}, '', MID_0402[val], rot)
+    mid = val in ('4.7uF', '10uF', '10uF25')
     lcsc, mpn = CAP_LCSC[val]
-    return B.near(*(C0805 if big else C0603 if mid else C0402), ref, val, x, y, {'1': a, '2': b}, lcsc, mpn, rot)
+    return B.near(*(C0603 if mid else C0402), ref, val, x, y, {'1': a, '2': b}, lcsc, mpn, rot)
 
 
 def res(B, ref, val, x, y, a, b, lcsc='', rot=0):
-    return B.near(*R0402, ref, val, x, y, {'1': a, '2': b}, lcsc, f'0402 {val}Ω 1%', rot)
+    return B.near(*R0201, ref, val, x, y, {'1': a, '2': b}, '', f'0201 {val}Ω 1%', rot)
 
 
 def edge(B):
@@ -168,9 +183,9 @@ def edge(B):
 S3_PINS = {
     '1': 'RF_CHIP', '2': 'VDD3P3', '3': 'VDD3P3', '4': 'CHIP_PU', '5': 'BTN', '6': 'VBAT_ADC', '7': 'PWR_DET',
     '9': 'I2S_BCLK', '10': 'I2S_WS', '11': 'AMP_DIN', '12': 'MIC_DATA', '13': 'AMP_SD', '14': 'LED_D33', '15': 'LED_EN',
-    '16': 'I2C_SDA', '17': 'I2C_SCL', '18': 'IMU_INT', '19': 'HAP_EN', '20': '+3V3', '21': 'CHG_STAT',
+    '16': 'I2C_SDA', '17': 'I2C_SCL', '18': 'IMU_INT', '19': 'HAP_EN', '20': '+3V3', '21': 'CHG_STAT', '22': 'QI_CHG', '23': 'USB_ID', '24': 'OTG_EN',
     '25': 'USB_DM', '26': 'USB_DP', '29': 'VDD_SPI', '30': 'FL_HOLD', '31': 'FL_WP', '32': 'FL_CS', '33': 'FL_CLK',
-    '34': 'FL_DO', '35': 'FL_DI', '46': '+3V3', '49': 'UART_TX', '50': 'UART_RX', '53': 'XTAL_N', '54': 'XTAL_P_CHIP',
+    '34': 'FL_DO', '35': 'FL_DI', '46': '+3V3',  '53': 'XTAL_N', '54': 'XTAL_P_CHIP',
     '55': '+3V3', '56': '+3V3', '57': 'GND',
 }
 S3_XY = (-6.0, -2.0)
@@ -247,27 +262,42 @@ def power(B):
           {'A4': 'VBUS', 'A9': 'VBUS', 'B4': 'VBUS', 'B9': 'VBUS', 'A1': 'GND', 'A12': 'GND', 'B1': 'GND', 'B12': 'GND',
            'S1': 'GND', 'A5': 'CC1', 'B5': 'CC2', 'A6': 'USB_DP', 'B6': 'USB_DP', 'A7': 'USB_DM', 'B7': 'USB_DM'},
           'C165948', 'TYPE-C-31-M-12')
-    res(B, 'R3', '5.1k', -3.0, 5.0, 'CC1', 'GND', 'C25905')
-    res(B, 'R4', '5.1k', 3.0, 5.0, 'CC2', 'GND', 'C25905')
+    # USB-C 口两用：插充电器 → 充电（这块板当「被供电的一方」）；插 USB-C 数字耳机 → 挂坠给耳机供电、当主机放声音。
+    # TUSB320 自动判断插的是什么（取代原来 CC 上两个 5.1k 下拉；电池完全没电时先用无线充充一会儿，或者它没电时 CC 也是下拉，见 README）。
+    # ID 脚（开漏，S3 内部上拉）：插的是耳机（要我们供电）时拉低 → S3 的 GPIO17 读到，打开 OTG_EN（GPIO18）。
+    B.near('Package_DFN_QFN', 'Texas_X2QFN-12_1.6x1.6mm_P0.4mm', 'U12', 'TUSB320', -3.0, 5.0,
+           {'1': 'CC1', '2': 'CC2', '3': '', '4': 'VBUS_DET', '5': '+3V3', '6': '', '7': 'I2C_SDA', '8': 'I2C_SCL',
+            '9': 'USB_ID', '10': 'GND', '11': 'GND', '12': '+3V3'}, '', 'TUSB320IRWBR')   # PORT 悬空 = 两用；ADDR 接 3.3V = I2C 地址 0x67
+    cap(B, 'C44', '100nF', -3.0, 5.0, '+3V3')
+    res(B, 'R32', '910k', -3.0, 5.0, 'VBUS', 'VBUS_DET')          # 数据手册：VBUS_DET 经约 900k 接 VBUS
     B.near('Package_TO_SOT_SMD', 'SOT-23-6', 'U9', 'USBLC6-2SC6', 0.0, 4.0,
            {'1': 'USB_DM', '2': 'GND', '3': 'USB_DP', '4': 'USB_DP', '5': 'VBUS', '6': 'USB_DM'}, 'C7519', 'USBLC6-2SC6')
-    # 两路充电输入（USB、无线充接收）各经一个肖特基二极管并到充电芯片
-    B.near('Diode_SMD', 'D_SOD-323', 'D1', 'B5819WS', 6.0, 6.5, {'1': 'CHG_IN', '2': 'VBUS'}, '', 'B5819WS')
-    B.near('Diode_SMD', 'D_SOD-323', 'D2', 'B5819WS', 9.0, 5.5, {'1': 'CHG_IN', '2': 'QI_5V'}, '', 'B5819WS')
+    # USB 的电直接进充电芯片（无线充由 qi_rx() 里的 BQ51050B 自己充电池，不用二极管合路了）
     # 充电：MCP73831（4.2V，PROG 12 kΩ ≈ 83 mA，电池 150 mAh 约 0.5C）。STAT：充电中低、充满高
     B.near('Package_TO_SOT_SMD', 'SOT-23-5', 'U3', 'MCP73831-2-OT', 8.0, 2.0,
-           {'1': 'CHG_STAT', '2': 'GND', '3': 'VBAT', '4': 'CHG_IN', '5': 'PROG'}, 'C424093', 'MCP73831T-2ACI/OT')
-    res(B, 'R5', '12k', 8.0, 2.0, 'PROG', 'GND')
-    cap(B, 'C15', '4.7uF', 8.0, 2.0, 'CHG_IN')
+           {'1': 'CHG_STAT', '2': 'GND', '3': 'VBAT', '4': 'VBUS', '5': 'PROG'}, 'C424093', 'MCP73831T-2ACI/OT')
+    res(B, 'R5', '12k', 8.0, 2.0, 'PROG', 'PROG_LO')                # 下端经 Q6 接地：Q6 关 = PROG 悬空 = 不充
+    cap(B, 'C15', '4.7uF', 8.0, 2.0, 'VBUS')
     cap(B, 'C16', '4.7uF', 8.0, 2.0, 'VBAT')
     res(B, 'R6', '100k', 8.0, 2.0, '+3V3', 'CHG_STAT', 'C25741')
-    # 有没有插电（USB 或无线充）：分压后给 S3 读
-    res(B, 'R7', '100k', 6.0, 4.0, 'CHG_IN', 'PWR_DET', 'C25741')
+    # 有没有插 USB：分压后给 S3 读（无线充有没有在充看 QI_CHG）
+    res(B, 'R7', '100k', 6.0, 4.0, 'VBUS', 'PWR_DET', 'C25741')
     res(B, 'R8', '100k', 6.0, 4.0, 'PWR_DET', 'GND', 'C25741')
     # 电池电压：1 MΩ / 1 MΩ 分压
     res(B, 'R9', '1M', 3.0, 1.0, 'VBAT', 'VBAT_ADC', 'C26083')
     res(B, 'R10', '1M', 3.0, 1.0, 'VBAT_ADC', 'GND', 'C26083')
     cap(B, 'C17', '100nF', 3.0, 1.0, 'VBAT_ADC')
+    # 当主机给耳机供电：灯板那路 5.1V（MT3608）经两个源极相接的 P-MOS 送到 VBUS（栅极拉到公共源极 = 关，两个体二极管对着、两个方向都不通，
+    # 插充电器时不会倒灌进灯板）；OTG_EN 同时让充电芯片停下（PROG 悬空 = 不充），免得电池自己充自己。
+    B.near('Package_TO_SOT_SMD', 'SOT-23', 'Q4', 'AO3401A', 6.0, 8.0, {'1': 'VBUS_G', '2': 'VBUS_MID', '3': '+5V_LED'}, 'C15127', 'AO3401A')
+    B.near('Package_TO_SOT_SMD', 'SOT-23', 'Q8', 'AO3401A', 6.0, 8.0, {'1': 'VBUS_G', '2': 'VBUS_MID', '3': 'VBUS'}, 'C15127', 'AO3401A')
+    res(B, 'R28', '100k', 6.0, 8.0, 'VBUS_MID', 'VBUS_G', 'C25741')
+    B.near('Package_TO_SOT_SMD', 'SOT-523', 'Q5', '2N7002T', 6.0, 8.0, {'1': 'OTG_EN', '2': 'GND', '3': 'VBUS_G'}, '', '2N7002T SOT-523')
+    res(B, 'R29', '100k', 6.0, 8.0, 'OTG_EN', 'GND', 'C25741')
+    # 充电开关：平时 VBUS 经 100k 把 Q6 打开（没电池、S3 没开机也能充）；OTG_EN 高时 Q7 把它关掉
+    B.near('Package_TO_SOT_SMD', 'SOT-523', 'Q6', '2N7002T', 8.0, 2.0, {'1': 'CHG_ON', '2': 'GND', '3': 'PROG_LO'}, '', '2N7002T SOT-523')
+    B.near('Package_TO_SOT_SMD', 'SOT-523', 'Q7', '2N7002T', 8.0, 2.0, {'1': 'OTG_EN', '2': 'GND', '3': 'CHG_ON'}, '', '2N7002T SOT-523')
+    res(B, 'R30', '100k', 8.0, 2.0, 'VBUS', 'CHG_ON', 'C25741')
     # 3.3V：AP2112K（600 mA，压差小）
     B.near('Package_TO_SOT_SMD', 'SOT-23-5', 'U4', 'AP2112K-3.3', 4.0, -6.0,
            {'1': 'VBAT', '2': 'GND', '3': 'VBAT', '5': '+3V3'}, 'C51118', 'AP2112K-3.3TRG1')
@@ -278,7 +308,7 @@ def power(B):
 def led_power(B):
     """灯板电源：P-MOS 开关（不亮时彻底断电：236 颗灯不亮也要吃电）→ MT3608 升到 5.1V → 灯板。数据 3.3V → 5V。"""
     B.near('Package_TO_SOT_SMD', 'SOT-23', 'Q1', 'AO3401A', 11.0, -4.0, {'1': 'LED_G', '2': 'VBAT', '3': 'LED_IN'}, 'C15127', 'AO3401A')
-    B.near('Package_TO_SOT_SMD', 'SOT-23', 'Q2', '2N7002', 11.0, -4.0, {'1': 'LED_EN', '2': 'GND', '3': 'LED_G'}, 'C8545', '2N7002')
+    B.near('Package_TO_SOT_SMD', 'SOT-523', 'Q2', '2N7002T', 11.0, -4.0, {'1': 'LED_EN', '2': 'GND', '3': 'LED_G'}, '', '2N7002T SOT-523')
     res(B, 'R11', '100k', 11.0, -4.0, 'VBAT', 'LED_G', 'C25741')
     res(B, 'R12', '100k', 11.0, -4.0, 'LED_EN', 'GND', 'C25741')
     B.near('Package_TO_SOT_SMD', 'SOT-23-6', 'U5', 'MT3608', 12.0, 2.0,
@@ -296,6 +326,39 @@ def led_power(B):
            {'1': 'GND', '2': 'LED_D33', '3': 'GND', '4': 'LED_D5V', '5': '+5V_LED'}, '', 'SN74AHCT1G125DBVR')
     cap(B, 'C23', '100nF', x + 2.5, y + 0.5, '+5V_LED')
     res(B, 'R15', '33', x + 2.5, y + 0.5, 'LED_D5V', 'LED_DIN', 'C25105')
+
+
+def qi_rx(B):
+    """无线充接收：TI BQ51050B（Qi 接收 + 锂电池充电一体，4.2V），线圈直接焊到板上的两个焊盘。
+    照数据手册的典型电路：线圈 → 串联谐振电容（和线圈电感在 100 kHz 谐振）→ AC1/AC2，并联一个小电容（1 MHz 检测用），
+    BOOT / COMM / CLAMP 各一对电容，RECT 储能电容，ILIM + FOD 设最大电流和异物检测，TERM 设充满判断，TS 接 10 kΩ（没装热敏电阻 = 常温）。
+    **串联、并联电容和 FOD 电阻都要按买到的线圈实测调整**（数值见下，先按常见 11 µH 接收线圈算）。"""
+    x0, y0 = -10.5, -6.0                               # 左上那片（电池范围里的元件都很矮，≤ 0.9 mm）
+    u = B.near('Package_DFN_QFN', 'Texas_VQFN-RHL-20', 'U11', 'BQ51050B', x0, y0,
+               {'1': 'GND', '2': 'QI_AC1', '3': 'QI_BOOT1', '4': 'VBAT', '5': 'QI_CLAMP1', '6': 'QI_COMM1', '7': 'QI_CHG',
+                '8': '', '9': 'GND', '10': 'QI_TERM', '11': 'GND', '12': 'QI_ILIM', '13': 'QI_TS', '14': 'QI_FOD',
+                '15': 'QI_COMM2', '16': 'QI_CLAMP2', '17': 'QI_BOOT2', '18': 'QI_RECT', '19': 'QI_AC2', '20': 'GND', '21': 'GND'},
+               '', 'BQ51050BRHLR')
+    x, y = pcbnew.ToMM(u.GetPosition().x), pcbnew.ToMM(u.GetPosition().y)
+    # 串联谐振电容：线圈一端 QI_COIL1 → 100 nF × 2 并联（200 nF，配约 11 µH 的接收线圈在约 100 kHz 谐振）→ AC1
+    for ref in ('C31', 'C32'):
+        cap(B, ref, '100nF50', x, y, 'QI_COIL1', 'QI_AC1')
+    cap(B, 'C34', '2.2nF', x, y, 'QI_AC1', 'QI_AC2')            # 并联电容（1 MHz 检测谐振，按线圈调）
+    cap(B, 'C35', '10nF', x, y, 'QI_BOOT1', 'QI_AC1', small=False)
+    cap(B, 'C36', '10nF', x, y, 'QI_BOOT2', 'QI_AC2', small=False)
+    cap(B, 'C37', '22nF', x, y, 'QI_COMM1', 'QI_AC1')
+    cap(B, 'C38', '22nF', x, y, 'QI_COMM2', 'QI_AC2')
+    cap(B, 'C39', '470nF', x, y, 'QI_CLAMP1', 'QI_AC1')
+    cap(B, 'C40', '470nF', x, y, 'QI_CLAMP2', 'QI_AC2')
+    cap(B, 'C41', '10uF25', x, y, 'QI_RECT')
+    cap(B, 'C42', '100nF50', x, y, 'QI_RECT')
+    cap(B, 'C43', '1uF', x, y, 'VBAT', small=False)
+    # 最大充电电流：I = 314 / R_ILIM（R_ILIM = R21 + R22）≈ 150 mA（150 mAh 电池 1C 以内）；R22 同时是异物检测（FOD）电阻
+    res(B, 'R21', '1.8k', x, y, 'QI_ILIM', 'QI_FOD')
+    res(B, 'R22', '300', x, y, 'QI_FOD', 'GND')
+    res(B, 'R23', '10k', x, y, 'QI_TERM', 'GND', 'C25744')      # 充满判断（约 10% 电流时停），按数据手册公式微调
+    res(B, 'R24', '10k', x, y, 'QI_TS', 'GND', 'C25744')        # 没装电池热敏电阻：10 kΩ 固定 = 常温，正常充电
+    res(B, 'R25', '100k', x, y, '+3V3', 'QI_CHG', 'C25741')     # 充电状态（开漏，充电中拉低）给 S3 GPIO16
 
 
 def polar(r, deg):
@@ -330,12 +393,12 @@ def sensors(B):
            {'1': '+3V3', '4': 'I2C_SCL', '5': 'GND', '6': 'I2C_SDA', '7': 'GND', '8': '+3V3', '10': 'GND',
             '11': 'IMU_INT', '12': 'GND', '14': '+3V3'}, '', 'LIS3DHTR')
     cap(B, 'C28', '100nF', 1.0, -8.0, '+3V3')
-    # 线性振动马达驱动 DRV2605L（I2C 地址 0x5A，自动找马达谐振频率）
-    B.near('Package_SO', 'VSSOP-10_3x3mm_P0.5mm', 'U10', 'DRV2605L', 6.0, -10.0,
-           {'1': 'HAP_REG', '2': 'I2C_SCL', '3': 'I2C_SDA', '4': 'GND', '5': 'HAP_EN', '6': 'VBAT', '7': 'LRA_P',
-            '8': 'GND', '9': 'LRA_N', '10': 'VBAT'}, '', 'DRV2605LDGSR')
-    cap(B, 'C29', '1uF', 6.0, -10.0, 'HAP_REG')
-    cap(B, 'C30', '1uF', 6.0, -10.0, 'VBAT')
+    # 振动：Ø6 扁平转子马达（ERM），一个小 MOS 管低边开关，S3 用 PWM 调强弱（马达额定 3V，电池 4.2V 时占空比限到 70%）
+    B.near('Package_TO_SOT_SMD', 'SOT-23', 'Q3', '2N7002', 6.0, -10.0, {'1': 'HAP_G', '2': 'GND', '3': 'LRA_N'}, 'C8545', '2N7002')
+    res(B, 'R26', '100', 6.0, -10.0, 'HAP_EN', 'HAP_G', 'C25076')
+    res(B, 'R27', '100k', 6.0, -10.0, 'HAP_G', 'GND', 'C25741')
+    B.near('Diode_SMD', 'D_SOD-323', 'D4', '1N4148WS', 6.0, -10.0, {'1': 'VBAT', '2': 'LRA_N'}, 'C2128', '1N4148WS')   # 马达断开时的续流
+    # 马达正极直接接电池：LRA_P = VBAT（焊盘 TP5）
     res(B, 'R18', '4.7k', -1.0, -10.5, '+3V3', 'I2C_SDA', 'C25900')
     res(B, 'R19', '4.7k', -1.0, -10.5, '+3V3', 'I2C_SCL', 'C25900')
 
@@ -347,12 +410,12 @@ def ui(B):
 
 
 def wire_pads(B):
-    """外接件的焊盘：电池、喇叭、振动马达、无线充接收线圈；串口调试焊盘。"""
+    """外接件的焊盘：电池、喇叭、振动马达、无线充线圈（线圈两根线直接焊上来，接收芯片在板上）；串口调试焊盘。"""
     pads = [('TP1', 'VBAT', 9.0, -12.0, '电池 +'), ('TP2', 'GND', 7.0, -13.0, '电池 −'),
             ('TP3', 'SPK_P', -9.5, 9.0, '喇叭 +'), ('TP4', 'SPK_N', -9.5, 11.3, '喇叭 −'),
-            ('TP5', 'LRA_P', 13.0, -6.0, '振动 +'), ('TP6', 'LRA_N', 12.0, -8.0, '振动 −'),
-            ('TP7', 'QI_5V', -12.6, 6.0, '无线充 +'), ('TP8', 'GND', -12.6, 8.3, '无线充 −'),
-            ('TP9', 'UART_TX', -6.0, -13.0, 'TX'), ('TP10', 'UART_RX', -4.5, -11.5, 'RX')]
+            ('TP5', 'VBAT', 13.0, -6.0, '振动 +'), ('TP6', 'LRA_N', 12.0, -8.0, '振动 −'),
+            ('TP7', 'QI_COIL1', -12.6, 6.0, '无线充线圈 1'), ('TP8', 'QI_AC2', -12.6, 8.3, '无线充线圈 2')]
+    # 串口调试焊盘不要了：S3 自带 USB，下载程序和看日志都走 USB-C
     for ref, net, x, y, label in pads:
         # 板子太挤，有的焊盘会压在电池边上：组装时先焊好线（线沿板面走到电池旁边出去），再贴上电池（电池底下垫一层绝缘泡棉）
         B.near('TestPoint', 'TestPoint_Pad_1.0x1.0mm', ref, label, x, y, {'1': net})
@@ -414,7 +477,7 @@ def keepouts(B):
     z.SetDoNotAllowCopperPour(False)
     z.SetDoNotAllowFootprints(False)
     ls = pcbnew.LSET()
-    for layer in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+    for layer in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.In4_Cu, pcbnew.B_Cu):
         ls.AddLayer(layer)
     z.SetLayerSet(ls)
     ol = z.Outline()
@@ -501,9 +564,13 @@ def fanout(B):
     return fails
 
 
-POWER_NETS = {'VBAT': 0.4, 'LED_IN': 0.4, '+5V_LED': 0.4, 'BST_SW': 0.4, 'CHG_IN': 0.3, 'VBUS': 0.3, 'QI_5V': 0.3,
-              'SPK_P': 0.3, 'SPK_N': 0.3, 'LRA_P': 0.25, 'LRA_N': 0.25, 'VDD3P3': 0.25, 'VDD_SPI': 0.2, 'RF_CHIP': 0.25,
+POWER_NETS = {'VBAT': 0.4, 'LED_IN': 0.4, '+5V_LED': 0.4, 'BST_SW': 0.4, 'VBUS': 0.3, 'VBUS_MID': 0.3,
+              'QI_COIL1': 0.35, 'QI_AC1': 0.35, 'QI_AC2': 0.35, 'QI_RECT': 0.3,
+              'SPK_P': 0.3, 'SPK_N': 0.3, 'LRA_N': 0.3, 'VDD3P3': 0.25, 'VDD_SPI': 0.2, 'RF_CHIP': 0.25,
               'RF_ANT': 0.25}
+
+
+PLACE_ORDER = 'led_power,qi_rx,power,sensors,wire_pads'
 
 
 def main():
@@ -511,21 +578,23 @@ def main():
     edge(B)
     u = s3(B)
     s3_support(B, u)
-    sensors(B)
-    power(B)
-    led_power(B)
+    ui(B)                    # 位置固定的（按键、麦克风）先放，自动摆的再绕开它们
     audio(B)
-    ui(B)
-    wire_pads(B)
+    # 其余几块的摆放顺序（板子很挤，顺序不同结果不同；这个顺序是试出来能全部放下的）
+    groups = {'wire_pads': wire_pads, 'qi_rx': qi_rx, 'led_power': led_power, 'power': power, 'sensors': sensors}
+    for name in os.environ.get('PENDANT_ORDER', PLACE_ORDER).split(','):
+        groups[name](B)
     led_board_pads(B)
     fanout(B)
     keepouts(B)
     full = outline(0.0)
     B.zone(pcbnew.In1_Cu, 'GND', full)
-    B.zone(pcbnew.In2_Cu, '+3V3', full)
+    B.zone(pcbnew.In2_Cu, 'GND', full)        # 走线层：走完线剩下的地方铺地
+    B.zone(pcbnew.In3_Cu, 'GND', full)
+    B.zone(pcbnew.In4_Cu, '+3V3', full)
     B.zone(pcbnew.B_Cu, 'GND', full)
     B.zone(pcbnew.F_Cu, 'GND', full)
-    B.text('IF PENDANT v0.1', 0.0, -12.0, 0.8)
+    B.text('iF PENDANT v0.2', 0.0, -12.0, 0.8)
     out = HERE / 'pendant_main.kicad_pcb'
     B.b.Save(str(out))
     board = pcbnew.LoadBoard(str(out))
@@ -535,9 +604,10 @@ def main():
     dsn = out.with_suffix('.dsn')
     pcbnew.ExportSpecctraDSN(board, str(dsn))
     text = dsn.read_text(encoding='utf-8')
-    for inner in ('In1.Cu', 'In2.Cu'):
-        text = text.replace(f'(layer {inner}\n      (type signal)', f'(layer {inner}\n      (type power)')
-    classes = ''.join(f'\n    (class pw_{i} "{n}"\n      (circuit\n        (use_via "Via[0-3]_400:200_um")\n      )\n      (rule\n        (width {int(w * 1000)})\n        (clearance 120)\n      )\n    )'
+    # In1 整层地、In4 整层 3.3V 不走线；F、In2、In3、B 四层走线
+    for layer in ('In1.Cu', 'In4.Cu'):
+        text = text.replace(f'(layer {layer}\n      (type signal)', f'(layer {layer}\n      (type power)')
+    classes = ''.join(f'\n    (class pw_{i} "{n}"\n      (circuit\n        (use_via "Via[0-{board.GetCopperLayerCount() - 1}]_400:200_um")\n      )\n      (rule\n        (width {int(w * 1000)})\n        (clearance 120)\n      )\n    )'
                       for i, (n, w) in enumerate(POWER_NETS.items()))
     i = text.index('    (class kicad_default')
     text = text[:i] + classes.lstrip('\n') + '\n' + text[i:]

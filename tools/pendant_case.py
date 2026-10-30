@@ -29,7 +29,8 @@ BAT = (-10.0, -6.0, 10.0, 14.0)       # 电池 20×20（x0, y0, x1, y1）：靠�
 BAT_T = 5.0                           # 502020 电池 5 mm
 LOW_PARTS = 1.2         # 主板上电池那片区域元件最高 1.2 mm（build_main.py 的 BATTERY 区）
 TRAVEL = 0.3            # 按键行程：整块「圆顶 + 两块板」往里按 0.3 mm 就压到 SW1（PTS810 按下去约 0.2 mm 出声）
-BOARD_T = 0.6           # 两块板都是 0.6 mm
+BOARD_T = 0.6           # 灯板 0.6 mm
+MB_T = 0.8              # 主板 6 层，0.8 mm（6 层板最薄）
 LED_H = 0.35            # 1010 灯珠高
 LED_GAP = 0.1           # 灯珠顶到光圈底面
 FLANGE_T = 0.5          # 光圈（灯珠上面那一层透光圈）厚
@@ -48,7 +49,7 @@ MIC_R = 15.5
 # 板子外面另买的零件
 SPK = ((5.0, -11.15), 10.0, 2.5)    # Ø10×2.5 喇叭，出声面朝前（朝主板），声音从底部 USB-C 两侧的孔出去
 LRA = ((-13.6, 0.0), 6.0, 2.5)       # Ø6×2.5 扁平振动马达（电池旁边只剩 7 mm 宽，Ø8 的放不下），左边
-QI_BOARD = (-15.0, -8.4, -10.3, -3.3, 1.6)   # 无线充接收小板最大 4.7×5.1×1.6（见报告：市面小板多数更大）
+# 无线充接收芯片（BQ51050B）已经在主板上，线圈两根线直接焊到主板焊盘，不再有单独的接收小板
 MAGNETS = [(-12.0, 9.5), (12.0, 9.5), (-5.2, -14.2)]   # Ø3×1 磁铁（放进底座槽时对位、夹衣服用），不对称 = 只能 USB 朝下放进去
 MAG_D, MAG_T = 3.0, 1.0
 LANYARD_DEG = (25.0, 155.0)          # 挂绳孔：左右各一组（正面看从右边水平方向逆时针量）
@@ -58,7 +59,7 @@ LANYARD_Z, LANYARD_D = 5.0, 1.2
 Z_COIL = BACK_T
 Z_BAT = Z_COIL + COIL_T
 Z_MB = Z_BAT + BAT_T + TRAVEL + LOW_PARTS      # 主板背面（元件面）
-Z_LB = Z_MB + BOARD_T                          # 灯板背面
+Z_LB = Z_MB + MB_T                             # 灯板背面
 Z_LED = Z_LB + BOARD_T                         # 灯板正面
 Z_FL = Z_LED + LED_H + LED_GAP                 # 光圈底面
 Z_FRONT = Z_FL + FLANGE_T                      # 机身前沿 = 光圈顶面
@@ -307,8 +308,6 @@ def internals(M):
     mesh_obj('喇叭', cyl(sx, sy, sd / 2, Z_BAT, Z_BAT + sh, 48), M['metal'])
     (lx, ly), ld, lh = LRA
     mesh_obj('振动马达', cyl(lx, ly, ld / 2, Z_BAT, Z_BAT + lh, 48), M['metal'])
-    q = QI_BOARD
-    mesh_obj('无线充接收板', box(q[0], q[1], q[2], q[3], Z_BAT, Z_BAT + q[4]), M['pcb'])
     for i, (x, y) in enumerate(MAGNETS):
         mesh_obj(f'磁铁{i + 1}', cyl(x, y, MAG_D / 2, 0.3, 0.3 + MAG_T, 24), M['metal'])
     mesh_obj('USB-C', box(J1_X - J1_W / 2, J1_MOUTH, J1_X + J1_W / 2, J1_BACK, Z_MB - J1_H, Z_MB), M['metal'])
@@ -340,7 +339,7 @@ def tree(ob, dz=0.0):
 
 MOVING = ['挂坠圆顶光圈', '灯板', '灯珠层', '主板', '主板元件', 'USB-C', '按键 SW1']
 TOUCH = {frozenset(p) for p in [('挂坠后盖', '挂坠机身'), ('挂坠后盖', '线圈'), ('线圈', '电池'), ('线圈', '喇叭'), ('线圈', '振动马达'),
-                                ('线圈', '无线充接收板'), ('挂坠后盖', '振动马达'), ('挂坠后盖', '无线充接收板'), ('挂坠后盖', '喇叭'),
+                                ('挂坠后盖', '振动马达'), ('挂坠后盖', '喇叭'),
                                 ('挂坠后盖', '电池'), ('灯板', '主板'), ('灯板', '灯珠层'), ('主板', '主板元件'), ('主板', 'USB-C'),
                                 ('主板', '按键 SW1'), ('挂坠圆顶光圈', '灯板'), ('挂坠后盖', '磁铁1'), ('挂坠后盖', '磁铁2'), ('挂坠后盖', '磁铁3'),
                                 ('挂坠后盖', '按键 SW1'), ('挂坠机身', '挂坠圆顶光圈'), ('主板元件', 'USB-C'), ('主板元件', '按键 SW1')]}
@@ -395,7 +394,7 @@ def render(path, cam_loc, target, section=None, explode=False, size=(1400, 1000)
         hidden.append(ob)
         if explode:
             lift = {'挂坠后盖': -10, '线圈': -6, '磁铁1': -8, '磁铁2': -8, '磁铁3': -8, '电池': -2, '喇叭': -2, '振动马达': -2,
-                    '无线充接收板': -2, '挂坠机身': 4, '挂坠圆顶光圈': 16}.get(n, 9 if n in MOVING else 0)
+                    '挂坠机身': 4, '挂坠圆顶光圈': 16}.get(n, 9 if n in MOVING else 0)
             c.location.z += lift
         if section is not None:
             cb = box(section, -30, 40, 30, -30, 40)
@@ -450,7 +449,7 @@ def main():
          'coil': material('线圈', (0.45, 0.2, 0.06), 0.35, 0.8), 'bat': material('电池', (0.7, 0.72, 0.75), 0.35, 0.6),
          'metal': material('金属', (0.6, 0.6, 0.62), 0.3, 0.9), 'chip': material('芯片', (0.05, 0.05, 0.06), 0.5)}
     report.append(f'整体：Ø{R_OUT * 2:.0f} mm，厚 {Z_TOP:.2f} mm（机身 {Z_FRONT:.2f} + 圆顶 {DOME_H}）')
-    report.append(f'从背面往前：后盖 {BACK_T} → 线圈 {COIL_T} → 电池 {BAT_T} → 按键行程 {TRAVEL} → 主板元件 {LOW_PARTS} → 主板 {BOARD_T} → 灯板 {BOARD_T} '
+    report.append(f'从背面往前：后盖 {BACK_T} → 线圈 {COIL_T} → 电池 {BAT_T} → 按键行程 {TRAVEL} → 主板元件 {LOW_PARTS} → 主板 {MB_T} → 灯板 {BOARD_T} '
                   f'→ 灯珠 {LED_H} → 间隙 {LED_GAP} → 光圈 {FLANGE_T} → 圆顶 {DOME_H}')
     back_cover(M['white'])
     body(M['white'])

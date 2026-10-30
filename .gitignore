@@ -19,3 +19,4 @@ firmware/sphere/test_clock
 firmware/sphere/test_sounds
 video/out/
 firmware/pendant/test_pendant
+hardware/pendant/pendant_main.ses

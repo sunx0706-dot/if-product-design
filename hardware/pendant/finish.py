@@ -32,12 +32,15 @@ NOTES = {
     'U1': 'ESP32-S3R8：主控（芯片内 8 MB PSRAM，Wi-Fi + 蓝牙）', 'U2': '16 MB 闪存', 'Y1': '40 MHz 晶振',
     'L1': '模拟电源滤波 2.0 nH', 'L2': '晶振串联 24 nH', 'R2': '射频匹配（先用 0 Ω）', 'C13': '射频匹配（先不贴）',
     'C14': '射频匹配（先不贴）', 'ANT1': '2.4 GHz 贴片天线', 'J1': 'USB-C：充电、下载程序', 'U9': 'USB 静电保护',
-    'D1': 'USB → 充电', 'D2': '无线充 → 充电', 'U3': '锂电池充电（充满自动停）', 'U4': '电池 → 3.3V',
+     'U3': '锂电池充电（充满自动停）', 'U4': '电池 → 3.3V',
     'Q1': '灯板电源开关', 'Q2': '开关驱动', 'U5': '升压 5.1V（给灯板）', 'L3': '升压电感', 'D3': '升压二极管',
     'U6': '灯珠数据 3.3V → 5V', 'MK1': '麦克风（左声道）', 'MK2': '麦克风（右声道）', 'U7': '功放（推小喇叭）',
-    'U8': '三轴加速度计（拿起来亮屏）', 'U10': '线性振动马达驱动', 'SW1': '按键（圆顶按下去）',
+    'U8': '三轴加速度计（拿起来亮屏）', 'Q3': '振动马达开关（PWM 调强弱）', 'D4': '马达续流二极管',
+    'U11': 'BQ51050B：无线充接收 + 电池充电（充满自动停）', 'U12': 'TUSB320：USB-C 两用（充电 / 给耳机供电）',
+    'Q4': '耳机供电开关（和 Q8 背靠背）', 'Q8': '耳机供电开关（和 Q4 背靠背）', 'Q5': '耳机供电开关驱动', 'Q6': '充电开关（PROG）', 'Q7': '插耳机时停充', 'C31': '无线充串联谐振（按线圈调）', 'C32': '无线充串联谐振（按线圈调）',
+    'C34': '无线充并联谐振（按线圈调）', 'R21': '无线充限流', 'R22': '无线充限流 + 异物检测（按线圈调）', 'SW1': '按键（圆顶按下去）',
     'TP1': '电池 +', 'TP2': '电池 −', 'TP3': '喇叭 +', 'TP4': '喇叭 −', 'TP5': '振动马达 +', 'TP6': '振动马达 −',
-    'TP7': '无线充接收 +5V', 'TP8': '无线充接收 −', 'TP9': '串口 TX（调试）', 'TP10': '串口 RX（调试）',
+    'TP7': '无线充线圈 1', 'TP8': '无线充线圈 2',
     'P1': '接灯板：数据', 'P2': '接灯板：地', 'P3': '接灯板：5V', 'P4': '接灯板：地', 'P5': '接灯板：5V', 'P6': '接灯板：地',
 }
 
@@ -47,7 +50,8 @@ def gerbers(pcb, out, name):
     if g.exists():
         shutil.rmtree(g)
     g.mkdir(parents=True)
-    layers = 'F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts'
+    inner = 'In1.Cu,In2.Cu,In3.Cu,In4.Cu' if name == 'main' else 'In1.Cu,In2.Cu'     # 主板 6 层，灯板 4 层
+    layers = f'F.Cu,{inner},B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts'
     subprocess.run(['kicad-cli', 'pcb', 'export', 'gerbers', '--layers', layers, '--subtract-soldermask', '--no-x2',
                     '-o', str(g) + '/', str(pcb)], check=True, capture_output=True)
     subprocess.run(['kicad-cli', 'pcb', 'export', 'drill', '--format', 'excellon', '--excellon-separate-th',
