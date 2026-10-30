@@ -10,8 +10,8 @@
  * 放歌时叫它：底层继续流，前面的窗口慢慢张开变黑，眼睛用音乐此刻的颜色睁开；安全颜色（琥珀、粉红、静音红）
  *   不会被音乐借走，安全表情（确认、出错、静音）永远用自己的颜色。
  *
- * 放歌还有一种「封面」样子（GLOBE_COVER）：这首歌的专辑封面贴在球上，慢慢绕着球转；封面走过的地方，
- *   颜色像从封面上融化下来一样往下淌、慢慢晕开，整球都是这张封面的颜色（换歌时封面渐变成新的）。
+ * 放歌还有一种「封面」样子（GLOBE_COVER）：整球是这张专辑封面的颜色化成的一片海，慢慢流动起伏；
+ *   专辑封面浮在这片海上，慢慢绕着球转（换歌时封面和海一起渐变成新的）。
  *
  * 用法：
  *   globe_t g; globe_init(&g, 种子);
@@ -57,8 +57,7 @@ extern "C" {
 #define GLOBE_COVER_HALF_DEG 27.0f    /* 封面半边多大（度）：约 14 × 14 颗灯 */
 #define GLOBE_COVER_TURN_S 48.0f      /* 绕球一圈多少秒 */
 #define GLOBE_COVER_SWAP_MS 1500      /* 换歌时封面渐变 */
-#define GLOBE_MELT_W 96               /* 融化下来的颜色记在一张 96 × 28 的图上（一格 ≈ 一颗灯） */
-#define GLOBE_MELT_H 28
+#define GLOBE_SEA_N 4                 /* 「颜色的海」用封面切成 4×4 块的平均色铺成 */
 /* 开机动画（一共 6.5 秒）：先黑一下 → 碗沿一个光点绕一圈（底座那边画）→ 光从碗沿「倒」进球里，一圈圈往上流、
  * 往正前方收拢 → 在两眼中间聚成一个小光点，呼吸一下 → 眼睛从中线慢慢睁开一半、停一下（像刚睡醒），再完全睁开
  * → 眨一下，左右看看，看向你 */
@@ -77,6 +76,11 @@ extern "C" {
 
 typedef enum { GLOBE_FACE, GLOBE_AMBIENT, GLOBE_MUSIC, GLOBE_COVER } globe_mode_t;
 typedef enum { AMBIENT_SOLID, AMBIENT_BREATHE, AMBIENT_AURORA } ambient_style_t;
+/* 待机（休息）时显示什么：时钟 + 天气（默认），或者闭着的眼睛 */
+typedef enum { STANDBY_CLOCK, STANDBY_EYES } standby_style_t;
+typedef enum { WEATHER_NONE, WEATHER_CLEAR, WEATHER_CLOUDY, WEATHER_RAIN, WEATHER_SNOW, WEATHER_STORM, WEATHER_FOG } weather_t;
+/* 碗沿上方一圈「进度光带」：专注计时、厨房计时器用 */
+typedef enum { BAND_NONE, BAND_FOCUS, BAND_BREAK, BAND_TIMER } band_kind_t;
 
 typedef struct {
     float x, y, z;          /* 单位方向：x 朝右（面对伊芙看），y 朝上，z 朝前 */
@@ -112,9 +116,26 @@ typedef struct {
     int has_cover;
     uint32_t cover_swap_ms;           /* 换封面的渐变还剩多久 */
     float cover_az;                   /* 封面中心现在转到哪个方位（度，0 = 正前方） */
-    float cover_mean[3];              /* 封面的平均色：融化的颜色最后都慢慢变成它（暗一些），整球不会黑 */
     float cover_hue;                  /* 封面的主色（度）：眼睛用它 */
-    float melt[GLOBE_MELT_H][GLOBE_MELT_W][3];
+    float sea[GLOBE_SEA_N][GLOBE_SEA_N][3], sea_old[GLOBE_SEA_N][GLOBE_SEA_N][3];   /* 颜色的海（新、旧封面） */
+    /* 待机：时钟 + 天气 */
+    standby_style_t standby;
+    uint8_t clock_hh, clock_mm;       /* 现在几点（球里的程序每分钟设一次；没对过时就不显示时钟） */
+    int clock_valid;
+    weather_t weather;
+    int8_t temp_c;                    /* 气温（整数度） */
+    int night;                        /* 1 = 晚上（天气画成夜空，时钟更暗） */
+    float clock_mix;                  /* 时钟显示了多少 0–1（渐变） */
+    /* 晨间唤醒：日出光 0–1（0 = 没有） */
+    float sunrise;
+    /* 进度光带 */
+    band_kind_t band;
+    float band_left;                  /* 还剩多少 0–1 */
+    float band_flash;                 /* 时间到了闪一下：1 → 0 */
+    /* 做饭：第几步 / 一共几步（0 = 不显示） */
+    uint8_t step, steps;
+    /* 睡前：整体亮度再乘这个（1 = 正常，慢慢降到 0） */
+    float night_dim;
 } globe_t;
 
 extern globe_led_info_t GLOBE_LEDS[GLOBE_TOTAL];   /* globe_init 时算好，按输出顺序 */
@@ -132,6 +153,14 @@ void globe_tick(globe_t *g, uint32_t dt_ms);
 void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]);
 uint32_t globe_power_mw(const uint8_t out[GLOBE_TOTAL * 3]);   /* 估算这一帧灯珠发光功耗 */
 float globe_eye_hue(float hue);             /* 音乐颜色 → 眼睛能用的颜色（避开安全颜色） */
+/* 待机、日出、进度光带、做饭步骤（都可以和眼睛一起显示） */
+void globe_set_clock(globe_t *g, int hh, int mm);                       /* hh < 0：时间未知，不显示时钟 */
+void globe_set_weather(globe_t *g, weather_t w, int temp_c, int night);
+void globe_set_standby(globe_t *g, standby_style_t s);
+void globe_set_sunrise(globe_t *g, float progress);                     /* 0–1，闹钟前慢慢加到 1 */
+void globe_set_band(globe_t *g, band_kind_t kind, float left);          /* 进度光带：还剩多少 */
+void globe_band_flash(globe_t *g);                                      /* 时间到了：光带闪一下 */
+void globe_set_steps(globe_t *g, int step, int steps);                  /* 做饭第几步（从 1 开始），steps = 0 收起 */
 
 #ifdef __cplusplus
 }

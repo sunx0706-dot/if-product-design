@@ -65,7 +65,7 @@ typedef struct {
     uint32_t mute_face_until;
     /* 灯光模式 */
     int music, ambient;
-    int cover;                       /* 1 = 放歌时有专辑封面（球上贴封面转，颜色往下淌） */
+    int cover;                       /* 1 = 放歌时有专辑封面（整球是封面颜色的海，封面浮在上面转） */
     /* 输出 */
     int led_front_on, led_back_on;    /* 两组灯珠电源开关（前两片 / 后一片） */
     int amp_on;

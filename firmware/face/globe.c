@@ -83,6 +83,8 @@ void globe_init(globe_t *g, uint32_t seed) {
     g->brightness = 255;
     g->awake = 1;
     g->eyes = 1;
+    g->night_dim = 1;
+    g->standby = STANDBY_CLOCK;
     build_map();
 }
 
@@ -115,30 +117,41 @@ void globe_wake(globe_t *g, int on) { g->awake = on ? 1 : 0; }
 
 /* ---------------- 专辑封面 ---------------- */
 
+/* 封面 → 「颜色的海」：封面切成 4×4 块，每块的平均色 */
+static void cover_sea(const uint8_t *rgb, float sea[GLOBE_SEA_N][GLOBE_SEA_N][3]) {
+    const int b = GLOBE_COVER_N / GLOBE_SEA_N;
+    for (int r = 0; r < GLOBE_SEA_N; r++)
+        for (int c = 0; c < GLOBE_SEA_N; c++)
+            for (int j = 0; j < 3; j++) {
+                float sum = 0;
+                for (int y = 0; y < b; y++)
+                    for (int x = 0; x < b; x++) sum += rgb[((r * b + y) * GLOBE_COVER_N + c * b + x) * 3 + j];
+                sea[r][c][j] = sum / (b * b) / 255.0f;
+            }
+}
+
 void globe_set_cover(globe_t *g, const uint8_t rgb[GLOBE_COVER_N * GLOBE_COVER_N * 3]) {
     const int n = GLOBE_COVER_N * GLOBE_COVER_N;
     if (g->has_cover) {
         memcpy(g->cover_old, g->cover, sizeof(g->cover));
+        memcpy(g->sea_old, g->sea, sizeof(g->sea));
         g->cover_swap_ms = GLOBE_COVER_SWAP_MS;
     }
     memcpy(g->cover, rgb, sizeof(g->cover));
-    /* 平均色，和按「鲜艳 × 亮」加权的主色 */
-    float m[3] = {0, 0, 0}, w[3] = {0, 0, 0}, wsum = 1e-6f;
+    cover_sea(rgb, g->sea);
+    if (!g->has_cover) memcpy(g->sea_old, g->sea, sizeof(g->sea));
+    /* 主色：按「鲜艳 × 亮」加权的平均（眼睛用它） */
+    float w[3] = {0, 0, 0}, wsum = 1e-6f;
     for (int i = 0; i < n; i++) {
         const uint8_t *c = &rgb[i * 3];
         float mx = fmaxf(c[0], fmaxf(c[1], c[2])) / 255.0f, mn = fminf(c[0], fminf(c[1], c[2])) / 255.0f;
         float k = (mx - mn) * mx;
-        for (int j = 0; j < 3; j++) { m[j] += c[j] / 255.0f / n; w[j] += k * c[j]; }
+        for (int j = 0; j < 3; j++) w[j] += k * c[j];
         wsum += k;
     }
     uint8_t dom[3];
-    for (int j = 0; j < 3; j++) { g->cover_mean[j] = m[j]; dom[j] = (uint8_t)clampf(w[j] / wsum, 0, 255); }
+    for (int j = 0; j < 3; j++) dom[j] = (uint8_t)clampf(w[j] / wsum, 0, 255);
     g->cover_hue = hue_of(dom);
-    if (!g->has_cover) {                     /* 第一张：整球先铺一层暗暗的平均色，免得一开始是黑的 */
-        for (int r = 0; r < GLOBE_MELT_H; r++)
-            for (int c = 0; c < GLOBE_MELT_W; c++)
-                for (int j = 0; j < 3; j++) g->melt[r][c][j] = m[j] * 0.6f;
-    }
     g->has_cover = 1;
 }
 
@@ -179,69 +192,30 @@ static float cover_uv(const globe_t *g, float az, float polar, float *u, float *
     return k;
 }
 
-/* 每列往下淌的快慢不一样（像蜡、像颜料），用一个固定的伪随机 */
-static float drip_speed(int col) {
-    uint32_t h = (uint32_t)col * 2654435761u;
-    h ^= h >> 15;
-    return 0.55f + 0.9f * (float)(h % 1000) / 1000.0f;
-}
+/* 颜色的海：整球都是封面的颜色（封面的 4×4 块平均色，绕球一圈、从上到下铺开），
+ * 慢慢流动、起伏，像封面化成了一片海；换歌时整片海渐变成新封面的颜色 */
+static float smooth01(float x) { return x * x * (3 - 2 * x); }
 
-/* 融化：封面盖住的格子染成封面的颜色 → 整张图往下淌 → 左右慢慢晕开 → 时间长了褪成封面平均色（暗） */
-static void melt_tick(globe_t *g, uint32_t dt_ms) {
-    float dt = dt_ms / 1000.0f;
-    static float tmp[GLOBE_MELT_H][GLOBE_MELT_W][3];
-    const float cell_az = 360.0f / GLOBE_MELT_W;
-    float paint = 1 - expf(-dt / 0.25f);
-    for (int r = 0; r < GLOBE_MELT_H; r++) {
-        float polar = (r + 0.5f) * GLOBE_ROW_DEG;
-        for (int c = 0; c < GLOBE_MELT_W; c++) {
-            float u, v, rgb[3];
-            float k = cover_uv(g, (c + 0.5f) * cell_az - 180.0f, polar, &u, &v);
-            if (k <= 0) continue;
-            cover_texel(g, u, v, rgb);
-            for (int j = 0; j < 3; j++) g->melt[r][c][j] += (rgb[j] - g->melt[r][c][j]) * paint * k;
-        }
+static void sea_color(const globe_t *g, float az, float polar, float rgb[3]) {
+    float t = g->t_ms / 1000.0f;
+    float u = az / 360.0f + 0.5f, v = clampf(polar / (GLOBE_ROWS * GLOBE_ROW_DEG), 0, 1);
+    /* 流动：海面整体慢慢往封面相反的方向漂，再加两层慢慢扭动的波 */
+    u += -t / 150.0f + 0.07f * sinf(2 * PI * (v * 1.3f + t / 23.0f)) + 0.04f * sinf(2 * PI * (v * 2.7f - t / 17.0f));
+    v += 0.09f * sinf(2 * PI * (u * 2.0f + t / 31.0f));
+    float fu = u * GLOBE_SEA_N, fv = clampf(v * (GLOBE_SEA_N - 1), 0, GLOBE_SEA_N - 1.001f);
+    fu -= floorf(fu / GLOBE_SEA_N) * GLOBE_SEA_N;                  /* 绕一圈接起来 */
+    int c0 = (int)fu, r0 = (int)fv;
+    float a = smooth01(fu - c0), b = smooth01(fv - r0);
+    int c1 = (c0 + 1) % GLOBE_SEA_N;
+    float swap = (float)g->cover_swap_ms / GLOBE_COVER_SWAP_MS;
+    float swell = 0.82f + 0.18f * sinf(2 * PI * (u * 3 + v * 2 - t / 9.0f));   /* 海面一起一伏 */
+    for (int j = 0; j < 3; j++) {
+        float n = (g->sea[r0][c0][j] * (1 - a) + g->sea[r0][c1][j] * a) * (1 - b)
+                + (g->sea[r0 + 1][c0][j] * (1 - a) + g->sea[r0 + 1][c1][j] * a) * b;
+        float o = (g->sea_old[r0][c0][j] * (1 - a) + g->sea_old[r0][c1][j] * a) * (1 - b)
+                + (g->sea_old[r0 + 1][c0][j] * (1 - a) + g->sea_old[r0 + 1][c1][j] * a) * b;
+        rgb[j] = (n * (1 - swap) + o * swap) * swell;
     }
-    /* 往下淌：越往下越快（重力），上面补进来的是暗暗的平均色 */
-    for (int c = 0; c < GLOBE_MELT_W; c++) {
-        float sp = drip_speed(c);
-        for (int r = 0; r < GLOBE_MELT_H; r++) {
-            float rows = dt * sp * (0.8f + 2.2f * r / GLOBE_MELT_H);          /* 每秒淌 0.4–2.8 格 */
-            float src = r - rows;
-            int r0 = (int)floorf(src);
-            float a = src - r0;
-            for (int j = 0; j < 3; j++) {
-                float top = g->cover_mean[j] * 0.6f;
-                float c0 = r0 < 0 ? top : g->melt[r0][c][j];
-                float c1 = r0 + 1 < 0 ? top : g->melt[r0 + 1][c][j];
-                tmp[r][c][j] = c0 * (1 - a) + c1 * a;
-            }
-        }
-    }
-    /* 左右晕开（越往下越开），再慢慢褪成平均色 */
-    float fade = 1 - expf(-dt / 14.0f);
-    for (int r = 0; r < GLOBE_MELT_H; r++) {
-        float blur = clampf(dt * (0.6f + 2.4f * r / GLOBE_MELT_H), 0, 0.45f);
-        for (int c = 0; c < GLOBE_MELT_W; c++) {
-            int cl = (c + GLOBE_MELT_W - 1) % GLOBE_MELT_W, cr = (c + 1) % GLOBE_MELT_W;
-            for (int j = 0; j < 3; j++) {
-                float x = tmp[r][c][j] * (1 - blur) + (tmp[r][cl][j] + tmp[r][cr][j]) * 0.5f * blur;
-                g->melt[r][c][j] = x + (g->cover_mean[j] * 0.6f - x) * fade;
-            }
-        }
-    }
-}
-
-static void melt_sample(const globe_t *g, float az, float polar, float rgb[3]) {
-    float fc = (az + 180.0f) / (360.0f / GLOBE_MELT_W) - 0.5f;
-    float fr = clampf(polar / GLOBE_ROW_DEG - 0.5f, 0, GLOBE_MELT_H - 1.001f);
-    int c0 = (int)floorf(fc), r0 = (int)fr;
-    float ac = fc - c0, ar = fr - r0;
-    c0 = (c0 % GLOBE_MELT_W + GLOBE_MELT_W) % GLOBE_MELT_W;
-    int c1 = (c0 + 1) % GLOBE_MELT_W;
-    for (int j = 0; j < 3; j++)
-        rgb[j] = (g->melt[r0][c0][j] * (1 - ac) + g->melt[r0][c1][j] * ac) * (1 - ar)
-               + (g->melt[r0 + 1][c0][j] * (1 - ac) + g->melt[r0 + 1][c1][j] * ac) * ar;
 }
 
 void globe_boot(globe_t *g) {
@@ -277,6 +251,200 @@ void globe_shutdown(globe_t *g) {
 
 void globe_rest(globe_t *g, int on) { g->rest = on ? 1 : 0; }
 
+/* ---------------- 待机时钟 + 天气、日出、进度光带、做饭步骤 ---------------- */
+
+void globe_set_clock(globe_t *g, int hh, int mm) {
+    g->clock_valid = hh >= 0;
+    if (hh >= 0) { g->clock_hh = (uint8_t)(hh % 24); g->clock_mm = (uint8_t)(mm % 60); }
+}
+
+void globe_set_weather(globe_t *g, weather_t w, int temp_c, int night) {
+    g->weather = w;
+    g->temp_c = (int8_t)clampf((float)temp_c, -99, 99);
+    g->night = night ? 1 : 0;
+}
+
+void globe_set_standby(globe_t *g, standby_style_t st) { g->standby = st; }
+void globe_set_sunrise(globe_t *g, float progress) { g->sunrise = clampf(progress, 0, 1); }
+
+void globe_set_band(globe_t *g, band_kind_t kind, float left) {
+    g->band = kind;
+    g->band_left = clampf(left, 0, 1);
+}
+
+void globe_band_flash(globe_t *g) { g->band_flash = 1; }
+
+void globe_set_steps(globe_t *g, int step, int steps) {
+    g->steps = (uint8_t)(steps < 0 ? 0 : steps > 30 ? 30 : steps);
+    g->step = (uint8_t)(step < 0 ? 0 : step > g->steps ? g->steps : step);
+}
+
+/* 5×7 的数字，每行一个字节，低 5 位，高位在左；后面两个是负号和度 */
+static const uint8_t FONT57[12][7] = {
+    {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}, {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E},
+    {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}, {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E},
+    {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}, {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},
+    {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}, {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08},
+    {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}, {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C},
+    {0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00}, {0x0C, 0x12, 0x12, 0x0C, 0x00, 0x00, 0x00},
+};
+
+/* 时钟只能放在灯最密的那几圈（每圈 96 颗、正好对上表情网格的第 8–18 行），放不下上下两行字，
+ * 所以气温和时钟在同一个位置轮流：12 秒里 9 秒是时钟，约 3 秒是气温（中间渐变）。天气的样子一直画在球顶上。 */
+#define CLOCK_ROW 8                   /* 字的上沿在表情网格第几行（7 行高） */
+#define CLOCK_CYCLE_MS 12000
+#define CLOCK_TEMP_FROM 8800          /* 一轮里从第几毫秒开始换成气温 */
+#define CLOCK_TEMP_TO 11800
+
+/* 一串字（数字 0–9，10 负号，11 度，-1 冒号）居中摆，(col, row) 这一格是不是笔画 */
+static int text_cell(const int *glyph, int n, int col, int row) {
+    int w = 0;
+    for (int i = 0; i < n; i++) w += (glyph[i] < 0 ? 1 : 5) + (i + 1 < n);
+    int x = col - (16 - (w + 1) / 2), r = row - CLOCK_ROW;
+    if (r < 0 || r >= 7 || x < 0 || x >= w) return 0;
+    for (int i = 0; i < n; i++) {
+        int gw = glyph[i] < 0 ? 1 : 5;
+        if (x < gw) return glyph[i] < 0 ? (r == 2 || r == 4) : (FONT57[glyph[i]][r] >> (4 - x)) & 1;
+        x -= gw + 1;
+        if (x < 0) return 0;
+    }
+    return 0;
+}
+
+/* 时钟、气温各显示多少（0–1） */
+static void clock_weights(const globe_t *g, float *clock, float *temp) {
+    float ph = (float)(g->t_ms % CLOCK_CYCLE_MS);
+    float tw = g->weather == WEATHER_NONE ? 0
+             : clampf((ph - CLOCK_TEMP_FROM) / 400.0f, 0, 1) * clampf((CLOCK_TEMP_TO - ph) / 400.0f, 0, 1);
+    *temp = tw;
+    *clock = 1 - tw;
+}
+
+static int clock_cell(const globe_t *g, int col, int row) {
+    int d[5] = {g->clock_hh / 10, g->clock_hh % 10, -1, g->clock_mm / 10, g->clock_mm % 10};
+    return text_cell(d, 5, col, row);
+}
+
+static int temp_cell(const globe_t *g, int col, int row) {
+    int t = g->temp_c, glyph[4], n = 0;
+    if (t < 0) { glyph[n++] = 10; t = -t; }
+    if (t >= 10) glyph[n++] = t / 10;
+    glyph[n++] = t % 10;
+    glyph[n++] = 11;
+    return text_cell(glyph, n, col, row);
+}
+
+/* 一个固定的伪随机 0–1 */
+static float hash01(uint32_t k) {
+    k ^= k >> 16; k *= 0x7feb352du; k ^= k >> 15; k *= 0x846ca68bu; k ^= k >> 16;
+    return (float)(k & 0xFFFFFF) / 16777216.0f;
+}
+
+/* 天气画在球顶这片「天」上（越往下越淡），人眼亮度 0–1 */
+static void weather_light(const globe_t *g, const globe_led_info_t *L, int k, float rgb[3]) {
+    float t = g->t_ms / 1000.0f;
+    float sky = clampf((78.0f - L->polar) / 55.0f, 0, 1);              /* 球顶 1 → 赤道附近 0 */
+    float az = atan2f(L->x, L->z);
+    rgb[0] = rgb[1] = rgb[2] = 0;
+    if (sky <= 0 || g->weather == WEATHER_NONE) return;
+    switch (g->weather) {
+    case WEATHER_CLEAR:
+        if (g->night) {                                                  /* 夜空：深蓝 + 一闪一闪的星星 */
+            rgb[0] = 0.03f; rgb[1] = 0.05f; rgb[2] = 0.16f;
+            if (hash01((uint32_t)k * 7919u) < 0.05f) {
+                float tw = 0.5f + 0.5f * sinf(t * (1.3f + 2.0f * hash01((uint32_t)k)) + k);
+                for (int i = 0; i < 3; i++) rgb[i] += 0.32f * tw;
+            }
+        } else {                                                         /* 晴天：淡蓝的天 + 前上方一团暖暖的太阳 */
+            rgb[0] = 0.10f; rgb[1] = 0.22f; rgb[2] = 0.42f;
+            float sun = expf(-powf(acosf(clampf(L->y * 0.82f + L->z * 0.57f, -1, 1)) / 0.38f, 2));
+            rgb[0] += 0.55f * sun; rgb[1] += 0.42f * sun; rgb[2] += 0.15f * sun;
+        }
+        break;
+    case WEATHER_CLOUDY: case WEATHER_FOG: {                            /* 云：一团团灰白慢慢飘；雾：整片灰白慢慢起伏 */
+        float c = g->weather == WEATHER_FOG
+                ? 0.55f + 0.15f * sinf(t * 0.4f + L->polar * 0.05f)
+                : clampf(0.5f + 0.5f * (sinf(az * 3 + t * 0.12f + L->polar * 0.07f) * cosf(az * 2 - t * 0.08f + L->polar * 0.04f)), 0, 1);
+        float base = g->night ? 0.12f : 0.22f;
+        rgb[0] = base + 0.22f * c; rgb[1] = base + 0.23f * c; rgb[2] = base + 0.27f * c;
+        break;
+    }
+    case WEATHER_RAIN: case WEATHER_STORM: {                            /* 雨：暗蓝灰的天，一条条雨丝往下落 */
+        rgb[0] = 0.05f; rgb[1] = 0.08f; rgb[2] = 0.16f;
+        int col = (int)((az / PI + 1) * 48);
+        float speed = 55 + 30 * hash01((uint32_t)col * 31u);           /* 度 / 秒 */
+        float head = fmodf(t * speed + 300 * hash01((uint32_t)col * 17u), 160.0f);
+        float d = head - L->polar;
+        if (d >= 0 && d < 14) { float v = (1 - d / 14) * 0.5f; rgb[0] += 0.4f * v; rgb[1] += 0.6f * v; rgb[2] += v; }
+        if (g->weather == WEATHER_STORM) {                              /* 打雷：隔几秒整片天一闪 */
+            float ph = fmodf(t, 7.3f);
+            float flash = ph < 0.08f ? 1.0f : (ph > 0.18f && ph < 0.24f) ? 0.6f : 0;
+            for (int i = 0; i < 3; i++) rgb[i] += 0.7f * flash;
+        }
+        break;
+    }
+    case WEATHER_SNOW: {                                                /* 雪：稀稀的白点慢慢飘下来，左右晃 */
+        rgb[0] = 0.08f; rgb[1] = 0.09f; rgb[2] = 0.13f;
+        int col = (int)((az / PI + 1) * 48);
+        float speed = 9 + 6 * hash01((uint32_t)col * 13u);
+        float head = fmodf(t * speed + 200 * hash01((uint32_t)col * 29u), 130.0f);
+        float sway = 3 * sinf(t * 0.9f + col);
+        float d = fabsf(head - L->polar + sway);
+        if (d < 3) { float v = (1 - d / 3) * 0.6f; for (int i = 0; i < 3; i++) rgb[i] += v; }
+        break;
+    }
+    default: break;
+    }
+    for (int i = 0; i < 3; i++) rgb[i] *= sky;
+}
+
+/* 日出：光从碗沿那一圈慢慢升起来，颜色从深红 → 橙 → 暖白，越来越亮 */
+static void sunrise_light(float p, const globe_led_info_t *L, float rgb[3]) {
+    float up = 1 - clampf(L->polar / (GLOBE_ROWS * GLOBE_ROW_DEG), 0, 1);   /* 碗沿 0 → 球顶 1 */
+    float reach = p * 1.35f;                                                /* 光升到哪儿了 */
+    float v = clampf((reach - up) / 0.35f, 0, 1) * (0.15f + 0.75f * p);
+    float warm = clampf(p * 1.4f - up * 0.5f, 0, 1);                        /* 越到后面、越靠下越暖白 */
+    rgb[0] = v;
+    rgb[1] = v * (0.15f + 0.65f * warm);
+    rgb[2] = v * (0.02f + 0.45f * warm * warm);
+}
+
+/* 进度光带：碗沿上方一圈，从正前方顺时针，还剩多少就亮多少；快到了慢慢闪；时间到了整圈闪 */
+static void band_light(const globe_t *g, const globe_led_info_t *L, float rgb[3]) {
+    rgb[0] = rgb[1] = rgb[2] = 0;
+    if (g->band == BAND_NONE && g->band_flash <= 0) return;
+    float lo = (GLOBE_ROWS - 1.5f) * GLOBE_ROW_DEG, hi = (GLOBE_ROWS + 0.5f) * GLOBE_ROW_DEG;   /* 最下面两圈（第 26、27 圈） */
+    if (L->polar < lo || L->polar > hi) return;
+    float frac = atan2f(L->x, L->z) / (2 * PI);
+    if (frac < 0) frac += 1;                                            /* 正前方 0，往右转一圈到 1 */
+    float hue = g->band == BAND_BREAK ? 130.0f : g->band == BAND_TIMER ? 270.0f : 193.0f;   /* 专注用眼睛的蓝，休息绿，计时器紫 */
+    float v = 0;
+    if (g->band != BAND_NONE) {
+        float edge = clampf((g->band_left - frac) * 60.0f, 0, 1);       /* 末端软一点 */
+        float pulse = g->band_left < 0.1f ? 0.7f + 0.3f * sinf(g->t_ms / 1000.0f * 2 * PI * 0.5f) : 1;
+        v = 0.42f * edge * pulse + 0.05f;                                /* 走过的那段留一点底光 */
+    }
+    v = fmaxf(v, g->band_flash * (0.5f + 0.5f * sinf(g->band_flash * 40)));
+    hsv(hue, 0.7f, v, rgb);
+}
+
+/* 做饭步骤：球顶一圈小点，做完的绿、当前这一步亮白慢慢呼吸、没做的暗暗的 */
+static void steps_light(const globe_t *g, const globe_led_info_t *L, float rgb[3]) {
+    rgb[0] = rgb[1] = rgb[2] = 0;
+    if (!g->steps) return;
+    if (L->polar < 4.5f * GLOBE_ROW_DEG || L->polar > 5.5f * GLOBE_ROW_DEG) return;      /* 第 5 圈 */
+    float frac = atan2f(L->x, L->z) / (2 * PI) + 0.5f / g->steps;
+    if (frac < 0) frac += 1;
+    if (frac >= 1) frac -= 1;
+    float pos = frac * g->steps;
+    int i = (int)pos;
+    float in = fabsf(pos - i - 0.5f) < 0.3f ? 1 : 0;                    /* 每一段中间那几颗亮，段和段之间空开 */
+    if (!in) return;
+    if (i + 1 < g->step) { rgb[0] = 0.10f; rgb[1] = 0.45f; rgb[2] = 0.18f; }
+    else if (i + 1 == g->step) { float b = 0.45f + 0.2f * sinf(g->t_ms / 1000.0f * 2 * PI * 0.4f); rgb[0] = rgb[1] = b; rgb[2] = b * 0.9f; }
+    else { rgb[0] = rgb[1] = rgb[2] = 0.06f; }
+}
+
 /* 开机：眨眼、左右看看都按时间表来 */
 static void boot_tick(globe_t *g, uint32_t dt_ms) {
     uint32_t t0 = g->boot_ms, t1 = g->boot_ms + dt_ms;
@@ -304,6 +472,9 @@ void globe_tick(globe_t *g, uint32_t dt_ms) {
         if (g->shut_ms >= GLOBE_SHUTDOWN_MS) { g->shutting = 0; g->off = 1; g->awake = 0; g->eyes = 0; }
     }
     g->rest_mix = approach(g->rest_mix, g->rest ? 1.0f : 0.0f, (float)dt_ms / 1200.0f);
+    int show_clock = g->rest && g->standby == STANDBY_CLOCK && g->clock_valid && g->night_dim >= 1;
+    g->clock_mix = approach(g->clock_mix, show_clock ? 1.0f : 0.0f, (float)dt_ms / 1500.0f);
+    g->band_flash = approach(g->band_flash, 0, (float)dt_ms / 2500.0f);
     face_tick(&g->face, dt_ms);
     g->t_ms += dt_ms;
     g->mode_fade_ms = dt_ms >= g->mode_fade_ms ? 0 : g->mode_fade_ms - dt_ms;
@@ -312,7 +483,6 @@ void globe_tick(globe_t *g, uint32_t dt_ms) {
     if (g->has_cover && (g->mode == GLOBE_COVER || g->prev_mode == GLOBE_COVER)) {
         g->cover_az = wrap180(g->cover_az + dt_ms * 0.36f / GLOBE_COVER_TURN_S);     /* 360° / 转一圈的秒数 */
         g->cover_swap_ms = dt_ms >= g->cover_swap_ms ? 0 : g->cover_swap_ms - dt_ms;
-        melt_tick(g, dt_ms);
     }
     int scene = g->mode != GLOBE_FACE;
     g->window = approach(g->window, g->awake && scene ? 1.0f : 0.0f, (float)dt_ms / GLOBE_WINDOW_MS);
@@ -400,11 +570,18 @@ static void scene_color(const globe_t *g, globe_mode_t m, const globe_led_info_t
         return;
     }
     if (m == GLOBE_COVER && g->has_cover) {
-        /* 封面：贴在球上转；其他地方是从封面上融化下来的颜色（暗一些，封面自己像被照亮的一张画）。跟着节拍轻轻一亮 */
+        /* 封面浮在颜色的海上慢慢绕着球转；封面底下一圈淡淡的影子，看起来是浮在上面的 */
         float az = atan2f(L->x, L->z) / DEG, u, v, cov[3];
-        melt_sample(g, az, L->polar, rgb);
-        for (int i = 0; i < 3; i++) rgb[i] *= 0.85f;
+        sea_color(g, az, L->polar, rgb);
+        for (int i = 0; i < 3; i++) rgb[i] *= 0.68f;                  /* 海比封面暗一点，封面才「浮」得起来 */
         float k = cover_uv(g, az, L->polar, &u, &v);
+        if (k <= 0) {
+            float su, sv;                                             /* 影子：封面稍微往下挪一点、放大一点 */
+            float sk = cover_uv(g, az, L->polar - 3.0f, &su, &sv);
+            float du = fmaxf(fabsf(su - 0.5f) - 0.5f, 0), dv = fmaxf(fabsf(sv - 0.5f) - 0.5f, 0);
+            float shadow = sk > 0 ? 1 : expf(-(du * du + dv * dv) / 0.004f);
+            for (int i = 0; i < 3; i++) rgb[i] *= 1 - 0.45f * shadow;
+        }
         if (k > 0) {
             cover_texel(g, u, v, cov);
             for (int i = 0; i < 3; i++) rgb[i] = rgb[i] * (1 - k) + cov[i] * k;
@@ -471,6 +648,8 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
         for (int i = 0; i < GLOBE_TOTAL * 3; i++) out[i] = 0;
         return;
     }
+    float clock_w, temp_w;
+    clock_weights(g, &clock_w, &temp_w);
     for (int k = 0; k < GLOBE_TOTAL; k++) {
         const globe_led_info_t *L = &GLOBE_LEDS[k];
         float a[3], b[3], c[3];
@@ -480,12 +659,38 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
             for (int i = 0; i < 3; i++) a[i] = a[i] * (1 - mix) + b[i] * mix;
         }
         float hole = clampf((L->front - radius) / 8.0f, 0, 1) * duck;
+        /* 叠在上面的：日出、待机的天气、进度光带、做饭步骤（人眼亮度，和底层一起做 gamma） */
+        float extra[3] = {0, 0, 0}, tmp[3];
+        if (g->sunrise > 0) {
+            sunrise_light(g->sunrise, L, tmp);
+            for (int i = 0; i < 3; i++) extra[i] = fmaxf(extra[i], tmp[i]);
+        }
+        float clock_px = 0;
+        if (g->clock_mix > 0) {
+            int col = (int)lroundf(L->gu), row = (int)lroundf(L->gv);
+            if (L->front < GLOBE_FACE_HALF_DEG && fabsf(L->gu - col) < 0.3f)
+                clock_px = clock_w * clock_cell(g, col, row) + temp_w * temp_cell(g, col, row);
+            weather_light(g, L, k, tmp);
+            /* 字那一块天气淡一点，数字才清楚 */
+            float behind = (fabsf(L->gu - 15.5f) < 15 && L->gv > CLOCK_ROW - 2 && L->gv < CLOCK_ROW + 9 && L->front < GLOBE_FACE_HALF_DEG) ? 0.2f : 1;
+            for (int i = 0; i < 3; i++) extra[i] += tmp[i] * behind * g->clock_mix;
+        }
+        band_light(g, L, tmp);
+        for (int i = 0; i < 3; i++) extra[i] = fmaxf(extra[i], tmp[i]);
+        steps_light(g, L, tmp);
+        for (int i = 0; i < 3; i++) extra[i] = fmaxf(extra[i], tmp[i]);
         float face[3] = {0, 0, 0}, reveal = 1;
         if (g->booting || g->shutting) {
             static const float EYE[3] = {0x56 / 255.0f, 0xDE / 255.0f, 0xFF / 255.0f};
             float v = g->booting ? boot_light(g, L, &reveal) : shutdown_light(g, L, &reveal);
             for (int i = 0; i < 3; i++) a[i] = fmaxf(a[i], v * EYE[i]);
             hole = 1;
+        }
+        if (clock_px > 0) {
+            /* 字用眼睛的蓝，晚上更暗 */
+            static const float EYE_C[3] = {0x56 / 255.0f, 0xDE / 255.0f, 0xFF / 255.0f};
+            float b = (g->night ? 0.25f : 0.55f) * clock_px * g->clock_mix;
+            for (int i = 0; i < 3; i++) extra[i] = fmaxf(extra[i], EYE_C[i] * b);
         }
         if (L->front < GLOBE_FACE_HALF_DEG && g->eyes > 0 && reveal > 0) {
             sample_face(grid, L->gu, L->gv, face);
@@ -496,13 +701,13 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
             }
         }
         for (int i = 0; i < 3; i++) {
-            float s = a[i] * hole;
-            c[i] = s * s * sqrtf(s) /* ≈ s^2.5：人眼亮度 → 灯珠占空比 */ + face[i] * g->eyes * rest_k;
-            out[k * 3 + i] = (uint8_t)(clampf(c[i] * scale, 0, 1) * 255.0f + 0.5f);
+            float s = clampf(a[i] * hole + extra[i], 0, 1);
+            c[i] = s * s * sqrtf(s) /* ≈ s^2.5：人眼亮度 → 灯珠占空比 */ + face[i] * g->eyes * rest_k * (1 - g->clock_mix);
+            out[k * 3 + i] = (uint8_t)(clampf(c[i] * scale * g->night_dim, 0, 1) * 255.0f + 0.5f);
         }
     }
     /* 功耗上限：超了就整体按比例调暗 */
-    int scene = g->mode != GLOBE_FACE || mix > 0;
+    int scene = g->mode != GLOBE_FACE || mix > 0 || g->sunrise > 0 || g->clock_mix > 0;
     uint32_t cap = scene ? GLOBE_CAP_SCENE_MW : GLOBE_CAP_FACE_MW;
     if (g->budget_mw && g->budget_mw < cap) cap = g->budget_mw;      /* 电不够（挂坠在充电、电机在转）时灯让路 */
     uint32_t mw = globe_power_mw(out);

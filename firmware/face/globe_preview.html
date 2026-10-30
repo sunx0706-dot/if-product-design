@@ -875,7 +875,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   document.getElementById('s-cover').addEventListener('click', () => {  // 封面灯效也是固件算的：放演示里那一段
     const c = G.cues.findIndex(([, l]) => l.includes('封面'));
     stopLive(); f = Math.round(G.cues[c][0] * FPS); acc = 0; playing = true; playBtn.textContent = '暂停'; draw();
-    sNote.textContent = '放歌时：这首歌的专辑封面贴在球上，慢慢绕着球转（48 秒一圈）；封面走过的地方，颜色像从封面上融化下来一样往下淌、慢慢晕开，整球都是这张封面的颜色。换歌时封面渐变成新的。叫它时前面照样开窗口，眼睛用封面的主色。';
+    sNote.textContent = '放歌时：整球是这张专辑封面的颜色化成的一片海，慢慢流动起伏；专辑封面浮在这片海上，慢慢绕着球转（48 秒一圈），底下有一圈淡淡的影子。换歌时封面和海一起渐变成新的。叫它时前面照样开窗口，眼睛用封面的主色。';
   });
   document.getElementById('s-off').addEventListener('click', () => {    // 关机动画也是固件算的：放演示的最后一段
     stopLive(); f = Math.round(G.cues[G.cues.length - 1][0] * FPS); acc = 0; playing = true; playBtn.textContent = '暂停'; draw();

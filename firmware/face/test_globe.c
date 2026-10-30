@@ -163,8 +163,8 @@ int main(void) {
         assert(!d.off && d.booting);
     }
 
-    /* 专辑封面：左半红、右半蓝的封面贴在球上转；封面盖住的地方是封面的颜色，封面下面淌下来的颜色也是封面的颜色，
-     * 整球没有黑的地方；转着转着封面跑到别处去 */
+    /* 专辑封面：左半红、右半蓝的封面浮在「颜色的海」上转。一开始整球就是封面的颜色（红、蓝，没有绿），
+     * 封面那块是封面本身；转着转着封面跑到别处去 */
     {
         static globe_t c;
         static uint8_t cov[GLOBE_COVER_N * GLOBE_COVER_N * 3];
@@ -178,11 +178,20 @@ int main(void) {
         globe_set_cover(&c, cov);
         globe_set_mode(&c, GLOBE_COVER);
         c.cover_az = 0;
-        for (int k = 0; k < 150; k++) globe_tick(&c, 20);            /* 3 秒 */
+        for (int k = 0; k < 40; k++) globe_tick(&c, 20);             /* 刚切过去（模式渐变 0.6 秒） */
+        globe_render(&c, out);
+        int sea_lit = 0, greenish = 0;
+        for (int k = 0; k < GLOBE_TOTAL; k++) {
+            const uint8_t *o = &out[k * 3];
+            if (lit(k)) sea_lit++;
+            if (o[1] > o[0] && o[1] > o[2]) greenish++;
+        }
+        assert(sea_lit > GLOBE_TOTAL * 98 / 100 && greenish < 10);    /* 一开始就整球都是封面的颜色 */
+        for (int k = 0; k < 110; k++) globe_tick(&c, 20);            /* 一共 3 秒 */
         globe_render(&c, out);
         float az0 = c.cover_az;
         assert(az0 > 15 && az0 < 30);                                 /* 48 秒一圈：3 秒转 22.5° */
-        int dark = 0, red_in = 0, blue_in = 0, melt_red = 0;
+        int dark = 0, red_in = 0, blue_in = 0, back = 0;
         for (int k = 0; k < GLOBE_TOTAL; k++) {
             const globe_led_info_t *L = &GLOBE_LEDS[k];
             const uint8_t *o = &out[k * 3];
@@ -191,19 +200,91 @@ int main(void) {
             float d = az - az0, pd = L->polar - GLOBE_COVER_POLAR_DEG;
             if (fabsf(pd) < 15 && d < -6 && d > -20 && o[0] > 2 * o[2] + 5) red_in++;      /* 封面左半（方位小的一边）红 */
             if (fabsf(pd) < 15 && d > 6 && d < 20 && o[2] > 2 * o[0] + 5) blue_in++;
-            /* 封面下面、刚走过的地方（方位在封面后面）：淌下来的偏红 */
-            if (L->polar > GLOBE_COVER_POLAR_DEG + GLOBE_COVER_HALF_DEG + 6 && d < -10 && d > -40 && o[0] > o[2]) melt_red++;
+            /* 背面（离封面最远）也亮着封面的颜色 */
+            if (fabsf(d) > 150 && lit(k)) back++;
         }
-        printf("封面：灯全黑的 %d 颗，封面红 %d 蓝 %d，淌下来的红 %d，%u mW\n", dark, red_in, blue_in, melt_red, globe_power_mw(out));
+        printf("封面：灯全黑的 %d 颗，封面红 %d 蓝 %d，背面亮着 %d，%u mW\n", dark, red_in, blue_in, back, globe_power_mw(out));
         fflush(stdout);
         assert(dark < GLOBE_TOTAL / 50);
-        assert(red_in > 12 && blue_in > 12 && melt_red > 20);
+        assert(red_in > 12 && blue_in > 12 && back > 100);
         assert(globe_power_mw(out) <= GLOBE_CAP_SCENE_MW);
         /* 眼睛用封面的主色（红蓝里挑，避开安全色：红会被挪到 306°/72°），换封面会渐变 */
         globe_set_cover(&c, cov);
         assert(c.cover_swap_ms == GLOBE_COVER_SWAP_MS);
         globe_tick(&c, GLOBE_COVER_SWAP_MS + 20);
         assert(c.cover_swap_ms == 0);
+    }
+
+    /* 待机：时钟 + 天气。休息时眼睛换成「12:45」和气温，球顶是天气；时钟的笔画在正前方、眼睛那一片 */
+    {
+        static globe_t w;
+        globe_init(&w, 11);
+        globe_set_clock(&w, 12, 45);
+        globe_set_weather(&w, WEATHER_RAIN, 23, 0);
+        face_set(&w.face, FACE_SLEEPING);
+        globe_rest(&w, 1);
+        for (int k = 0; k < 150; k++) globe_tick(&w, 20);
+        globe_render(&w, out);
+        int digits = 0, sky = 0;
+        for (int k = 0; k < GLOBE_TOTAL; k++) {
+            const globe_led_info_t *L = &GLOBE_LEDS[k];
+            const uint8_t *o = &out[k * 3];
+            if (L->front < GLOBE_FACE_HALF_DEG && L->gv >= 8 && L->gv < 15 && o[1] > 30 && o[2] > 30) digits++;
+            if (L->polar < 30 && lit(k)) sky++;
+        }
+        printf("待机：时钟笔画 %d 颗，天上亮着 %d 颗，%u mW\n", digits, sky, globe_power_mw(out));
+        fflush(stdout);
+        assert(w.clock_mix > 0.99f && digits > 40 && sky > 100);
+        assert(globe_power_mw(out) < 3000);                                 /* 待机要省电 */
+        /* 改成「闭着的眼睛」：时钟收掉 */
+        globe_set_standby(&w, STANDBY_EYES);
+        for (int k = 0; k < 150; k++) globe_tick(&w, 20);
+        assert(w.clock_mix == 0);
+    }
+
+    /* 日出：一开始只有碗沿那一圈亮、偏红；到最后整球亮、偏暖白 */
+    {
+        static globe_t s;
+        globe_init(&s, 12);
+        globe_wake(&s, 0);
+        globe_set_sunrise(&s, 0.2f);
+        globe_tick(&s, 20);
+        globe_render(&s, out);
+        int low = 0, high = 0;
+        for (int k = 0; k < GLOBE_TOTAL; k++) {
+            if (GLOBE_LEDS[k].polar > 85 && out[k * 3] > out[k * 3 + 2]) low++;
+            if (GLOBE_LEDS[k].polar < 30 && lit(k)) high++;
+        }
+        assert(low > 200 && high == 0);
+        globe_set_sunrise(&s, 1);
+        globe_render(&s, out);
+        high = 0;
+        for (int k = 0; k < GLOBE_TOTAL; k++) if (GLOBE_LEDS[k].polar < 30 && out[k * 3 + 1] > 0 && out[k * 3] >= out[k * 3 + 2]) high++;   /* 整球亮会被 11 W 上限压暗，只看亮没亮、偏不偏暖 */
+        assert(high > 120);   /* 球顶 7 圈一共 168 颗 */
+    }
+
+    /* 进度光带：还剩一半，就是从正前方往右转半圈亮着；时间到了整圈闪 */
+    {
+        static globe_t b;
+        globe_init(&b, 13);
+        globe_wake(&b, 0);
+        globe_set_band(&b, BAND_TIMER, 0.5f);
+        for (int k = 0; k < 30; k++) globe_tick(&b, 20);                  /* 眼睛先暗下去 */
+        globe_render(&b, out);
+        int first = 0, second = 0;
+        for (int k = 0; k < GLOBE_TOTAL; k++) {
+            if (GLOBE_LEDS[k].polar < (GLOBE_ROWS - 1.5f) * GLOBE_ROW_DEG || !lit(k)) continue;
+            float f = atan2f(GLOBE_LEDS[k].x, GLOBE_LEDS[k].z) / (2 * 3.14159265f);
+            if (f < 0) f += 1;
+            if (f > 0.05f && f < 0.45f && out[k * 3 + 2] > 10) first++;
+            if (f > 0.55f && f < 0.95f && out[k * 3 + 2] > 10) second++;
+        }
+        assert(first > 30 && second == 0);
+        globe_set_steps(&b, 2, 5);
+        globe_render(&b, out);
+        int dots = 0;
+        for (int k = 0; k < GLOBE_TOTAL; k++) if (GLOBE_LEDS[k].polar < 6 * GLOBE_ROW_DEG && lit(k)) dots++;
+        assert(dots > 5);
     }
 
     printf("球面层测试通过\n");

@@ -9,7 +9,7 @@
   - 大脑这边（这个文件 + tools.py 的 music_play / music_control）：找到歌、记下正在放什么、算好封面小图，
     交给设备命令队列（store.add_device_cmd）；
   - 小智服务端那边（xiaozhi-server/eve_device.py）：把歌的声音推给球，把封面小图交给球（self.light.cover），
-    球就把封面贴上去慢慢转、颜色往下淌（firmware/face/globe.c 的 GLOBE_COVER）。
+    球就铺满封面颜色的海、封面浮在上面慢慢转（firmware/face/globe.c 的 GLOBE_COVER）。
 """
 import base64
 import hashlib
