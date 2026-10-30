@@ -12,7 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from . import faces as _faces
-from . import music
+from . import music, outdoor
 from . import tools
 from .agent import Agent
 from .config import Settings
@@ -66,6 +66,8 @@ def create_app(settings=None, llm=None, store=None):
     agent = Agent(store, settings, llm)
     if not music.SOURCES:
         music.configure(settings)
+    if not outdoor.MAP['provider']:
+        outdoor.configure(settings)
     app = FastAPI(title='伊芙大脑')
     token = os.environ.get('EVE_TOKEN')
 
@@ -189,18 +191,41 @@ def create_app(settings=None, llm=None, store=None):
     # ---------- 给小智服务端用的兼容接口 ----------
     # 小智开源服务端可以把「大模型」配置成一个 OpenAI 格式的地址。把它指向这里，
     # 小智设备说的话就会进到伊芙的大脑，回答念回去。用 `user` 字段（或 X-Eve-User 头）指定是哪个用户。
-    # 设备命令：没经过小智对话的（比如在微信里说「放首歌」），小智服务端那边来取
-    @app.get('/v1/users/{uid}/device_cmds', dependencies=[Depends(auth)])
-    def device_cmds(uid: str):
+    # 手机 App 发来的定位（导航、地点提醒、夜归陪伴用）
+    class LocationIn(BaseModel):
+        lat: float
+        lon: float
+        coord: str = 'wgs84'                                     # 手机 GPS 一般是 wgs84；已经是国内地图坐标就填 gcj02
+
+    @app.post('/v1/users/{uid}/location', dependencies=[Depends(auth)])
+    def location(uid: str, body: LocationIn):
         user_or_404(uid)
-        return {'cmds': store.take_device_cmds(uid)}
+        return {'fired': outdoor.on_location(store, uid, body.lat, body.lon, body.coord)}
+
+    # 挂坠报自己的状态：在不在底座上、插没插耳机（在外面没戴耳机时，消息内容不直接念出来）
+    class PendantStateIn(BaseModel):
+        docked: bool = False
+        earphone: bool = False
+
+    @app.post('/v1/users/{uid}/pendant_state', dependencies=[Depends(auth)])
+    def pendant_state(uid: str, body: PendantStateIn):
+        user_or_404(uid)
+        store.set_kv(uid, 'pendant_state', {'docked': body.docked, 'earphone': body.earphone, 'at': time.time()})
+        return {'ok': True}
+
+    # 设备命令：球（target=sphere）、挂坠（target=pendant）定时来取
+    @app.get('/v1/users/{uid}/device_cmds', dependencies=[Depends(auth)])
+    def device_cmds(uid: str, target: str = 'sphere'):
+        user_or_404(uid)
+        store.set_kv(uid, f'poll_{target}', time.time())
+        return {'cmds': store.take_device_cmds(uid, target)}
 
     # 歌放完了：直接换下一首（不经过模型），返回要设备执行的命令
     @app.post('/v1/users/{uid}/music/next', dependencies=[Depends(auth)])
     def music_next(uid: str):
         user_or_404(uid)
         msg = tool_error(tools.execute, store, uid, tools.OWNER, 'music_control', {'action': 'next'})
-        return {'result': msg, 'cmds': store.take_device_cmds(uid)}
+        return {'result': msg, 'cmds': store.take_device_cmds(uid, 'any')}
 
     @app.get('/v1/users/{uid}/music', dependencies=[Depends(auth)])
     def music_now(uid: str):
@@ -216,16 +241,24 @@ def create_app(settings=None, llm=None, store=None):
             raise HTTPException(400, '没有用户消息')
         text = last['content'] if isinstance(last['content'], str) else ' '.join(
             p.get('text', '') for p in last['content'] if isinstance(p, dict))
-        out = agent.handle(uid, text)
+        if text.startswith('【念出来】'):
+            # 挂坠的导航提示、地点提醒：照着念，不用问模型（快、不花钱）
+            out = {'reply': text[len('【念出来】'):].strip(), 'face': 'calm', 'pending': []}
+        else:
+            out = agent.handle(uid, text)
         # 最前面放这个表情的 emoji：小智服务端靠它知道表情（不会念出来），见 faces.py
         reply = _faces.EMOJI.get(out['face'], '') + out['reply']
         base = {'id': 'eve-' + str(int(time.time() * 1000)), 'created': int(time.time()), 'model': 'eve'}
-        cmds = store.take_device_cmds(uid)
+        cmds = store.take_device_cmds(uid, 'any')                  # 球、挂坠的命令它们自己来取
+        now = time.time()
+        if any(now - store.kv(uid, f'poll_{t}', 0) > 600 for t in ('sphere', 'pendant')) and now - store.kv(uid, 'link_sent', 0) > 600:
+            store.set_kv(uid, 'link_sent', now)                    # 有设备好久没来取命令：让插件把大脑地址交给它（10 分钟最多一次）
+            cmds.append({'type': 'link'})
         if cmds:
             # 这一轮要设备做事（放歌、闹钟……）：回一个工具调用，小智服务端交给 eve_device 插件（xiaozhi-server/eve_device.py）
             # 去执行，要念的话也交给它（念完再接着放歌）
             call = {'id': 'call_' + base['id'], 'type': 'function',
-                    'function': {'name': 'eve_device', 'arguments': json.dumps({'cmds': cmds, 'say': reply}, ensure_ascii=False)}}
+                    'function': {'name': 'eve_device', 'arguments': json.dumps({'cmds': cmds, 'say': reply, 'user': uid}, ensure_ascii=False)}}
             if body.get('stream'):
                 def gen_call():
                     chunk = {**base, 'object': 'chat.completion.chunk', 'choices': [{'index': 0, 'delta': {

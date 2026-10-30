@@ -183,7 +183,7 @@ POSIX_TZ = {'Asia/Shanghai': 'CST-8', 'Asia/Hong_Kong': 'HKT-8', 'Asia/Taipei': 
 # ---------- 执行 ----------
 
 def execute(store, uid, name, inp, ToolError):
-    dev = lambda cmd: store.add_device_cmd(uid, cmd)
+    dev = lambda cmd: store.add_device_cmd(uid, cmd, 'sphere')     # 这些都在球里跑
     if name == 'alarm_set':
         try:
             hh, mm = (int(x) for x in inp['time'].split(':'))

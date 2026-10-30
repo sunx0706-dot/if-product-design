@@ -18,3 +18,4 @@ firmware/sphere/test_person
 firmware/sphere/test_clock
 firmware/sphere/test_sounds
 video/out/
+firmware/pendant/test_pendant

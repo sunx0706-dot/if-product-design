@@ -31,6 +31,7 @@ void EveHome::Start() {
     setenv("TZ", "CST-8", 1);
     tzset();
     LoadSettings();
+    cloud_.Load();
     xTaskCreate(ClockEntry, "eve_clock", 6144, this, 3, nullptr);
     xTaskCreate(SoundEntry, "eve_sound", 4096, this, 4, nullptr);
 }
@@ -175,6 +176,7 @@ void EveHome::FetchWeather() {
 
 void EveHome::ClockLoop() {
     int weather_in = 10;                                          // 开机 10 秒后先拿一次天气
+    int poll_s = 0;
     char event[EVE_EVENT_LEN];
     while (true) {
         time_t now = time(nullptr);
@@ -196,6 +198,10 @@ void EveHome::ClockLoop() {
         if (has_event) {
             ESP_LOGI(TAG, "告诉大脑：%s", event);
             app.WakeWordInvoke(event);                            // 像有人对伊芙说了这句话；断网时这句就丢了（闹钟、计时器本身不受影响）
+        }
+        if (++poll_s >= 10) {                                    // 每 10 秒取一次大脑给球的命令（在哪说的都能送到）
+            poll_s = 0;
+            for (auto& cmd : cloud_.TakeCmds("sphere")) ESP_LOGI(TAG, "命令 %s → %s", cmd.c_str(), Command(cmd).c_str());
         }
         if (--weather_in <= 0) {
             weather_in = kWeatherEveryS;

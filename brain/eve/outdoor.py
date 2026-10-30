@@ -1,0 +1,247 @@
+"""在外面（挂坠）：步行导航、到了 / 离开某个地方提醒、夜归陪伴。
+
+位置从哪来：手机 App 每隔一会儿把定位发过来（POST /v1/users/{id}/location），这里看要不要提醒：
+  - 导航：走到下一个路口附近，就给挂坠一条提示（挂坠按方向震：往左长–短、往右短–长，灯圈亮那一边，念出来）；
+  - 地点提醒：「到公司提醒我交报销单」「离开家提醒我带钥匙」；
+  - 夜归陪伴：挂坠每隔几分钟轻轻问一下「还好吗」，按一下键就是好；一分钟没回应，挂坠告诉大脑（【事件：夜归没回应】），
+    大脑把主人最后的位置发给事先说好的紧急联系人（开始陪伴时主人已经同意过，这时不用再确认）。
+给挂坠的命令放进设备命令队列（target = pendant），挂坠导航、夜归时每几秒来取一次。
+
+地图：高德 Web 服务（EVE_AMAP_KEY）。国内地图要用「火星坐标」（GCJ-02），手机给的是 GPS 坐标（WGS-84），这里先换算。
+"""
+import json
+import math
+import time
+import urllib.parse
+import urllib.request
+
+TOOLS = [
+    {
+        'name': 'navigate',
+        'description': ('步行导航：destination 是要去的地方（「最近的地铁站」「国金中心」）。用主人手机现在的位置算路线；'
+                        '一路上到了路口，挂坠会震动指方向（往左长–短、往右短–长）并念出来。action = stop 结束导航。'),
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'properties': {
+            'destination': {'type': 'string'}, 'action': {'type': 'string', 'enum': ['start', 'stop']}}},
+    },
+    {
+        'name': 'place_set',
+        'description': '记住一个常去的地方（家、公司、学校……），地点提醒用。',
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['name', 'address'], 'properties': {
+            'name': {'type': 'string'}, 'address': {'type': 'string'}}},
+    },
+    {
+        'name': 'location_reminder',
+        'description': '到了 / 离开某个地方时提醒（挂坠震一下、念出来）。place 用 place_set 记过的名字，或者一个地址；when = arrive / leave。',
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['place', 'text', 'when'], 'properties': {
+            'place': {'type': 'string'}, 'text': {'type': 'string'}, 'when': {'type': 'string', 'enum': ['arrive', 'leave']}}},
+    },
+    {
+        'name': 'night_walk',
+        'description': ('夜归陪伴。start：开始（要先问清紧急联系人是谁，并跟主人说清楚：一分钟没回应就会把位置发给这个人，主人同意了再开始）；'
+                        'stop：到家了 / 不用了；alert：挂坠报「夜归没回应」时调用，把最后的位置发给紧急联系人（不用再确认）。'),
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['action'], 'properties': {
+            'action': {'type': 'string', 'enum': ['start', 'stop', 'alert']}, 'contact': {'type': 'string'},
+            'every_min': {'type': 'integer'}}},
+    },
+]
+NAMES = {t['name'] for t in TOOLS}
+
+STEP_NEAR_M = 25          # 离下一个路口这么近就提示
+ARRIVE_M = 30
+PLACE_R_M = 150           # 地点提醒的范围
+
+
+# ---------- 坐标 ----------
+
+def distance_m(a, b):
+    (la1, lo1), (la2, lo2) = a, b
+    p = math.pi / 180
+    h = math.sin((la2 - la1) * p / 2) ** 2 + math.cos(la1 * p) * math.cos(la2 * p) * math.sin((lo2 - lo1) * p / 2) ** 2
+    return 2 * 6371000 * math.asin(math.sqrt(h))
+
+
+def wgs84_to_gcj02(lat, lon):
+    """GPS 坐标 → 国内地图用的坐标（公开的换算公式；国外不换）"""
+    if not (0.8293 <= lat <= 55.8271 and 72.004 <= lon <= 137.8347):
+        return lat, lon
+    a, ee = 6378245.0, 0.00669342162296594323
+    x, y = lon - 105.0, lat - 35.0
+    dlat = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * math.sqrt(abs(x))
+    dlat += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0
+    dlat += (20.0 * math.sin(y * math.pi) + 40.0 * math.sin(y / 3.0 * math.pi)) * 2.0 / 3.0
+    dlat += (160.0 * math.sin(y / 12.0 * math.pi) + 320 * math.sin(y * math.pi / 30.0)) * 2.0 / 3.0
+    dlon = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * math.sqrt(abs(x))
+    dlon += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0
+    dlon += (20.0 * math.sin(x * math.pi) + 40.0 * math.sin(x / 3.0 * math.pi)) * 2.0 / 3.0
+    dlon += (150.0 * math.sin(x / 12.0 * math.pi) + 300.0 * math.sin(x / 30.0 * math.pi)) * 2.0 / 3.0
+    rad = lat / 180.0 * math.pi
+    magic = 1 - ee * math.sin(rad) ** 2
+    sq = math.sqrt(magic)
+    dlat = (dlat * 180.0) / ((a * (1 - ee)) / (magic * sq) * math.pi)
+    dlon = (dlon * 180.0) / (a / sq * math.cos(rad) * math.pi)
+    return lat + dlat, lon + dlon
+
+
+# ---------- 高德 ----------
+
+def _http_json(url):
+    with urllib.request.urlopen(url, timeout=10) as r:
+        return json.loads(r.read().decode())
+
+
+class AMap:
+    def __init__(self, key, http=_http_json):
+        self.key, self.http = key, http
+
+    def _get(self, path, **q):
+        r = self.http(f'https://restapi.amap.com{path}?' + urllib.parse.urlencode({'key': self.key, **q}))
+        if str(r.get('status')) != '1':
+            raise ValueError(r.get('info') or '地图出错')
+        return r
+
+    def find(self, text, near=None):
+        """地名 / 地址 → (名字, 纬度, 经度)；near 给了就找离那儿近的"""
+        q = {'keywords': text, 'offset': 1}
+        if near:
+            q['location'] = f'{near[1]:.6f},{near[0]:.6f}'
+            r = self._get('/v3/place/around', **q, radius=5000, sortrule='distance')
+        else:
+            r = self._get('/v3/place/text', **q)
+        pois = r.get('pois') or []
+        if not pois:
+            raise ValueError(f'没找到「{text}」')
+        lon, lat = (float(v) for v in pois[0]['location'].split(','))
+        return pois[0].get('name', text), lat, lon
+
+    def walking(self, origin, dest):
+        """步行路线 → [{'action': '左转', 'text': '向左前方步行 50 米左转', 'lat', 'lon'}]，每一步记它开始的那个点"""
+        r = self._get('/v3/direction/walking', origin=f'{origin[1]:.6f},{origin[0]:.6f}', destination=f'{dest[1]:.6f},{dest[0]:.6f}')
+        steps = []
+        for s in r['route']['paths'][0]['steps']:
+            lon, lat = (float(v) for v in s['polyline'].split(';')[0].split(','))
+            steps.append({'action': s.get('action') or '', 'text': s.get('instruction', ''), 'lat': lat, 'lon': lon})
+        return steps
+
+
+MAP = {'provider': None}         # configure() 或测试里设
+
+
+def configure(settings):
+    MAP['provider'] = AMap(settings.amap_key) if settings.amap_key else None
+
+
+def _dir(action):
+    return 'left' if '左' in action else 'right' if '右' in action else 'straight'
+
+
+# ---------- 执行 ----------
+
+def execute(store, uid, name, inp, ToolError, add_phone_task):
+    pend = lambda cmd: store.add_device_cmd(uid, cmd, 'pendant')
+    here = store.kv(uid, 'location')
+    if name == 'navigate':
+        if inp.get('action') == 'stop':
+            store.set_kv(uid, 'nav', None)
+            pend({'type': 'nav', 'dir': 'none'})
+            return '导航结束'
+        if not MAP['provider']:
+            raise ToolError('还没接地图（设置 EVE_AMAP_KEY）。告诉主人现在还不能导航。')
+        if not here:
+            raise ToolError('还不知道主人现在在哪（手机 App 没发定位过来）')
+        if not inp.get('destination'):
+            raise ToolError('要去哪儿？')
+        try:
+            name_, lat, lon = MAP['provider'].find(inp['destination'], near=(here['lat'], here['lon']))
+            steps = MAP['provider'].walking((here['lat'], here['lon']), (lat, lon))
+        except ValueError as e:
+            raise ToolError(str(e))
+        except Exception:
+            raise ToolError('现在算不了路线（网络不通）')
+        store.set_kv(uid, 'nav', {'dest': name_, 'lat': lat, 'lon': lon, 'steps': steps, 'i': 1})
+        pend({'type': 'nav', 'dir': 'straight', 'text': steps[0]['text'] if steps else ''})
+        total = sum(1 for _ in steps)
+        return f'去{name_}，一共 {total} 段路。第一段：{steps[0]["text"] if steps else "直走"}'
+    if name == 'place_set':
+        if not MAP['provider']:
+            raise ToolError('还没接地图（设置 EVE_AMAP_KEY）')
+        try:
+            _, lat, lon = MAP['provider'].find(inp['address'])
+        except ValueError as e:
+            raise ToolError(str(e))
+        places = store.kv(uid, 'places', {})
+        places[inp['name']] = {'lat': lat, 'lon': lon, 'address': inp['address']}
+        store.set_kv(uid, 'places', places)
+        return f'记住了：{inp["name"]}在{inp["address"]}'
+    if name == 'location_reminder':
+        places = store.kv(uid, 'places', {})
+        p = places.get(inp['place'])
+        if not p:
+            if not MAP['provider']:
+                raise ToolError(f'不知道「{inp["place"]}」在哪，先用 place_set 记一下')
+            try:
+                _, lat, lon = MAP['provider'].find(inp['place'])
+            except ValueError as e:
+                raise ToolError(str(e))
+            p = {'lat': lat, 'lon': lon}
+        rems = store.kv(uid, 'geo_reminders', [])
+        inside = here is not None and distance_m((here['lat'], here['lon']), (p['lat'], p['lon'])) < PLACE_R_M
+        rems.append({'place': inp['place'], 'lat': p['lat'], 'lon': p['lon'], 'text': inp['text'], 'when': inp['when'], 'inside': inside})
+        store.set_kv(uid, 'geo_reminders', rems)
+        return f'好，{"到了" if inp["when"] == "arrive" else "离开"}{inp["place"]}时提醒你：{inp["text"]}'
+    if name == 'night_walk':
+        act = inp['action']
+        if act == 'start':
+            if not inp.get('contact'):
+                raise ToolError('先问清紧急联系人是谁')
+            every = inp.get('every_min', 5)
+            store.set_kv(uid, 'night_walk', {'contact': inp['contact'], 'since': time.time()})
+            pend({'type': 'walk', 'on': 1, 'every_min': every})
+            return f'开始陪你走：每 {every} 分钟轻轻震一下问你，按一下挂坠就是没事；一分钟没回应，我会把你的位置发给{inp["contact"]}'
+        walk = store.kv(uid, 'night_walk')
+        if act == 'stop':
+            store.set_kv(uid, 'night_walk', None)
+            pend({'type': 'walk', 'on': 0})
+            return '到家就好'
+        if not walk:
+            raise ToolError('现在没在夜归陪伴')
+        where = f'，最后的位置：https://uri.amap.com/marker?position={here["lon"]:.6f},{here["lat"]:.6f}' if here else ''
+        text = f'我是伊芙。{store.user(uid)["name"]}正在走夜路回家，刚才一分钟没有回应我{where}。麻烦你联系一下 ta。'
+        # 主人开始陪伴时已经同意过：这里直接交给手机发出去，不再等确认
+        add_phone_task(store, uid, {'to': walk['contact'], 'channel': '微信', 'text': text})
+        store.log_action(uid, f'夜归没回应：已把位置发给{walk["contact"]}')
+        return f'已经把位置发给{walk["contact"]}了'
+    raise ToolError(f'不认识的工具 {name}')
+
+
+def on_location(store, uid, lat, lon, coord='wgs84'):
+    """手机发来定位：存起来，看导航、地点提醒要不要提示。返回这次提示了什么（给测试和日志看）"""
+    if coord == 'wgs84':
+        lat, lon = wgs84_to_gcj02(lat, lon)
+    store.set_kv(uid, 'location', {'lat': lat, 'lon': lon, 'at': time.time()})
+    pend = lambda cmd: store.add_device_cmd(uid, cmd, 'pendant')
+    fired = []
+    nav = store.kv(uid, 'nav')
+    if nav:
+        if distance_m((lat, lon), (nav['lat'], nav['lon'])) < ARRIVE_M:
+            pend({'type': 'nav', 'dir': 'arrive', 'text': f'到了，{nav["dest"]}就在附近'})
+            store.set_kv(uid, 'nav', None)
+            fired.append('arrive')
+        elif nav['i'] < len(nav['steps']):
+            s = nav['steps'][nav['i']]
+            if distance_m((lat, lon), (s['lat'], s['lon'])) < STEP_NEAR_M:
+                pend({'type': 'nav', 'dir': _dir(s['action']), 'text': s['text']})
+                nav['i'] += 1
+                store.set_kv(uid, 'nav', nav)
+                fired.append(_dir(s['action']))
+    rems = store.kv(uid, 'geo_reminders', [])
+    keep = []
+    for r in rems:
+        inside = distance_m((lat, lon), (r['lat'], r['lon'])) < PLACE_R_M
+        if (r['when'] == 'arrive' and inside and not r['inside']) or (r['when'] == 'leave' and not inside and r['inside']):
+            pend({'type': 'remind', 'text': r['text']})
+            fired.append('remind')
+            continue                                   # 提醒过就删掉
+        r['inside'] = inside
+        keep.append(r)
+    store.set_kv(uid, 'geo_reminders', keep)
+    return fired

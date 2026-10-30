@@ -207,6 +207,8 @@ def test_http_api_and_xiaozhi_compat(tmp_path, monkeypatch):
     r = c.post(f'/v1/users/{uid}/pending/{pid}/confirm', json={'method': 'voice'}, headers=h)
     assert r.status_code == 400
     assert c.post(f'/v1/users/{uid}/pending/{pid}/confirm', json={'method': 'face_id'}, headers=h).json()['ok']
+    for target in ('sphere', 'pendant'):                    # 球和挂坠都已经在定时取命令了
+        c.get(f'/v1/users/{uid}/device_cmds?target={target}', headers=h)
     r = c.post('/v1/chat/completions', json={'user': uid, 'messages': [{'role': 'user', 'content': '晚上好'}]}, headers=h).json()
     assert r['choices'][0]['message']['content'] == '🙂晚上好' and r['eve']['face'] == 'happy'
     # 手机转来微信通知；手机来取要发的消息、回报结果
@@ -400,6 +402,7 @@ def test_xiaozhi_gets_tool_call_for_music(tmp_path, monkeypatch, library):
     call = msg['message']['tool_calls'][0]['function']
     args = _json.loads(call['arguments'])
     assert call['name'] == 'eve_device' and args['say'] == '🙂好，放《晴天》。' and args['cmds'][0]['action'] == 'play'
+    assert args['user'] == uid and args['cmds'][-1] == {'type': 'link'}            # 设备还没来取过命令：顺便把大脑地址交过去
     # 流式：工具调用放在 delta 里
     body = c.post('/v1/chat/completions', json={'user': uid, 'stream': True, 'messages': [{'role': 'user', 'content': '放夜曲'}]},
                   headers=h).text
@@ -411,6 +414,7 @@ def test_xiaozhi_gets_tool_call_for_music(tmp_path, monkeypatch, library):
     assert r['cmds'][0]['action'] == 'play'
     assert c.get(f'/v1/users/{uid}/music', headers=h).json()['status'] == 'playing'
     assert c.get(f'/v1/users/{uid}/device_cmds', headers=h).json() == {'cmds': []}
+    assert c.get(f'/v1/users/{uid}/device_cmds?target=pendant', headers=h).json() == {'cmds': []}
 
 
 # ---------- 家里的场景：闹钟、计时器、专注、做饭、睡前、天气、回家回顾 ----------
@@ -496,3 +500,116 @@ def test_device_events_reach_the_model_as_instructions(env):
     llm = FakeLLM([text('[happy] 早上好！今天小雨，记得带伞。')])
     Agent(store, settings, llm).handle(uid, '【事件：早上叫醒】闹钟刚停')
     assert '【事件：…】' in llm.calls[0]['system'][0]['text'] and 'home_recap' in llm.calls[0]['system'][0]['text']
+
+
+# ---------- 在外面：导航、地点提醒、夜归陪伴 ----------
+from unittest.mock import ANY
+
+from eve import outdoor as _outdoor
+
+
+class FakeAMap:
+    """一条直直往北走、在第二个路口右转的路线；坐标已经是国内地图坐标"""
+
+    def find(self, text, near=None):
+        if text == '没有这个地方':
+            raise ValueError('没找到「没有这个地方」')
+        return {'地铁站': ('人民广场站', 31.2350, 121.4750), '公司': ('公司', 31.2400, 121.4800)}.get(text, (text, 31.2300, 121.4700))
+
+    def walking(self, origin, dest):
+        return [{'action': '', 'text': '向北步行 100 米', 'lat': origin[0], 'lon': origin[1]},
+                {'action': '右转', 'text': '右转，步行 200 米', 'lat': 31.2310, 'lon': 121.4700},
+                {'action': '左转', 'text': '左转，步行 80 米到达', 'lat': 31.2330, 'lon': 121.4730}]
+
+
+def test_navigation_cues_go_to_pendant(env, monkeypatch):
+    settings, store, uid = env
+    monkeypatch.setitem(_outdoor.MAP, 'provider', FakeAMap())
+    ex = lambda name, inp: tools.execute(store, uid, tools.OWNER, name, inp)
+    with pytest.raises(tools.ToolError):
+        ex('navigate', {'destination': '地铁站'})                              # 还没有定位
+    _outdoor.on_location(store, uid, 31.2300, 121.4700, 'gcj02')
+    assert '人民广场站' in ex('navigate', {'destination': '地铁站'})
+    first = store.take_device_cmds(uid, 'pendant')
+    assert first[0]['type'] == 'nav' and first[0]['text'] == '向北步行 100 米'
+    assert store.take_device_cmds(uid, 'sphere') == []                        # 导航只给挂坠
+    assert _outdoor.on_location(store, uid, 31.2305, 121.4700, 'gcj02') == []  # 还没到路口
+    assert _outdoor.on_location(store, uid, 31.23095, 121.4700, 'gcj02') == ['right']
+    assert store.take_device_cmds(uid, 'pendant')[0] == {'id': ANY, 'type': 'nav', 'dir': 'right', 'text': '右转，步行 200 米'}
+    assert _outdoor.on_location(store, uid, 31.2330, 121.4729, 'gcj02') == ['left']
+    assert _outdoor.on_location(store, uid, 31.2350, 121.4749, 'gcj02') == ['arrive']
+    assert store.kv(uid, 'nav') is None
+    # 没接地图：直说做不到
+    monkeypatch.setitem(_outdoor.MAP, 'provider', None)
+    with pytest.raises(tools.ToolError):
+        ex('navigate', {'destination': '地铁站'})
+
+
+def test_location_reminders_and_night_walk(env, monkeypatch):
+    settings, store, uid = env
+    monkeypatch.setitem(_outdoor.MAP, 'provider', FakeAMap())
+    ex = lambda name, inp: tools.execute(store, uid, tools.OWNER, name, inp)
+    _outdoor.on_location(store, uid, 31.2300, 121.4700, 'gcj02')             # 现在在家
+    ex('place_set', {'name': '家', 'address': '某小区'})
+    ex('location_reminder', {'place': '公司', 'text': '交报销单', 'when': 'arrive'})
+    ex('location_reminder', {'place': '家', 'text': '带钥匙了吗', 'when': 'leave'})
+    assert _outdoor.on_location(store, uid, 31.2301, 121.4701, 'gcj02') == []   # 还在家附近
+    assert _outdoor.on_location(store, uid, 31.2360, 121.4760, 'gcj02') == ['remind']   # 出门了
+    assert _outdoor.on_location(store, uid, 31.2400, 121.4800, 'gcj02') == ['remind']   # 到公司
+    texts = [c['text'] for c in store.take_device_cmds(uid, 'pendant')]
+    assert texts == ['带钥匙了吗', '交报销单']
+    assert _outdoor.on_location(store, uid, 31.2401, 121.4801, 'gcj02') == []    # 提醒过就不再提醒
+    # 夜归陪伴：先要紧急联系人；没回应时直接交给手机发出去（开始时已经同意过）
+    with pytest.raises(tools.ToolError):
+        ex('night_walk', {'action': 'start'})
+    assert '妈妈' in ex('night_walk', {'action': 'start', 'contact': '妈妈', 'every_min': 5})
+    assert store.take_device_cmds(uid, 'pendant')[0] == {'id': ANY, 'type': 'walk', 'on': 1, 'every_min': 5}
+    ex('night_walk', {'action': 'alert'})
+    task = store.take_phone_tasks(uid)[0]
+    assert task['payload']['to'] == '妈妈' and 'uri.amap.com' in task['payload']['text'] and store.pending(uid) == []
+    ex('night_walk', {'action': 'stop'})
+    with pytest.raises(tools.ToolError):
+        ex('night_walk', {'action': 'alert'})
+
+
+def test_gcj02_and_read_aloud_fast_path(tmp_path, monkeypatch):
+    lat, lon = _outdoor.wgs84_to_gcj02(31.2304, 121.4737)                     # 上海：偏几百米
+    assert 200 < _outdoor.distance_m((31.2304, 121.4737), (lat, lon)) < 800
+    assert _outdoor.wgs84_to_gcj02(48.8566, 2.3522) == (48.8566, 2.3522)      # 国外不换
+    monkeypatch.setenv('EVE_TOKEN', 'secret')
+    settings = Settings(db_path=str(tmp_path / 'r.db'))
+    llm = FakeLLM()
+    c = TestClient(create_app(settings, llm=llm))
+    h = {'Authorization': 'Bearer secret'}
+    uid = c.post('/v1/users', json={'name': '小林'}, headers=h).json()['id']
+    for target in ('sphere', 'pendant'):
+        c.get(f'/v1/users/{uid}/device_cmds?target={target}', headers=h)
+    r = c.post('/v1/chat/completions', json={'user': uid, 'messages': [{'role': 'user', 'content': '【念出来】前方 20 米右转'}]}, headers=h).json()
+    assert r['choices'][0]['message']['content'].endswith('前方 20 米右转') and llm.calls == []   # 不经过模型
+    assert c.post(f'/v1/users/{uid}/location', json={'lat': 31.23, 'lon': 121.47}, headers=h).json() == {'fired': []}
+
+
+def test_messages_privacy_outside_and_wechat_notice(env, tmp_path):
+    settings, store, uid = env
+    ex = lambda name, inp: tools.execute(store, uid, tools.OWNER, name, inp)
+    store.add_inbox(uid, '微信', '妈妈', '晚上回来吃饭吗')
+    store.add_inbox(uid, '微信', '妈妈', '炖了汤')
+    store.set_kv(uid, 'pendant_state', {'docked': False, 'earphone': False})      # 在外面、没戴耳机
+    out = ex('messages_unread', {})
+    assert '微信·妈妈": 2' in out and '炖了汤' not in out and len(store.inbox(uid)) == 2   # 只说谁发的，不标已读
+    assert '炖了汤' in ex('messages_read_aloud', {}) and store.inbox(uid) == []
+    store.add_inbox(uid, '短信', '快递', '取件码 1234')
+    store.set_kv(uid, 'pendant_state', {'docked': False, 'earphone': True})       # 戴着耳机：直接念
+    assert '取件码 1234' in ex('messages_unread', {})
+    # 挂坠忘带了：在微信里告诉主人（经 ClawBot 那条对话）
+    with pytest.raises(tools.ToolError):
+        ex('notify_owner', {'text': '挂坠没带哦'})                                   # 还没绑微信
+    store.link_wechat(uid, 'tok', 'https://wx.example')
+    store.update_wechat(uid, peer='me@im.wechat', context_token='ctx')
+    ex('notify_owner', {'text': '挂坠没带哦'})
+    sent = []
+    from eve.wechat_bridge import Bridge
+    b = Bridge(store, agent=None, http=lambda m, url, body=None, headers=None, timeout=40: sent.append(body) or {})
+    assert b.flush_notices(uid) == 1
+    assert sent[0]['msg']['item_list'][0]['text_item']['text'] == '挂坠没带哦'
+    assert b.flush_notices(uid) == 0

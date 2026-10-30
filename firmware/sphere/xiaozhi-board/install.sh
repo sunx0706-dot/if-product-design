@@ -16,7 +16,7 @@ cp "$FW"/sphere/sphere_logic.c "$FW"/sphere/sphere_logic.h "$FW"/sphere/doa.c "$
    "$FW"/sphere/person_track.c "$FW"/sphere/person_track.h "$FW"/sphere/home_clock.c "$FW"/sphere/home_clock.h \
    "$FW"/sphere/eve_sounds.c "$FW"/sphere/eve_sounds.h "$DST"/
 cp "$FW"/face/globe.c "$FW"/face/globe.h "$FW"/face/globe_map.h "$FW"/face/face_engine.c "$FW"/face/face_engine.h "$FW"/face/face_data.h "$DST"/
-cp "$FW"/link/link.c "$FW"/link/link.h "$DST"/
+cp "$FW"/link/link.c "$FW"/link/link.h "$FW"/link/eve_cloud.cc "$FW"/link/eve_cloud.h "$DST"/
 
 K="$XZ/main/Kconfig.projbuild"
 if ! grep -q BOARD_TYPE_EVE_SPHERE "$K"; then

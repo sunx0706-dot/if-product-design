@@ -7,7 +7,7 @@
 """
 import json
 
-from . import home, music
+from . import home, music, outdoor
 from .store import new_id
 
 OWNER, FAMILY, GUEST = 'owner', 'family', 'guest'
@@ -76,6 +76,16 @@ TOOLS = [
         'input_schema': {'type': 'object', 'additionalProperties': False, 'properties': {}},
     },
     {
+        'name': 'messages_read_aloud',
+        'description': '主人在外面没戴耳机时，messages_unread 只给了谁发来的；主人说「念吧」后用这个拿到内容念出来。',
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'properties': {}},
+    },
+    {
+        'name': 'notify_owner',
+        'description': '在微信里（主人自己和伊芙的对话）告诉主人一件事，比如主人出门了、挂坠忘带了。',
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['text'], 'properties': {'text': {'type': 'string'}}},
+    },
+    {
         'name': 'send_message',
         'description': ('替主人发消息或邮件，也用来回复刚收到的微信。调用后不会马上发，而是生成一条「等你确认」；'
                         '主人说「确认」后，微信和短信由主人的手机发出（不用主人动手），邮件直接发。调用后要把收件人和内容复述一遍。'),
@@ -99,7 +109,7 @@ TOOLS = [
     },
 ]
 
-TOOLS += home.TOOLS
+TOOLS += home.TOOLS + outdoor.TOOLS
 
 MUSIC_TOOLS = {'music_play', 'music_control'}
 
@@ -198,8 +208,28 @@ def execute(store, uid, role, name, inp):
         msgs = store.inbox(uid)
         if not msgs:
             return '没有新消息'
+        pend = store.kv(uid, 'pendant_state', {})
+        if pend and not pend.get('docked') and not pend.get('earphone'):
+            # 在外面、没戴耳机：内容会从挂坠的小喇叭念出来，旁边的人也听得见 → 只说谁发来的，不标已读
+            who = {}
+            for m in msgs:
+                who[f'{m["app"]}·{m["sender"]}'] = who.get(f'{m["app"]}·{m["sender"]}', 0) + 1
+            return ('主人在外面、没戴耳机，只告诉主人谁发来的、几条，问要不要念内容（戴上耳机再听，或者主人说「念吧」再念）：'
+                    + json.dumps(who, ensure_ascii=False))
         store.mark_inbox_read(uid, [m['id'] for m in msgs])
         return json.dumps([{'来自': m['sender'], 'App': m['app'], '内容': m['text']} for m in msgs], ensure_ascii=False)
+    if name == 'messages_read_aloud':
+        msgs = store.inbox(uid)
+        if not msgs:
+            return '没有新消息'
+        store.mark_inbox_read(uid, [m['id'] for m in msgs])
+        return json.dumps([{'来自': m['sender'], 'App': m['app'], '内容': m['text']} for m in msgs], ensure_ascii=False)
+    if name == 'notify_owner':
+        _need(inp, 'text')
+        if not store.wechat_link(uid):
+            raise ToolError('主人还没绑定微信里的伊芙，发不了')
+        store.add_device_cmd(uid, {'type': 'wechat', 'text': inp['text']}, 'wechat')
+        return '已经在微信里告诉主人了'
 
     if name == 'send_message':
         _need(inp, 'to', 'channel', 'text')
@@ -211,6 +241,9 @@ def execute(store, uid, role, name, inp):
         return _music(store, uid, name, inp)
     if name in home.NAMES:
         return home.execute(store, uid, name, inp, ToolError)
+    if name in outdoor.NAMES:
+        return outdoor.execute(store, uid, name, inp, ToolError,
+                               lambda st, u, payload: st.add_phone_task(u, 'send_message', payload))
 
     raise ToolError(f'不认识的工具 {name}')
 

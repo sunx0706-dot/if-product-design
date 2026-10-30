@@ -9,7 +9,8 @@
 怎么串起来的：
   大脑（/v1/chat/completions）这一轮要设备做事时，不直接回文字，而是回一个工具调用 eve_device(cmds, say)：
   - say：要念的话（「好，放《晴天》」）；
-  - cmds：一串命令，比如 {"type":"music","action":"play","track":{...},"url":"…","cover":"24×24 封面的 base64"}。
+  - cmds：一串命令，比如 {"type":"music","action":"play","track":{...},"url":"…","cover":"24×24 封面的 base64"}；
+    {"type":"link"}：把大脑地址交给设备（设备以后自己每隔几秒来取闹钟、导航提示这些命令，见 brain/README.md）。
   小智服务端就调到这里：先念 say，再把歌的声音接在后面推给球；同时调用球上的 MCP 工具 self.light.cover 把封面交给球，
   球铺满封面颜色的海、封面浮在上面慢慢转。
   歌放完自动问大脑要下一首（/v1/users/{id}/music/next）。暂停记住放到哪儿，继续时从那儿接着放。
@@ -44,6 +45,7 @@ eve_device_function_desc = {
             "properties": {
                 "cmds": {"type": "array", "items": {"type": "object"}, "description": "命令列表"},
                 "say": {"type": "string", "description": "执行前要念的话"},
+                "user": {"type": "string", "description": "伊芙大脑里的用户编号"},
             },
             "required": ["cmds"],
         },
@@ -57,7 +59,7 @@ def _cfg(conn):
 
 
 def _uid(conn):
-    return conn.headers.get("device-id") or getattr(conn, "device_id", "")
+    return getattr(conn, "eve_user", "")                    # 大脑每次调 eve_device 都带上用户编号
 
 
 def _state(conn):
@@ -158,6 +160,11 @@ async def run_cmds(conn, cmds, say=None):
     st = _state(conn)
     said = False
     for cmd in cmds:
+        if cmd.get("type") == "link":
+            # 把大脑地址、密码、用户编号交给设备（存起来），设备以后自己定时来取命令（闹钟、导航提示……）
+            url, token = _cfg(conn)
+            await _device_tool(conn, "self.eve.link", {"url": url, "token": token, "user": _uid(conn)})
+            continue
         if cmd.get("type") != "music":
             # 闹钟、计时器、待机画面等：原样交给球（self.eve.cmd），球里的程序自己处理（离线也能响）
             await _device_tool(conn, "self.eve.cmd", {"cmd": json.dumps(cmd, ensure_ascii=False)})
@@ -195,7 +202,9 @@ async def run_cmds(conn, cmds, say=None):
 
 
 @register_function("eve_device", eve_device_function_desc, ToolType.SYSTEM_CTL)
-async def eve_device(conn: "ConnectionHandler", cmds=None, say=None):
+async def eve_device(conn: "ConnectionHandler", cmds=None, say=None, user=None):
+    if user:
+        conn.eve_user = user
     try:
         await run_cmds(conn, cmds or [], say)
         return ActionResponse(action=Action.RECORD, result="设备命令已执行", response=say or "")

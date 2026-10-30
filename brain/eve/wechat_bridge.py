@@ -146,10 +146,19 @@ class Bridge:
         ILink(link['base_url'], link['bot_token'], self.http).send_text(link['peer'], link['context_token'], text)
         return True
 
+    def flush_notices(self, uid):
+        """大脑要在微信里告诉主人的事（notify_owner，比如「挂坠忘带了」）：发出去"""
+        n = 0
+        for cmd in self.store.take_device_cmds(uid, 'wechat'):
+            if self.notify(uid, cmd['text']):
+                n += 1
+        return n
+
     def run(self):
         def loop(uid):
             while True:
                 try:
+                    self.flush_notices(uid)
                     self.poll_once(uid)
                 except Exception as e:                   # 断网、超时：歇一下再接着收
                     print('微信', uid, e, file=sys.stderr)

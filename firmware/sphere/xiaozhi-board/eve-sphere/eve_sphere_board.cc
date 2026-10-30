@@ -123,6 +123,13 @@ private:
         mcp.AddTool("self.eve.cmd", "伊芙大脑交给球的命令（闹钟、计时器、专注、睡前等，由服务端自动调用）。cmd: 一条 JSON",
                     PropertyList({Property("cmd", kPropertyTypeString)}),
                     [this](const PropertyList& p) -> ReturnValue { return home_->Command(p["cmd"].value<std::string>()); });
+        mcp.AddTool("self.eve.link", "记住伊芙大脑的地址（由服务端自动调用）：url 地址、token 密码、user 用户编号",
+                    PropertyList({Property("url", kPropertyTypeString), Property("token", kPropertyTypeString), Property("user", kPropertyTypeString)}),
+                    [this](const PropertyList& p) -> ReturnValue {
+                        std::string j = std::string("{\"url\":\"") + p["url"].value<std::string>() + "\",\"token\":\"" +
+                                        p["token"].value<std::string>() + "\",\"user\":\"" + p["user"].value<std::string>() + "\"}";
+                        return home_->Link(j);
+                    });
         mcp.AddTool("self.light.brightness", "球的整体亮度，0–100",
                     PropertyList({Property("brightness", kPropertyTypeInteger, 80, 0, 100)}),
                     [this](const PropertyList& p) -> ReturnValue {

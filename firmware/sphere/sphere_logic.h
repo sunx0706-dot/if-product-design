@@ -32,7 +32,7 @@ extern "C" {
 #define EVE_BOARD_MW 2500             /* 主板自己（P4、C5、摄像头）大约用的电 */
 #define EVE_LED_IDLE_MW 2000          /* 一组灯珠通电但不亮时大约用的电 */
 #define EVE_TX_QUEUE 12
-#define EVE_EVENT_LEN 96              /* 要告诉大脑的一件事（「【事件：回家】」），硬件那层用小智的 WakeWordInvoke 发出去 */
+#define EVE_EVENT_LEN 256             /* 要告诉大脑的一件事（「【事件：回家】」），硬件那层用小智的 WakeWordInvoke 发出去 */
 #define EVE_HOME_AWAY_MS (10u * 60u * 1000u)   /* 挂坠离开底座超过这么久再放回来，才算「回家」 */
 #define EVE_FOCUS_AWAY_MS 60000       /* 专注时人走开这么久：露出疑问的表情 */
 #define EVE_ALERT_FACE_MS 3000        /* 计时器到了：惊讶的表情显示多久 */

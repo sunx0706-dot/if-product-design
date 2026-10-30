@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS wechat_links (
   user_id TEXT PRIMARY KEY, bot_token TEXT, base_url TEXT, cursor TEXT, peer TEXT, context_token TEXT, linked REAL
 );
 CREATE TABLE IF NOT EXISTS device_cmds (
-  id TEXT PRIMARY KEY, user_id TEXT, cmd TEXT, created REAL, taken REAL
+  id TEXT PRIMARY KEY, user_id TEXT, cmd TEXT, created REAL, taken REAL, target TEXT
 );
 CREATE TABLE IF NOT EXISTS music_state (
   user_id TEXT PRIMARY KEY, track TEXT, queue TEXT, status TEXT, updated REAL
@@ -79,6 +79,10 @@ class Store:
         self.lock = threading.Lock()
         with self.lock:
             self.db.executescript(SCHEMA)
+            cols = {r[1] for r in self.db.execute('PRAGMA table_info(device_cmds)')}
+            if 'target' not in cols:                                 # 老数据库：补上这一列
+                self.db.execute("ALTER TABLE device_cmds ADD COLUMN target TEXT DEFAULT 'any'")
+                self.db.commit()
 
     def _q(self, sql, args=()):
         with self.lock:
@@ -245,15 +249,23 @@ class Store:
             self._q('UPDATE inbox SET read=1 WHERE user_id=? AND id=?', (uid, mid))
 
     # ---------- 她做过的事 ----------
-    # ---------- 给设备的命令（放歌、封面、闹钟……）：小智服务端那边取走去执行 ----------
-    def add_device_cmd(self, uid, cmd):
+    # ---------- 给设备的命令（放歌、闹钟、导航提示……） ----------
+    # target：sphere（球）、pendant（挂坠）、any（正在说话的那个，放歌用，随对话一起交过去）。
+    # 球和挂坠自己定时来取（GET /v1/users/{id}/device_cmds?target=…），所以在微信里说的、或者走在路上要提醒的，也能送到。
+    def add_device_cmd(self, uid, cmd, target='any'):
         cid = new_id()
-        self._q('INSERT INTO device_cmds VALUES (?,?,?,?,NULL)', (cid, uid, json.dumps(cmd, ensure_ascii=False), time.time()))
+        self._q('INSERT INTO device_cmds VALUES (?,?,?,?,NULL,?)',
+                (cid, uid, json.dumps(cmd, ensure_ascii=False), time.time(), target))
         return cid
 
-    def take_device_cmds(self, uid):
-        rows = self._q('UPDATE device_cmds SET taken=? WHERE user_id=? AND taken IS NULL RETURNING id, cmd, created',
-                       (time.time(), uid))
+    def take_device_cmds(self, uid, target=None):
+        """取走命令；target = None 取全部"""
+        if target is None:
+            rows = self._q('UPDATE device_cmds SET taken=? WHERE user_id=? AND taken IS NULL RETURNING id, cmd, created',
+                           (time.time(), uid))
+        else:
+            rows = self._q('UPDATE device_cmds SET taken=? WHERE user_id=? AND taken IS NULL AND target=? RETURNING id, cmd, created',
+                           (time.time(), uid, target))
         return [{'id': r['id'], **json.loads(r['cmd'])} for r in sorted(rows, key=lambda r: r['created'])]
 
     # ---------- 零碎的设置和状态（闹钟、城市、做到第几步……） ----------

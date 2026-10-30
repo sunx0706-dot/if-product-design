@@ -1,0 +1,23 @@
+{
+    "manufacturer": "eve",
+    "type": "eve-pendant",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "eve-pendant",
+            "sdkconfig_append": [
+                "CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y",
+                "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"partitions/v2/16m.csv\"",
+                "CONFIG_SPIRAM_MODE_OCT=y",
+                "CONFIG_BT_ENABLED=y",
+                "CONFIG_BT_NIMBLE_ENABLED=y",
+                "CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y",
+                "CONFIG_BT_NIMBLE_ROLE_CENTRAL=n",
+                "CONFIG_BT_NIMBLE_SM_LEGACY=y",
+                "CONFIG_BT_NIMBLE_SM_SC=y",
+                "CONFIG_BT_NIMBLE_NVS_PERSIST=y",
+                "CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=1024"
+            ]
+        }
+    ]
+}

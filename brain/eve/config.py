@@ -33,3 +33,5 @@ class Settings:
     subsonic_url: str = field(default_factory=lambda: _env('EVE_SUBSONIC_URL', ''))
     subsonic_user: str = field(default_factory=lambda: _env('EVE_SUBSONIC_USER', ''))
     subsonic_password: str = field(default_factory=lambda: _env('EVE_SUBSONIC_PASSWORD', ''))
+    # 步行导航、地点提醒用的地图（高德 Web 服务的 key）
+    amap_key: str = field(default_factory=lambda: _env('EVE_AMAP_KEY', ''))
