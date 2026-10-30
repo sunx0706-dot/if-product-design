@@ -1061,7 +1061,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   }));
 
   // 碗沿灯现在的样子：互动时按上面的规则；看演示时按剧本那一段
-  const CUE_RIM = [['boot', 200], ['breathe', 60], ['solid', 140], ['breathe', 25], ['off', 0], ['off', 0], ['listen', 200], ['confirm', 255], ['off', 0], ['off', 0], ['off', 0], ['shutdown', 200]];
+  const CUE_RIM = [['boot', 200], ['breathe', 60], ['solid', 140], ['breathe', 25], ['off', 0], ['off', 0], ['listen', 200], ['confirm', 255], ['off', 0], ['off', 0], ['off', 0], ['breathe', 25], ['breathe', 15], ['breathe', 40], ['solid', 160], ['breathe', 60], ['breathe', 60], ['breathe', 20], ['shutdown', 200]];
   function rimState() {
     if (live) return { mode: SIM.rim.mode, rgb: SIM.rim.rgb, b: SIM.rim.b, t: SIM.now - SIM.rim.since };
     const t = f / FPS;

@@ -7,7 +7,7 @@
 """
 import json
 
-from . import music
+from . import home, music
 from .store import new_id
 
 OWNER, FAMILY, GUEST = 'owner', 'family', 'guest'
@@ -99,12 +99,14 @@ TOOLS = [
     },
 ]
 
+TOOLS += home.TOOLS
+
 MUSIC_TOOLS = {'music_play', 'music_control'}
 
 # 每种身份能用哪些工具
 ALLOWED = {
     OWNER: {t['name'] for t in TOOLS},
-    FAMILY: {'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'} | MUSIC_TOOLS,   # 私人消息只有主人能听
+    FAMILY: {'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'} | MUSIC_TOOLS | home.FAMILY_OK,   # 私人消息只有主人能听
     GUEST: set(MUSIC_TOOLS),                                                                             # 客人也能点歌
 }
 
@@ -207,6 +209,8 @@ def execute(store, uid, role, name, inp):
 
     if name in MUSIC_TOOLS:
         return _music(store, uid, name, inp)
+    if name in home.NAMES:
+        return home.execute(store, uid, name, inp, ToolError)
 
     raise ToolError(f'不认识的工具 {name}')
 
@@ -316,4 +320,6 @@ def undo(store, uid, action):
         store.delete_event(uid, u['id'])
     elif u['type'] == 'device_state':
         store.set_device_state(uid, u['id'], u['state'])
+    elif u['type'] == 'alarm_delete':
+        home.execute(store, uid, 'alarm_delete', {'id': u['id']}, ToolError)
     store.log_action(uid, f'撤销了：{action["text"]}')

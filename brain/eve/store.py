@@ -51,6 +51,9 @@ CREATE TABLE IF NOT EXISTS device_cmds (
 CREATE TABLE IF NOT EXISTS music_state (
   user_id TEXT PRIMARY KEY, track TEXT, queue TEXT, status TEXT, updated REAL
 );
+CREATE TABLE IF NOT EXISTS kv (
+  user_id TEXT, key TEXT, value TEXT, PRIMARY KEY (user_id, key)
+);
 CREATE TABLE IF NOT EXISTS inbox (
   id TEXT PRIMARY KEY, user_id TEXT, app TEXT, sender TEXT, text TEXT, at REAL, read INTEGER DEFAULT 0
 );
@@ -252,6 +255,14 @@ class Store:
         rows = self._q('UPDATE device_cmds SET taken=? WHERE user_id=? AND taken IS NULL RETURNING id, cmd, created',
                        (time.time(), uid))
         return [{'id': r['id'], **json.loads(r['cmd'])} for r in sorted(rows, key=lambda r: r['created'])]
+
+    # ---------- 零碎的设置和状态（闹钟、城市、做到第几步……） ----------
+    def kv(self, uid, key, default=None):
+        r = self._q('SELECT value FROM kv WHERE user_id=? AND key=?', (uid, key))
+        return json.loads(r[0]['value']) if r else default
+
+    def set_kv(self, uid, key, value):
+        self._q('INSERT OR REPLACE INTO kv VALUES (?,?,?)', (uid, key, json.dumps(value, ensure_ascii=False)))
 
     # ---------- 正在放的歌 ----------
     def music(self, uid):

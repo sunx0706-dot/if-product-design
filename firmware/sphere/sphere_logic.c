@@ -1,6 +1,7 @@
 #include "sphere_logic.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 static const uint8_t EYE_RGB[3] = {0x56, 0xDE, 0xFF};    /* 平时的眼睛颜色，碗沿状态光也用它 */
@@ -93,6 +94,7 @@ int eve_emotion(eve_t *e, const char *name) {
 static void wake(eve_t *e) {
     e->last_activity = e->now;
     if (e->off) return;                                     /* 关机了：说话、有人走过都不醒，只有碰指纹区才开机 */
+    e->night = 0;
     if (e->asleep) {
         e->asleep = 0;
         globe_rest(&e->globe, 0);
@@ -125,7 +127,82 @@ void eve_init(eve_t *e, uint32_t seed) {
     e->rim_mode = 0xFF;                                     /* 让第一次一定发出去 */
     e->last_fp_result = 0xFF;
     e->led_front_on = 1;
+    hc_init(&e->hc);
     link_rx_init(&e->rx);
+}
+
+/* ---- 时间的事 ---- */
+
+static void post_event(eve_t *e, const char *text) {
+    strncpy(e->event, text, EVE_EVENT_LEN - 1);
+    e->event[EVE_EVENT_LEN - 1] = 0;
+}
+
+int eve_pop_event(eve_t *e, char out[EVE_EVENT_LEN]) {
+    if (!e->event[0]) return 0;
+    memcpy(out, e->event, EVE_EVENT_LEN);
+    e->event[0] = 0;
+    return 1;
+}
+
+void eve_set_time(eve_t *e, const hc_time_t *wall) {
+    e->wall = *wall;
+    globe_set_clock(&e->globe, wall->valid ? wall->hh : -1, wall->mm);
+    globe_set_weather(&e->globe, e->globe.weather, e->globe.temp_c, wall->valid && (wall->hh >= 19 || wall->hh < 6));
+}
+
+void eve_weather(eve_t *e, weather_t w, int temp_c) {
+    globe_set_weather(&e->globe, w, temp_c, e->wall.valid && (e->wall.hh >= 19 || e->wall.hh < 6));
+}
+
+void eve_standby(eve_t *e, standby_style_t st) { e->standby_pref = st; }
+void eve_alarm_stop(eve_t *e) { hc_stop_ring(&e->hc, e->now); }
+void eve_alarm_snooze(eve_t *e) { hc_snooze(&e->hc, e->now); }
+
+void eve_bedtime(eve_t *e, int dim_min, int noise) {
+    hc_bedtime(&e->hc, e->now, dim_min);
+    e->noise = noise;
+    e->music = e->cover = 0;                                /* 睡前把歌停掉（白噪音另外放） */
+    eve_ambient(e, dim_min > 0, 255, 140, 60, AMBIENT_BREATHE);   /* 暖暖的光慢慢暗下去 */
+}
+
+void eve_steps(eve_t *e, int step, int steps) { globe_set_steps(&e->globe, step, steps); }
+
+static void clock_tick(eve_t *e) {
+    hc_events_t ev;
+    hc_tick(&e->hc, e->now, &e->wall, &ev);
+    if (ev.alarm_rang) {                                     /* 闹钟响：醒过来、放闹铃，睡前的白噪音停掉 */
+        e->noise = 0;
+        e->last_activity = e->now;
+        wake(e);
+    }
+    e->ringing = e->hc.ringing != 0;
+    if (ev.ring_stopped) post_event(e, "【事件：早上叫醒】闹钟刚停，跟主人说早上好，简单说今天的天气、日程和最要紧的待办");
+    globe_set_sunrise(&e->globe, ev.sunrise);
+    globe_set_band(&e->globe, (band_kind_t)ev.band, ev.band_left);
+    if (ev.timer_done[0]) {
+        globe_band_flash(&e->globe);
+        e->chimes += 3;
+        e->alert_until = e->now + EVE_ALERT_FACE_MS;
+        char buf[EVE_EVENT_LEN];
+        snprintf(buf, sizeof(buf), "【事件：计时器到了】%s", ev.timer_label[0] ? ev.timer_label : "计时器");
+        post_event(e, buf);
+        wake(e);
+    }
+    if (ev.focus_changed) {
+        e->chimes += ev.focus_changed == 3 ? 3 : 1;
+        post_event(e, ev.focus_changed == 1 ? "【事件：专注】这一段专注结束了，提醒主人起来活动一下、喝口水"
+                    : ev.focus_changed == 2 ? "【事件：专注】休息结束，开始下一段专注"
+                                             : "【事件：专注】全部专注完成，夸一下主人");
+    }
+    e->globe.night_dim = ev.night_dim;
+    if (ev.bedtime_done) {                                   /* 睡前渐暗结束：关掉暖光，睡着（只剩闭着的眼睛） */
+        e->ambient = 0;
+        e->night = 1;
+        e->asleep = 1;
+        globe_rest(&e->globe, 1);
+    }
+    globe_set_standby(&e->globe, e->night ? STANDBY_EYES : e->standby_pref);   /* 夜里睡着了只显示闭着的眼睛 */
 }
 
 void eve_app_state(eve_t *e, eve_app_t s) {
@@ -188,6 +265,7 @@ void eve_pendant_full(eve_t *e, int full) { e->pendant_full = full ? 1 : 0; }
 
 void eve_touch(eve_t *e) {
     if (e->off) power_on(e);
+    else if (e->hc.ringing) hc_stop_ring(&e->hc, e->now);   /* 闹钟在响：碰一下就停 */
     else wake(e);
 }
 
@@ -204,6 +282,14 @@ static void on_base(eve_t *e, const link_msg_t *m) {
         e->base_angle = link_get_i16(m, 1) / 10.0f;
         if (!(link_get_u8(m, 0) & ST_MOVING)) e->turning = 0;
         if (m->len >= 6) e->budget_mw = link_get_u16(m, 4);
+        /* 挂坠放回槽里：离开够久了就是「回家」，让大脑说说在外面办的事、还有什么等你确认 */
+        int pin = link_get_u8(m, 0) & ST_PENDANT ? 1 : 0;
+        if (pin && !e->pendant_in && e->pendant_left && e->now - e->pendant_left >= EVE_HOME_AWAY_MS) {
+            post_event(e, "【事件：回家】主人刚回家（挂坠放回底座），简短说说在外面办完的事和还等着确认的事");
+            wake(e);
+        }
+        if (!pin && e->pendant_in) e->pendant_left = e->now ? e->now : 1;
+        e->pendant_in = pin;
         break;
     }
     case MSG_MUTE: {
@@ -243,7 +329,9 @@ void eve_rx_byte(eve_t *e, uint8_t b) {
 /* ---- 每一拍 ---- */
 
 static face_id_t pick_face(const eve_t *e) {
+    if (e->ringing) return FACE_WOW;                                   /* 闹钟在响 */
     if (e->asleep) return FACE_SLEEPING;                              /* 休息：闭着眼睛 */
+    if ((int32_t)(e->alert_until - e->now) > 0) return FACE_EXCLAIM;   /* 计时器到了 */
     if (e->muted && e->now < e->mute_face_until) return FACE_MUTE;     /* 刚拨了静音 */
     if (e->confirm_pending) return FACE_CONFIRM;
     switch (e->app) {
@@ -252,7 +340,11 @@ static face_id_t pick_face(const eve_t *e) {
     case EVE_APP_SPEAKING: return e->speak_face;
     case EVE_APP_ERROR: return FACE_ERROR;
     case EVE_APP_SETUP: return FACE_WORKING;
-    default: return e->speak_face == FACE_HAPPY ? FACE_HAPPY : FACE_CALM;
+    default:
+        if (e->hc.focus == HC_FOCUS_WORK)                              /* 专注：认真的样子；人走开一阵子就疑问地看着 */
+            return e->now - e->person_seen > EVE_FOCUS_AWAY_MS ? FACE_QUESTION : FACE_FOCUS;
+        if (e->hc.focus == HC_FOCUS_BREAK) return FACE_CONTENT;
+        return e->speak_face == FACE_HAPPY ? FACE_HAPPY : FACE_CALM;
     }
 }
 
@@ -299,8 +391,10 @@ void eve_tick(eve_t *e, uint32_t now) {
     if (e->base_online && now - e->base_seen > EVE_BASE_LOST_MS) e->base_online = 0;
 
     /* 睡：没人、没在对话、没开灯光模式，过一阵就睡 */
+    if (e->person || !e->person_seen) e->person_seen = now ? now : 1;
+    if (!e->off) clock_tick(e);
     int busy = e->app == EVE_APP_LISTENING || e->app == EVE_APP_THINKING || e->app == EVE_APP_SPEAKING ||
-               e->confirm_pending || e->person;
+               e->confirm_pending || e->person || e->ringing;
     if (busy) e->last_activity = now;
     if (!e->asleep && !e->off && !e->globe.shutting && !busy && now - e->last_activity >= EVE_SLEEP_AFTER_MS) {
         e->asleep = 1;                                      /* 休息：闭上眼睛，暗暗地呼吸（不是全黑） */
@@ -316,7 +410,7 @@ void eve_tick(eve_t *e, uint32_t now) {
         look(e);
     }
     rim(e);
-    set_amp(e, !e->off && (!e->asleep || e->music));
+    set_amp(e, !e->off && (!e->asleep || e->music || e->ringing || e->chimes || e->noise));
 
     /* 用电：底座给的预算扣掉主板自己和灯珠待机，剩下的给灯发光 */
     uint32_t leds_on = (uint32_t)e->led_front_on + (uint32_t)e->led_back_on;

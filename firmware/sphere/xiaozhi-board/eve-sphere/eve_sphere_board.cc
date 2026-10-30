@@ -11,6 +11,7 @@
 #include "button.h"
 #include "config.h"
 #include "eve_codec.h"
+#include "eve_home.h"
 #include "eve_video.h"
 #include "globe_display.h"
 #include "mcp_server.h"
@@ -25,6 +26,7 @@ private:
     i2c_master_bus_handle_t camera_i2c_ = nullptr;
     EveVideo* camera_ = nullptr;
     GlobeDisplay* display_ = nullptr;
+    EveHome* home_ = nullptr;          // 闹钟、计时器、专注、睡前、天气（断网也照常）
     PersonDetector* person_ = nullptr;
 
     EveCodec* Codec() {
@@ -117,6 +119,10 @@ private:
                         display_->SetCover(rgb);
                         return true;
                     });
+        // 闹钟、计时器、专注、睡前、做饭步骤、待机样式、位置：大脑整理好一条 JSON 交过来（见 eve_home.cc）
+        mcp.AddTool("self.eve.cmd", "伊芙大脑交给球的命令（闹钟、计时器、专注、睡前等，由服务端自动调用）。cmd: 一条 JSON",
+                    PropertyList({Property("cmd", kPropertyTypeString)}),
+                    [this](const PropertyList& p) -> ReturnValue { return home_->Command(p["cmd"].value<std::string>()); });
         mcp.AddTool("self.light.brightness", "球的整体亮度，0–100",
                     PropertyList({Property("brightness", kPropertyTypeInteger, 80, 0, 100)}),
                     [this](const PropertyList& p) -> ReturnValue {
@@ -128,10 +134,12 @@ private:
 public:
     EveSphereBoard() : boot_button_(BOOT_BUTTON_GPIO) {
         display_ = new GlobeDisplay(Codec());
+        home_ = new EveHome(display_, Codec());
         InitializeButtons();
         InitializeCamera();
         InitializeTools();
         person_->Start();
+        home_->Start();
     }
 
     AudioCodec* GetAudioCodec() override { return Codec(); }

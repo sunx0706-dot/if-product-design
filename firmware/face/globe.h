@@ -72,6 +72,7 @@ extern "C" {
 /* 功耗：WS2812B-2020 每个颜色通道全亮约 12 mA（5 V）。下面是灯珠的「发光」功耗上限，不含灯珠芯片自身的静态电流 */
 #define GLOBE_MA_PER_CHANNEL 12.0f
 #define GLOBE_CAP_FACE_MW 3000        /* 只亮眼睛：3 W 足够 */
+#define GLOBE_CAP_STANDBY_MW 3500      /* 待机（时钟 + 天气）：一直亮着，3.5 W 封顶 */
 #define GLOBE_CAP_SCENE_MW 11000      /* 整球氛围灯 / 音乐：11 W（底座 5 V 预算里留给球的部分） */
 
 typedef enum { GLOBE_FACE, GLOBE_AMBIENT, GLOBE_MUSIC, GLOBE_COVER } globe_mode_t;

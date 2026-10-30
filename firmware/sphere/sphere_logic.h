@@ -14,6 +14,7 @@
 
 #include <stdint.h>
 #include "globe.h"
+#include "home_clock.h"
 #include "link.h"
 
 #ifdef __cplusplus
@@ -31,6 +32,10 @@ extern "C" {
 #define EVE_BOARD_MW 2500             /* 主板自己（P4、C5、摄像头）大约用的电 */
 #define EVE_LED_IDLE_MW 2000          /* 一组灯珠通电但不亮时大约用的电 */
 #define EVE_TX_QUEUE 12
+#define EVE_EVENT_LEN 96              /* 要告诉大脑的一件事（「【事件：回家】」），硬件那层用小智的 WakeWordInvoke 发出去 */
+#define EVE_HOME_AWAY_MS (10u * 60u * 1000u)   /* 挂坠离开底座超过这么久再放回来，才算「回家」 */
+#define EVE_FOCUS_AWAY_MS 60000       /* 专注时人走开这么久：露出疑问的表情 */
+#define EVE_ALERT_FACE_MS 3000        /* 计时器到了：惊讶的表情显示多久 */
 
 /* 小智框架的状态（硬件那层把小智的 DeviceState 换成这个） */
 typedef enum {
@@ -75,6 +80,19 @@ typedef struct {
     uint8_t tx_len[EVE_TX_QUEUE];
     uint8_t tx_head, tx_count, seq;
     link_rx_t rx;
+    /* 闹钟、计时器、专注、睡前（球里自己算，断网照常） */
+    hc_t hc;
+    hc_time_t wall;                   /* 现在几点（硬件那层每秒设一次） */
+    int ringing;                      /* 闹钟在响：硬件那层放闹铃声（球里存的声音，不联网） */
+    int chimes;                       /* 要「叮」几声（计时器到了、专注换段）：硬件那层放完减掉 */
+    int noise;                        /* 睡前白噪音：0 没有、1 白噪音、2 雨声、3 海浪（球里自己生成） */
+    standby_style_t standby_pref;     /* 待机想显示什么（App 里选）：时钟 + 天气（默认）或闭着的眼睛 */
+    int night;                        /* 睡前渐暗结束、睡着了：待机只显示闭着的眼睛，到早上闹钟响或有人叫醒为止 */
+    uint32_t alert_until;             /* 计时器到了：惊讶表情到什么时候 */
+    uint32_t person_seen;             /* 最近一次看到人 */
+    int pendant_in;                   /* 挂坠在不在底座槽里 */
+    uint32_t pendant_left;            /* 挂坠什么时候拿走的 */
+    char event[EVE_EVENT_LEN];        /* 要告诉大脑的事（空 = 没有） */
     uint8_t last_fp_result;           /* 最近一次指纹结果（0xFF = 没有） */
     uint8_t last_fp_id;
 } eve_t;
@@ -95,6 +113,15 @@ void eve_pendant_full(eve_t *e, int full);
 void eve_shutdown(eve_t *e);                         /* 关机（语音说「关机」）：放关机动画，放完全黑 */
 void eve_touch(eve_t *e);                            /* 有人碰了 / 按了：当作有动静 */
 void eve_rx_byte(eve_t *e, uint8_t b);
+/* 时间的事（闹钟等的设置直接用 e->hc 和 home_clock.h 里的函数） */
+void eve_set_time(eve_t *e, const hc_time_t *wall);
+void eve_weather(eve_t *e, weather_t w, int temp_c);
+void eve_standby(eve_t *e, standby_style_t s);
+void eve_alarm_stop(eve_t *e);                       /* 说「停」（碰一下底座也会停） */
+void eve_alarm_snooze(eve_t *e);                     /* 说「再睡一会」 */
+void eve_bedtime(eve_t *e, int dim_min, int noise);  /* 睡前：dim_min 分钟里慢慢暗下去，放白噪音（0 不放） */
+void eve_steps(eve_t *e, int step, int steps);       /* 做饭第几步 / 一共几步（steps = 0 收起） */
+int eve_pop_event(eve_t *e, char out[EVE_EVENT_LEN]);   /* 有要告诉大脑的事就拷出来、返回 1 */
 int eve_pop_tx(eve_t *e, uint8_t frame[LINK_MAX_FRAME]);   /* 有要发给底座的帧就返回长度，没有返回 0 */
 void eve_tick(eve_t *e, uint32_t now_ms);
 void eve_render(eve_t *e, uint8_t out[GLOBE_TOTAL * 3]);

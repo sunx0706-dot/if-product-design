@@ -395,7 +395,7 @@ static void weather_light(const globe_t *g, const globe_led_info_t *L, int k, fl
     }
     default: break;
     }
-    for (int i = 0; i < 3; i++) rgb[i] *= sky;
+    for (int i = 0; i < 3; i++) rgb[i] = fminf(rgb[i] * sky * 1.6f, 0.8f);   /* 隔着熏黑的球壳要亮一点才看得见 */
 }
 
 /* 日出：光从碗沿那一圈慢慢升起来，颜色从深红 → 橙 → 暖白，越来越亮 */
@@ -413,7 +413,7 @@ static void sunrise_light(float p, const globe_led_info_t *L, float rgb[3]) {
 static void band_light(const globe_t *g, const globe_led_info_t *L, float rgb[3]) {
     rgb[0] = rgb[1] = rgb[2] = 0;
     if (g->band == BAND_NONE && g->band_flash <= 0) return;
-    float lo = (GLOBE_ROWS - 1.5f) * GLOBE_ROW_DEG, hi = (GLOBE_ROWS + 0.5f) * GLOBE_ROW_DEG;   /* 最下面两圈（第 26、27 圈） */
+    float lo = (GLOBE_ROWS - 3.5f) * GLOBE_ROW_DEG, hi = (GLOBE_ROWS - 1.5f) * GLOBE_ROW_DEG;   /* 第 24、25 圈（再往下会被碗沿挡住） */
     if (L->polar < lo || L->polar > hi) return;
     float frac = atan2f(L->x, L->z) / (2 * PI);
     if (frac < 0) frac += 1;                                            /* 正前方 0，往右转一圈到 1 */
@@ -432,7 +432,7 @@ static void band_light(const globe_t *g, const globe_led_info_t *L, float rgb[3]
 static void steps_light(const globe_t *g, const globe_led_info_t *L, float rgb[3]) {
     rgb[0] = rgb[1] = rgb[2] = 0;
     if (!g->steps) return;
-    if (L->polar < 4.5f * GLOBE_ROW_DEG || L->polar > 5.5f * GLOBE_ROW_DEG) return;      /* 第 5 圈 */
+    if (L->polar < 7.5f * GLOBE_ROW_DEG || L->polar > 8.5f * GLOBE_ROW_DEG) return;      /* 第 8 圈（从正面看得到） */
     float frac = atan2f(L->x, L->z) / (2 * PI) + 0.5f / g->steps;
     if (frac < 0) frac += 1;
     if (frac >= 1) frac -= 1;
@@ -440,9 +440,9 @@ static void steps_light(const globe_t *g, const globe_led_info_t *L, float rgb[3
     int i = (int)pos;
     float in = fabsf(pos - i - 0.5f) < 0.3f ? 1 : 0;                    /* 每一段中间那几颗亮，段和段之间空开 */
     if (!in) return;
-    if (i + 1 < g->step) { rgb[0] = 0.10f; rgb[1] = 0.45f; rgb[2] = 0.18f; }
-    else if (i + 1 == g->step) { float b = 0.45f + 0.2f * sinf(g->t_ms / 1000.0f * 2 * PI * 0.4f); rgb[0] = rgb[1] = b; rgb[2] = b * 0.9f; }
-    else { rgb[0] = rgb[1] = rgb[2] = 0.06f; }
+    if (i + 1 < g->step) { rgb[0] = 0.15f; rgb[1] = 0.6f; rgb[2] = 0.25f; }
+    else if (i + 1 == g->step) { float b = 0.6f + 0.25f * sinf(g->t_ms / 1000.0f * 2 * PI * 0.4f); rgb[0] = rgb[1] = b; rgb[2] = b * 0.9f; }
+    else { rgb[0] = rgb[1] = rgb[2] = 0.14f; }
 }
 
 /* 开机：眨眼、左右看看都按时间表来 */
@@ -709,6 +709,7 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
     /* 功耗上限：超了就整体按比例调暗 */
     int scene = g->mode != GLOBE_FACE || mix > 0 || g->sunrise > 0 || g->clock_mix > 0;
     uint32_t cap = scene ? GLOBE_CAP_SCENE_MW : GLOBE_CAP_FACE_MW;
+    if (g->clock_mix > 0 && g->mode == GLOBE_FACE && mix == 0 && g->sunrise <= 0) cap = GLOBE_CAP_STANDBY_MW;   /* 待机一直亮着，要省电 */
     if (g->budget_mw && g->budget_mw < cap) cap = g->budget_mw;      /* 电不够（挂坠在充电、电机在转）时灯让路 */
     uint32_t mw = globe_power_mw(out);
     if (mw > cap) {

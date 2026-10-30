@@ -229,6 +229,64 @@ int main(void) {
         assert(!E.cover && E.globe.mode != GLOBE_COVER && !E.led_back_on);
     }
 
+    /* 10c. 闹钟：没人、睡着了；7:30 响 → 醒过来、闹铃、惊喜的眼睛；碰一下停 → 让大脑说早上好 */
+    {
+        char ev[EVE_EVENT_LEN];
+        hc_time_t w = {1, 7, 29, 50, 0};
+        eve_set_time(&E, &w);
+        hc_alarm_set(&E.hc, 0, 7, 30, 0x7F, 10, "起床");
+        run(EVE_SLEEP_AFTER_MS + 1000);
+        assert(E.asleep && E.globe.sunrise > 0.9f);                 /* 闹钟前 10 分钟就开始日出 */
+        w.mm = 30; w.ss = 0;
+        eve_set_time(&E, &w);
+        run(100);
+        assert(E.ringing && !E.asleep && E.amp_on && E.globe.face.current == FACE_WOW);
+        assert(!eve_pop_event(&E, ev));
+        eve_touch(&E);
+        run(100);
+        assert(!E.ringing && eve_pop_event(&E, ev) && strstr(ev, "早上叫醒"));
+        assert(!eve_pop_event(&E, ev));
+        /* 计时器：到点叮三声、惊讶一下、告诉大脑是哪个计时器 */
+        hc_timer_start(&E.hc, T, 2, "焯水");
+        run(2100);
+        assert(E.chimes == 3 && E.globe.face.current == FACE_EXCLAIM);
+        assert(eve_pop_event(&E, ev) && strstr(ev, "焯水"));
+        E.chimes = 0;
+        /* 专注：认真的脸；人走开一分钟多 → 疑问 */
+        hc_focus_start(&E.hc, T, 25, 5, 1);
+        eve_person(&E, 1, 0);
+        run(EVE_ALERT_FACE_MS + 500);                                  /* 等计时器那下惊讶过去 */
+        assert(E.globe.face.current == FACE_FOCUS && E.globe.band == BAND_FOCUS);
+        eve_person(&E, 0, 0);
+        run(EVE_FOCUS_AWAY_MS + 1000);
+        assert(E.globe.face.current == FACE_QUESTION);
+        hc_focus_stop(&E.hc);
+        /* 回家：挂坠拿走 10 分钟以上再放回来 → 让大脑做回家回顾 */
+        status(ST_PENDANT, E.base_angle, 20000);
+        run(1000);
+        status(0, E.base_angle, 20000);                              /* 拿走了 */
+        run(5 * 60000);
+        status(ST_PENDANT, E.base_angle, 20000);                     /* 5 分钟就放回来：不算回家 */
+        run(100);
+        assert(!eve_pop_event(&E, ev));
+        status(0, E.base_angle, 20000);
+        run(EVE_HOME_AWAY_MS + 1000);
+        status(ST_PENDANT, E.base_angle, 20000);
+        run(100);
+        assert(eve_pop_event(&E, ev) && strstr(ev, "回家"));
+        /* 睡前：暖光慢慢暗、放白噪音；暗完睡着，待机只显示闭着的眼睛（不显示时钟） */
+        eve_bedtime(&E, 1, 2);
+        run(30000);
+        assert(E.ambient && E.noise == 2 && E.globe.night_dim < 0.5f && E.globe.night_dim > 0.1f);
+        run(31000);
+        assert(E.night && E.asleep && !E.ambient && E.globe.standby == STANDBY_EYES);
+        assert(E.amp_on);                                            /* 白噪音还在放 */
+        eve_touch(&E);
+        run(100);
+        assert(!E.night);
+        E.noise = 0;
+    }
+
     /* 11. 挂坠充满了：告诉底座停止充电 */
     drain(MSG_QI, NULL);
     eve_pendant_full(&E, 1);

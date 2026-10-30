@@ -235,7 +235,7 @@ int main(void) {
         printf("待机：时钟笔画 %d 颗，天上亮着 %d 颗，%u mW\n", digits, sky, globe_power_mw(out));
         fflush(stdout);
         assert(w.clock_mix > 0.99f && digits > 40 && sky > 100);
-        assert(globe_power_mw(out) < 3000);                                 /* 待机要省电 */
+        assert(globe_power_mw(out) <= GLOBE_CAP_STANDBY_MW);                /* 待机要省电 */
         /* 改成「闭着的眼睛」：时钟收掉 */
         globe_set_standby(&w, STANDBY_EYES);
         for (int k = 0; k < 150; k++) globe_tick(&w, 20);
@@ -273,7 +273,7 @@ int main(void) {
         globe_render(&b, out);
         int first = 0, second = 0;
         for (int k = 0; k < GLOBE_TOTAL; k++) {
-            if (GLOBE_LEDS[k].polar < (GLOBE_ROWS - 1.5f) * GLOBE_ROW_DEG || !lit(k)) continue;
+            if (GLOBE_LEDS[k].polar < (GLOBE_ROWS - 3.5f) * GLOBE_ROW_DEG || GLOBE_LEDS[k].polar > (GLOBE_ROWS - 1.5f) * GLOBE_ROW_DEG || !lit(k)) continue;
             float f = atan2f(GLOBE_LEDS[k].x, GLOBE_LEDS[k].z) / (2 * 3.14159265f);
             if (f < 0) f += 1;
             if (f > 0.05f && f < 0.45f && out[k * 3 + 2] > 10) first++;
@@ -283,7 +283,7 @@ int main(void) {
         globe_set_steps(&b, 2, 5);
         globe_render(&b, out);
         int dots = 0;
-        for (int k = 0; k < GLOBE_TOTAL; k++) if (GLOBE_LEDS[k].polar < 6 * GLOBE_ROW_DEG && lit(k)) dots++;
+        for (int k = 0; k < GLOBE_TOTAL; k++) if (GLOBE_LEDS[k].polar < 9 * GLOBE_ROW_DEG && lit(k)) dots++;
         assert(dots > 5);
     }
 

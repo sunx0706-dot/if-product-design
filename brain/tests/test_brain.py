@@ -411,3 +411,88 @@ def test_xiaozhi_gets_tool_call_for_music(tmp_path, monkeypatch, library):
     assert r['cmds'][0]['action'] == 'play'
     assert c.get(f'/v1/users/{uid}/music', headers=h).json()['status'] == 'playing'
     assert c.get(f'/v1/users/{uid}/device_cmds', headers=h).json() == {'cmds': []}
+
+
+# ---------- 家里的场景：闹钟、计时器、专注、做饭、睡前、天气、回家回顾 ----------
+from eve import home as _home
+
+
+def test_alarm_timer_focus_become_device_commands(env):
+    settings, store, uid = env
+    ex = lambda name, inp, role=tools.OWNER: tools.execute(store, uid, role, name, inp)
+    out = ex('alarm_set', {'time': '7:30', 'days': [1, 2, 3, 4, 5], 'label': '上班'})
+    assert '07:30' in out and '工作日' in out and '提前 15 分钟日出' in out
+    cmd = store.take_device_cmds(uid)[0]
+    assert cmd == {'id': cmd['id'], 'type': 'alarm_set', 'time': '07:30', 'days': [1, 2, 3, 4, 5], 'label': '上班', 'sunrise_min': 15}
+    assert '07:30' in ex('alarm_list', {})
+    with pytest.raises(tools.ToolError):
+        ex('alarm_set', {'time': '25:00'})
+    # 撤销「设闹钟」= 删掉，球也收到删除
+    act = store.actions(uid)[0]
+    tools.undo(store, uid, act)
+    assert store.kv(uid, 'alarms') == []
+    assert store.take_device_cmds(uid)[-1]['type'] == 'alarm_delete'
+    ex('timer_start', {'seconds': 180, 'label': '焯水'}, tools.FAMILY)         # 家人也能用
+    ex('focus', {'action': 'start'})
+    ex('bedtime', {'noise': 'rain'})
+    ex('standby_style', {'style': 'eyes'})
+    types = [c['type'] for c in store.take_device_cmds(uid)]
+    assert types == ['timer_start', 'focus_start', 'bedtime', 'standby']
+    with pytest.raises(tools.ToolError):
+        ex('standby_style', {'style': 'eyes'}, tools.FAMILY)                   # 待机样式只有主人能改
+
+
+def test_cooking_steps_and_unit_conversion(env):
+    settings, store, uid = env
+    ex = lambda name, inp: tools.execute(store, uid, tools.OWNER, name, inp)
+    steps = [{'text': '番茄切块'}, {'text': '鸡蛋炒到凝固盛出'}, {'text': '番茄炒出汁，倒回鸡蛋', 'timer_s': 120}]
+    assert '第 1 步（共 3 步）：番茄切块' in ex('cooking', {'action': 'start', 'dish': '番茄炒蛋', 'steps': steps})
+    ex('cooking', {'action': 'next'})
+    out = ex('cooking', {'action': 'next'})
+    assert '第 3 步' in out and '要不要计时' in out
+    with pytest.raises(tools.ToolError):
+        ex('cooking', {'action': 'next'})
+    assert '第 2 步' in ex('cooking', {'action': 'prev'})
+    cmds = store.take_device_cmds(uid)
+    assert [c['step'] for c in cmds] == [1, 2, 3, 2] and all(c['total'] == 3 for c in cmds)
+    ex('cooking', {'action': 'stop'})
+    last = store.take_device_cmds(uid)[0]
+    assert last['type'] == 'steps' and last['total'] == 0
+    assert ex('convert_units', {'amount': 1, 'from_unit': '斤', 'to_unit': '克'}) == '1 斤 ≈ 500 克'
+    assert ex('convert_units', {'amount': 2, 'from_unit': '大勺', 'to_unit': '毫升'}) == '2 大勺 ≈ 30 毫升'
+    assert ex('convert_units', {'amount': 1, 'from_unit': '杯', 'to_unit': '克', 'ingredient': '面粉'}) == '1 杯面粉 ≈ 127 克'
+    with pytest.raises(tools.ToolError):
+        ex('convert_units', {'amount': 1, 'from_unit': '杯', 'to_unit': '克'})
+
+
+def test_weather_city_and_home_recap(env, monkeypatch):
+    settings, store, uid = env
+    def fake(url):
+        if 'geocoding' in url:
+            return {'results': [{'name': '杭州', 'latitude': 30.27, 'longitude': 120.15, 'timezone': 'Asia/Shanghai'}]}
+        return {'current': {'temperature_2m': 21.6, 'weather_code': 61},
+                'daily': {'temperature_2m_max': [24.2], 'temperature_2m_min': [17.8], 'precipitation_probability_max': [80], 'weather_code': [63]}}
+    monkeypatch.setitem(_home.HTTP, 'get', fake)
+    ex = lambda name, inp: tools.execute(store, uid, tools.OWNER, name, inp)
+    with pytest.raises(tools.ToolError):
+        ex('weather', {})                                                     # 还不知道城市
+    assert ex('set_city', {'city': '杭州'}) == '记住了，你在杭州'
+    loc = store.take_device_cmds(uid)[0]
+    assert loc['type'] == 'location' and loc['lat'] == 30.27 and loc['tz'] == 'CST-8'
+    assert ex('weather', {}) == '杭州：现在小雨 22°，今天中雨，18–24°，降雨概率 80%'
+    monkeypatch.setitem(_home.HTTP, 'get', lambda url: (_ for _ in ()).throw(OSError('断网')))
+    with pytest.raises(tools.ToolError):
+        ex('weather', {})
+    # 回家回顾：出门这段时间办完的事 + 等确认的事；回顾过的下次不再说
+    ex('alarm_set', {'time': '08:00'})
+    store.add_pending(uid, 'payment', '酒店 · ¥468', {})
+    r = _json.loads(ex('home_recap', {}))
+    assert any('08:00' in x for x in r['办完的']) and r['等你确认的'] == ['酒店 · ¥468']
+    assert _json.loads(ex('home_recap', {}))['办完的'] == '没有'
+
+
+def test_device_events_reach_the_model_as_instructions(env):
+    settings, store, uid = env
+    llm = FakeLLM([text('[happy] 早上好！今天小雨，记得带伞。')])
+    Agent(store, settings, llm).handle(uid, '【事件：早上叫醒】闹钟刚停')
+    assert '【事件：…】' in llm.calls[0]['system'][0]['text'] and 'home_recap' in llm.calls[0]['system'][0]['text']

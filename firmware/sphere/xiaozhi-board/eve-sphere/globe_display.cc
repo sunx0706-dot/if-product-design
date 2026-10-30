@@ -131,6 +131,11 @@ void GlobeDisplay::SetPerson(bool present, float az_deg) {
     eve_person(&eve_, present, az_deg);
 }
 
+void GlobeDisplay::WithEve(const std::function<void(eve_t*)>& fn) {
+    DisplayLockGuard lock(this);
+    fn(&eve_);
+}
+
 void GlobeDisplay::TaskEntry(void* arg) { static_cast<GlobeDisplay*>(arg)->Loop(); }
 void GlobeDisplay::UartEntry(void* arg) { static_cast<GlobeDisplay*>(arg)->UartLoop(); }
 

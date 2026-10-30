@@ -1,7 +1,7 @@
 #!/bin/sh
 # 把伊芙的板子装进小智固件（xiaozhi-esp32）：
 #   sh install.sh /path/to/xiaozhi-esp32
-# 做这几件事：复制板级文件和伊芙的共用代码（表情、球面、行为、声源方向、找人、底座协议）、在 Kconfig 里加「伊芙球内主板」选项、
+# 做这几件事：复制板级文件和伊芙的共用代码（表情、球面、行为、声源方向、找人、底座协议、闹钟计时器、声音）、在 Kconfig 里加「伊芙球内主板」选项、
 # 在 CMakeLists 里登记目录、加上人形检测模型（esp-dl pedestrian_detect）、让摄像头类能被继承（取帧给找人用）。
 # 重复运行没关系（会覆盖旧文件、不会重复登记）。
 set -e
@@ -13,7 +13,8 @@ DST="$XZ/main/boards/eve/eve-sphere"
 mkdir -p "$DST"
 cp "$HERE"/eve-sphere/* "$DST"/
 cp "$FW"/sphere/sphere_logic.c "$FW"/sphere/sphere_logic.h "$FW"/sphere/doa.c "$FW"/sphere/doa.h \
-   "$FW"/sphere/person_track.c "$FW"/sphere/person_track.h "$DST"/
+   "$FW"/sphere/person_track.c "$FW"/sphere/person_track.h "$FW"/sphere/home_clock.c "$FW"/sphere/home_clock.h \
+   "$FW"/sphere/eve_sounds.c "$FW"/sphere/eve_sounds.h "$DST"/
 cp "$FW"/face/globe.c "$FW"/face/globe.h "$FW"/face/globe_map.h "$FW"/face/face_engine.c "$FW"/face/face_engine.h "$FW"/face/face_data.h "$DST"/
 cp "$FW"/link/link.c "$FW"/link/link.h "$DST"/
 
