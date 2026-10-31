@@ -88,7 +88,7 @@ class MainBuilder(Builder):
         self.boxes.append((ref, box_of(fp)))
         return fp
 
-    def near(self, lib, name, ref, value, x, y, pads, lcsc='', mpn='', rot=0, avoid_battery=False, gap=0.05):
+    def near(self, lib, name, ref, value, x, y, pads, lcsc='', mpn='', rot=0, avoid_battery=False, gap=0.25):
         """放在 (x, y) 附近第一个不和别人重叠、在板子里面的地方（由近到远一圈圈找）。"""
         fp = self.place(lib, name, ref, value, x, y, rot, pads, lcsc, mpn)
         fp.Value().SetVisible(False)
