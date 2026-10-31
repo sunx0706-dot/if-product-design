@@ -21,8 +21,8 @@ RENDERS = ROOT / 'renders'
 MAIN_PCB = ROOT / 'hardware' / 'pendant' / 'pendant_main.kicad_pcb'
 
 # ---------- 尺寸（mm） ----------
-R_OUT = 19.0            # 外径 Ø38
-R_IN = 17.4             # 机身内壁（主板 Ø34，四周留 0.4）
+R_OUT = 20.0            # 外径 Ø40（主板从 Ø34 加到 Ø36，走线才放得下）
+R_IN = 18.4             # 机身内壁（主板 Ø36，四周留 0.4）
 BACK_T = 0.6            # 后盖厚（光固化树脂打印没问题；FDM 建议 0.8）
 COIL_D, COIL_T = 25.0, 0.5            # Qi 接收线圈（带铁氧体片）
 BAT = (-10.0, -6.0, 10.0, 14.0)       # 电池 20×20（x0, y0, x1, y1）：靠上放，下面给 USB-C 和喇叭让位
@@ -36,8 +36,9 @@ LED_GAP = 0.1           # 灯珠顶到光圈底面
 FLANGE_T = 0.5          # 光圈（灯珠上面那一层透光圈）厚
 DOME_R, DOME_H, DOME_SHELL = 14.06, 3.0, 1.0      # 圆顶 Ø28.1、凸出 3 mm、壳厚 1 mm
 LIP_R = 16.0            # 机身前沿内径：露出 Ø28.1–Ø32 的一圈光圈（23 颗状态灯在 r 15.4）
+MB_R = 18.0             # 主板半径（Ø36）
 STEP_R = 17.3           # 光圈外沿（藏在前沿下面，顺便把整块板定在中间）
-CHORD_Y = -14.5         # 主板底边切平的位置（正面看在下面）
+CHORD_Y = -15.5         # 主板底边切平的位置（正面看在下面）
 
 # 电路板上的零件（正面看的坐标）
 SW1 = (-8.3, -10.2)                  # 按键（主板背面）
@@ -230,7 +231,7 @@ def back_cover(mat):
 
 
 def body(mat):
-    """机身：Ø38 的环，前沿压住光圈；底部 USB-C 口和出声孔，左右各一组挂绳孔"""
+    """机身：Ø40 的环，前沿压住光圈；底部 USB-C 口和出声孔，左右各一组挂绳孔"""
     f = 0.8                                                       # 前沿外圆角
     prof = [(R_IN + 0.75 + 0.1, BACK_T), (R_OUT, BACK_T)]
     prof += [(R_OUT - f + f * math.cos(a), Z_FRONT - f + f * math.sin(a)) for a in [math.pi / 2 * i / 8 for i in range(9)]]
@@ -296,9 +297,9 @@ def dome_ring(mat_dome):
 
 # ---------- 里面的零件 ----------
 def internals(M):
-    xs = math.sqrt(17.0 ** 2 - CHORD_Y ** 2)
-    a0 = math.atan2(CHORD_Y, xs)                                   # 主板：Ø34 圆，底边在 CHORD_Y 切平
-    pts = [(17.0 * math.cos(a0 + (math.pi - 2 * a0) * k / 200), 17.0 * math.sin(a0 + (math.pi - 2 * a0) * k / 200)) for k in range(201)]
+    xs = math.sqrt(MB_R ** 2 - CHORD_Y ** 2)
+    a0 = math.atan2(CHORD_Y, xs)                                   # 主板：Ø36 圆，底边在 CHORD_Y 切平
+    pts = [(MB_R * math.cos(a0 + (math.pi - 2 * a0) * k / 200), MB_R * math.sin(a0 + (math.pi - 2 * a0) * k / 200)) for k in range(201)]
     mesh_obj('主板', prism(pts, Z_MB, Z_LB), M['pcb'])
     mesh_obj('灯板', cyl(0, 0, 16.5, Z_LB, Z_LED, 128), M['pcb'])
     mesh_obj('灯珠层', cyl(0, 0, 15.95, Z_LED, Z_LED + LED_H, 128), M['led'])
