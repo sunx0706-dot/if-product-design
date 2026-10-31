@@ -1,0 +1,4 @@
+# HTTPS：Caddy 自己申请、续证书。把域名换成你的
+eve.example.com {
+    reverse_proxy 127.0.0.1:8100
+}

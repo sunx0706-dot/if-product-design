@@ -137,6 +137,10 @@ Opus 5.5 的思考关不掉，每句约 280 token（已经做了两处省钱：�
 默认月上限按地区：中国 ¥80（`EVE_MONTHLY_CAP_FEN`），海外 ¥200（`EVE_MONTHLY_CAP_FEN_INTL`），一般用法都用不到上限。
 价钱都能用环境变量改（`eve/config.py`）。上线以后用 `python -m eve.report` 看真实的花费，再把这张表换掉。
 
+## 部署（中国一套、海外一套）
+
+见 `deploy/README.md`：同一份代码，国内用 `deploy/cn.env`（千问 Max，数据留在国内），海外用 `deploy/intl.env`（Claude Opus 5.5）；附系统服务和 HTTPS 的配置。
+
 ## 正式给人用之前（安全）
 
 1. **一定要走 HTTPS**：大脑本身只说 HTTP，前面放一个会自动申请证书的反向代理。最省事的是 Caddy，`Caddyfile` 就三行：

@@ -1,0 +1,15 @@
+# systemd 服务：sudo cp eve-brain.service /etc/systemd/system/ && sudo systemctl enable --now eve-brain
+[Unit]
+Description=iF Eve brain
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/eve/brain
+EnvironmentFile=/opt/eve/brain/deploy/active.env
+ExecStart=/opt/eve/venv/bin/uvicorn eve.server:create_app --factory --host 127.0.0.1 --port 8100
+Restart=always
+RestartSec=3
+User=eve
+
+[Install]
+WantedBy=multi-user.target
