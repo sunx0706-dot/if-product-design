@@ -1,6 +1,9 @@
 // 设置：只放手机才能管的（权限、设备、登录）。别的设置跟伊芙说就行
 import { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
+
+import * as Forward from '../../modules/eve-notifications';
+import type { Session } from '../session';
 
 import type { Status } from '../api';
 import { backgroundLocationOn, setBackgroundLocation } from '../background';
@@ -9,8 +12,31 @@ import { Glass, Hint, Page, Row, Toggle } from '../ui';
 
 export type Sub = 'actions' | 'memories' | 'devices' | 'phones' | 'voices';
 
-export default function Settings({ status, open, logout }: { status: Status | null; open: (p: Sub) => void; logout: () => void }) {
+export default function Settings({ status, open, logout, session }: {
+  status: Status | null; open: (p: Sub) => void; logout: () => void; session: Session;
+}) {
   const [loc, setLoc] = useState(false);
+  const [fwd, setFwd] = useState(Forward.isOn() && Forward.hasAccess());
+  const [fwdMsg, setFwdMsg] = useState('');
+  // 从系统设置回来时再看一眼：主人可能刚打开了「通知使用权」
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active' || !Forward.supported) return;
+      if (Forward.isOn() && Forward.hasAccess()) { setFwd(true); setFwdMsg(''); }
+    });
+    return () => sub.remove();
+  }, []);
+
+  function toggleFwd(v: boolean) {
+    setFwdMsg('');
+    Forward.setForwarding(v, session);
+    if (v && !Forward.hasAccess()) {
+      setFwdMsg('在打开的列表里找到「伊芙」，打开开关，再回来。');
+      Forward.openAccessSettings();
+      return;
+    }
+    setFwd(v);
+  }
   const [msg, setMsg] = useState('');
   const [sure, setSure] = useState(false);
   useEffect(() => { backgroundLocationOn().then(setLoc); }, []);
@@ -35,6 +61,16 @@ export default function Settings({ status, open, logout }: { status: Status | nu
       </Glass>
       <Hint>步行导航、「到公司提醒我」、夜归陪伴要用。只发给你自己的伊芙，不给别人。</Hint>
       {msg ? <Text style={{ color: C.pink, paddingHorizontal: 4 }}>{msg}</Text> : null}
+
+      {Forward.supported ? (
+        <>
+          <Glass>
+            <Row title="把微信、短信、来电告诉伊芙" right={<Toggle value={fwd} onChange={toggleFwd} />} last />
+          </Glass>
+          <Hint>你问「谁找我」时伊芙就知道。只转微信、QQ、短信、电话这几样的通知，只转给你自己的伊芙。</Hint>
+          {fwdMsg ? <Text style={{ color: C.amber, paddingHorizontal: 4 }}>{fwdMsg}</Text> : null}
+        </>
+      ) : null}
 
       <Glass>
         <Row title="她做过的事" onPress={() => open('actions')} />

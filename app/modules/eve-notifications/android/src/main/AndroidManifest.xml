@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- 读通知：主人在系统设置里「通知使用权」打开伊芙才会生效 -->
+    <service
+      android:name="expo.modules.evenotifications.EveNotificationListener"
+      android:label="伊芙"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

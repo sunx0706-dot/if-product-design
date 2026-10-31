@@ -26,3 +26,32 @@ jobs:
         run: npx tsc --noEmit
       - name: 打包网页版
         run: npx expo export --platform web
+
+  android:
+    name: 安卓安装包（能直接装到手机上）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: 生成安卓工程（含读通知的原生代码）
+        run: npx expo prebuild --platform android --no-install
+      - name: 编译安装包
+        working-directory: app/android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: 存下安装包
+        uses: actions/upload-artifact@v4
+        with:
+          name: eve-android-apk
+          path: app/android/app/build/outputs/apk/release/*.apk

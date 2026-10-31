@@ -8,6 +8,7 @@ import { ActivityIndicator, AppState, Platform, Pressable, Text, View } from 're
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api as makeApi, ApiError, type PhoneTask, type Status } from './src/api';
+import * as Forward from './modules/eve-notifications';
 import { notifyNewPending } from './src/background';
 import Home from './src/screens/Home';
 import { Actions, Devices, Memories, Phones, Voices } from './src/screens/Lists';
@@ -46,7 +47,7 @@ function Root() {
       if (Platform.OS !== 'web') Notifications.requestPermissionsAsync().catch(() => {});
       setSession(s);
     }} />;
-  return <Main session={session} logout={async () => { await saveSession(null); setSession(null); }} />;
+  return <Main session={session} logout={async () => { Forward.setForwarding(false); await saveSession(null); setSession(null); }} />;
 }
 
 function Main({ session, logout }: { session: Session; logout: () => void }) {
@@ -87,7 +88,7 @@ function Main({ session, logout }: { session: Session; logout: () => void }) {
   else if (sub === 'phones') page = <Phones api={api} onBack={() => setSub(null)} />;
   else if (sub === 'voices') page = <Voices api={api} onBack={() => setSub(null)} />;
   else if (tab === 'wallet') page = <Wallet api={api} onChanged={refresh} />;
-  else if (tab === 'settings') page = <Settings status={status} open={setSub} logout={logout} />;
+  else if (tab === 'settings') page = <Settings status={status} open={setSub} logout={logout} session={session} />;
   else page = <Home api={api} status={status} tasks={tasks} refresh={refresh}
     onTaskDone={(id) => setTasks((t) => t.filter((x) => x.id !== id))} openActions={() => { setTab('settings'); setSub('actions'); }} />;
 
