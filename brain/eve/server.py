@@ -8,7 +8,7 @@ import os
 import time
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from . import faces as _faces
@@ -62,6 +62,38 @@ class Rules(BaseModel):
     auto_topup_amount_fen: int | None = None
 
 
+class RateLimiter:
+    """每把钥匙一分钟最多 n 次（滑动窗口）。防的是钥匙泄露后被人刷、或者设备程序出错一直发"""
+
+    def __init__(self, per_min):
+        self.n, self.hits = per_min, {}
+
+    def allow(self, who, now=None):
+        now = now or time.time()
+        q = [t for t in self.hits.get(who, []) if now - t < 60]
+        if len(q) >= self.n:
+            self.hits[who] = q
+            return False
+        q.append(now)
+        self.hits[who] = q
+        if len(self.hits) > 10000:                       # 别让记录无限长
+            self.hits = {k: v for k, v in self.hits.items() if v and now - v[-1] < 60}
+        return True
+
+
+def start_backups(store, folder, hours):
+    import threading
+
+    def loop():
+        while True:
+            try:
+                store.backup(folder)
+            except Exception as e:                       # 备份失败不能把大脑拖垮：记下来，下次再试
+                print('备份失败：', e, flush=True)
+            time.sleep(hours * 3600)
+    threading.Thread(target=loop, daemon=True, name='eve-backup').start()
+
+
 def create_app(settings=None, llm=None, store=None, voice_embedder=None):
     settings = settings or Settings()
     store = store or Store(settings.db_path)
@@ -77,6 +109,17 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None):
     if not outdoor.MAP['provider']:
         outdoor.configure(settings)
     app = FastAPI(title='伊芙大脑')
+    limiter = RateLimiter(settings.rate_per_min)
+
+    @app.middleware('http')
+    async def rate_limit(request: Request, call_next):
+        who = request.headers.get('authorization') or (request.client.host if request.client else '-')
+        if not limiter.allow(who):
+            return JSONResponse({'detail': '请求太频繁了，等一会儿再试'}, status_code=429)
+        return await call_next(request)
+
+    if settings.backup_dir:
+        start_backups(store, settings.backup_dir, settings.backup_hours)
     # 手机 App 的网页预览（npx expo start --web）在别的地址上：EVE_CORS_ORIGINS=http://localhost:8081 才放行；手机上的 App 不需要
     if os.environ.get('EVE_CORS_ORIGINS'):
         from fastapi.middleware.cors import CORSMiddleware

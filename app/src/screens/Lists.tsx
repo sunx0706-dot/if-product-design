@@ -98,7 +98,7 @@ export function Phones({ api, onBack }: { api: Api; onBack: () => void }) {
   const ask = useAsk();
   return (
     <Page title="已登录的手机" onBack={onBack}>
-      <Hint>手机丢了，在这里让它退出。</Hint>
+      <Hint>手机丢了，在这里让它退出。90 天没打开过伊芙的手机会自动退出。</Hint>
       {ask.node}
       {l.err ? <Text style={{ color: C.pink }}>{l.err}</Text> : null}
       <Glass>

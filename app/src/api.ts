@@ -21,7 +21,7 @@ export type Memory = { id: string; category: string; text: string; created: numb
 export type LedgerRow = { id: string; kind: string; amount_fen: number; note: string; created: number };
 export type DeviceKey = { device: string; created: number; tail: string };
 export type Voiceprint = { id: string; name: string; role: 'owner' | 'family'; role_name: string; created: number };
-export type AppToken = { id: string; name: string; created: number };
+export type AppToken = { id: string; name: string; created: number; last_used: number | null };
 export type PhoneTask = { id: string; kind: string; payload: { to: string; channel: string; text: string } };
 
 export class ApiError extends Error {

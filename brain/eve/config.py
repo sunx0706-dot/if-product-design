@@ -28,6 +28,11 @@ class Settings:
     default_auto_topup_below_fen: int = field(default_factory=lambda: _env('EVE_AUTO_TOPUP_BELOW_FEN', 1000))
     default_auto_topup_amount_fen: int = field(default_factory=lambda: _env('EVE_AUTO_TOPUP_AMOUNT_FEN', 3000))
     timezone: str = field(default_factory=lambda: _env('EVE_TZ', 'Asia/Shanghai'))
+    # 备份：设了文件夹就每天把数据库拷一份过去（只留最近 14 份）。最好是另一块盘或网盘挂载的文件夹
+    backup_dir: str = field(default_factory=lambda: _env('EVE_BACKUP_DIR', ''))
+    backup_hours: float = field(default_factory=lambda: _env('EVE_BACKUP_HOURS', 24.0))
+    # 防刷：同一把钥匙（或同一个地址）每分钟最多这么多次请求；配对、认人之外的接口都算
+    rate_per_min: int = field(default_factory=lambda: _env('EVE_RATE_PER_MIN', 240))
     # 声纹（voiceprint.py）：3D-Speaker 中文声纹模型文件；相似度到这个数才算认出来（越高越严，认错的少、认不出的多）
     voiceprint_model: str = field(default_factory=lambda: _env('EVE_VOICEPRINT_MODEL', ''))
     voiceprint_threshold: float = field(default_factory=lambda: _env('EVE_VOICEPRINT_THRESHOLD', 0.65))

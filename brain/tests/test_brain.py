@@ -1,3 +1,4 @@
+import time
 """用一个「按剧本回答」的假模型测试伊芙的大脑：不联网、不花钱。"""
 from types import SimpleNamespace
 
@@ -783,3 +784,26 @@ def test_voiceprint_family_and_json_text(tmp_path):
         tools.execute(store, uid, tools.FAMILY, 'voiceprint_enroll', {'name': '我', 'role': 'owner'})   # 家人不能给自己录成主人
     assert voiceprint.strip_speaker_json('{"speaker": "主人", "content": "开灯"}') == '开灯'
     assert voiceprint.strip_speaker_json('{不是 json}') == '{不是 json}'
+
+
+def test_backup_token_expiry_and_rate_limit(tmp_path, monkeypatch):
+    import os
+    from eve.server import RateLimiter
+    store = Store(str(tmp_path / 'b.db'))
+    uid = store.create_user('小林', Settings())
+    store.add_memory(uid, '人', '妈妈对花粉过敏')
+    for _ in range(3):
+        path = store.backup(str(tmp_path / 'bk'), keep=2)
+    assert len(os.listdir(tmp_path / 'bk')) <= 2
+    assert Store(path).memories(uid)[0]['text'] == '妈妈对花粉过敏'           # 备份能直接打开
+    code = store.new_pair_code(uid)
+    _, token = store.redeem_pair_code(code, 'iPhone')
+    assert store.app_token_user(token) == uid
+    store._q('UPDATE app_tokens SET last_used=?', (time.time() - 91 * 86400,))   # 91 天没用
+    assert store.app_token_user(token) is None and store.app_tokens(uid) == []
+    lim = RateLimiter(3)
+    assert [lim.allow('k', 100.0 + i) for i in range(4)] == [True, True, True, False]
+    assert lim.allow('k', 161.0) and lim.allow('别的钥匙', 101.0)
+    monkeypatch.setenv('EVE_RATE_PER_MIN', '2')
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 'r.db')), llm=FakeLLM()))
+    assert [c.post('/v1/pair', json={'code': '1'}).status_code for _ in range(3)] == [400, 400, 429]

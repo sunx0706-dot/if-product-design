@@ -110,12 +110,29 @@ class Store:
             if 'target' not in cols:                                 # 老数据库：补上这一列
                 self.db.execute("ALTER TABLE device_cmds ADD COLUMN target TEXT DEFAULT 'any'")
                 self.db.commit()
+            if 'last_used' not in {r[1] for r in self.db.execute('PRAGMA table_info(app_tokens)')}:
+                self.db.execute('ALTER TABLE app_tokens ADD COLUMN last_used REAL')
+                self.db.commit()
 
     def _q(self, sql, args=()):
         with self.lock:
             rows = self.db.execute(sql, args).fetchall()   # 先取完结果再提交（RETURNING 需要）
             self.db.commit()
             return rows
+
+    # ---------- 备份：整个数据库拷一份（正在用也能拷，不会拷到一半的数据） ----------
+    def backup(self, folder, keep=14):
+        import os
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, time.strftime('eve-%Y%m%d-%H%M%S.db'))
+        dst = sqlite3.connect(path)
+        with self.lock:
+            self.db.backup(dst)
+        dst.close()
+        olds = sorted(f for f in os.listdir(folder) if f.startswith('eve-') and f.endswith('.db'))
+        for f in olds[:-keep]:                                      # 只留最近 keep 份
+            os.remove(os.path.join(folder, f))
+        return path
 
     # ---------- 用户 ----------
     def create_user(self, name, settings, user_id=None):
@@ -340,15 +357,27 @@ class Store:
         if not r:
             return None
         uid, token = r[0]['user_id'], 'at_' + secrets.token_urlsafe(32)
-        self._q('INSERT INTO app_tokens VALUES (?,?,?,?,?)', (token, uuid.uuid4().hex[:8], uid, name or '手机', time.time()))
+        now = time.time()
+        self._q('INSERT INTO app_tokens (token, id, user_id, name, created, last_used) VALUES (?,?,?,?,?,?)',
+                (token, uuid.uuid4().hex[:8], uid, name or '手机', now, now))
         return uid, token
 
+    APP_TOKEN_IDLE = 90 * 86400          # App 钥匙 90 天没用过就失效（手机丢了没发现也不会一直能用）
+
     def app_token_user(self, token):
-        r = self._q('SELECT user_id FROM app_tokens WHERE token=?', (token,))
-        return r[0]['user_id'] if r else None
+        r = self._q('SELECT user_id, created, last_used FROM app_tokens WHERE token=?', (token,))
+        if not r:
+            return None
+        now, last = time.time(), r[0]['last_used'] or r[0]['created']
+        if now - last > self.APP_TOKEN_IDLE:
+            self._q('DELETE FROM app_tokens WHERE token=?', (token,))
+            return None
+        if now - last > 3600:                                       # 一小时记一次就够
+            self._q('UPDATE app_tokens SET last_used=? WHERE token=?', (now, token))
+        return r[0]['user_id']
 
     def app_tokens(self, uid):
-        return [{'id': r['id'], 'name': r['name'], 'created': r['created']}
+        return [{'id': r['id'], 'name': r['name'], 'created': r['created'], 'last_used': r['last_used']}
                 for r in self._q('SELECT * FROM app_tokens WHERE user_id=? ORDER BY created', (uid,))]
 
     def revoke_app_token(self, uid, tid):
