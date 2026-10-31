@@ -427,6 +427,12 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None):
         user_or_404(uid)
         return store.music(uid)
 
+    # 小智服务端的「OpenAI 兼容」大模型不带用户编号（也不能加自定义请求头），所以把用户编号放进地址里：
+    # 小智配置 base_url 填 http://大脑/v1/u/<用户编号>，它就会请求 /v1/u/<用户编号>/chat/completions
+    @app.post('/v1/u/{path_uid}/chat/completions', dependencies=[Depends(auth)])
+    def compat_user(path_uid: str, body: dict):
+        return compat(body, path_uid)
+
     @app.post('/v1/chat/completions', dependencies=[Depends(auth)])
     def compat(body: dict, x_eve_user: str | None = Header(default=None)):
         uid = x_eve_user or body.get('user')

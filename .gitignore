@@ -20,3 +20,7 @@ firmware/sphere/test_sounds
 video/out/
 firmware/pendant/test_pendant
 hardware/pendant/pendant_main.ses
+brain/xiaozhi-server/e2e/say/
+brain/xiaozhi-server/e2e/*.db
+brain/xiaozhi-server/e2e/voice_key.txt
+brain/xiaozhi-server/e2e/heard.log

@@ -1,0 +1,45 @@
+server:
+  ip: 127.0.0.1
+  port: 8000
+  http_port: 8003
+  auth:
+    enabled: false
+log:
+  log_level: INFO
+selected_module:
+  VAD: SileroVAD
+  ASR: SherpaParaformerASR
+  LLM: EveLLM
+  TTS: CustomTTS
+  Memory: nomem
+  Intent: function_call
+Intent:
+  function_call:
+    type: function_call
+    functions:
+      - eve_device
+LLM:
+  EveLLM:
+    type: openai
+    base_url: http://127.0.0.1:8100/v1/u/u1
+    model_name: eve
+    api_key: e2e-secret
+TTS:
+  CustomTTS:
+    type: custom
+    method: POST
+    url: http://127.0.0.1:8880/tts
+    params:
+      text: "{prompt_text}"
+    format: wav
+    output_dir: tmp/
+plugins:
+  eve_device:
+    url: http://127.0.0.1:8100
+    token: e2e-secret
+voiceprint:
+  url: http://127.0.0.1:8100/voiceprint/health?key=<声纹钥匙：brain_run.py 生成在 voice_key.txt>
+  speakers:
+    - "owner,主人,伊芙的主人"
+    - "family,家人,主人的家人"
+  similarity_threshold: 0.1

@@ -59,15 +59,40 @@ uvicorn eve.server:create_app --factory --host 0.0.0.0 --port 8000
 | `GET /voiceprint/health`、`POST /voiceprint/identify` | 给小智服务端认人用的声纹接口（见「声纹」） |
 | `GET /v1/users/{id}/voiceprints`、`DELETE …/voiceprints/{vid}` | 看声纹、删声纹 |
 
-## 接上买来的小智 AI（计划，待实测）
+## 接上小智服务端（已经实际跑通，见 `xiaozhi-server/e2e/`）
 
-小智设备负责听和说（语音识别、语音合成在小智的开源服务端 `xiaozhi-esp32-server` 里），我们只替换它的「大模型」：
+小智设备负责听和说，语音识别、语音合成在小智的开源服务端 `xiaozhi-esp32-server` 里；我们只把它的「大模型」换成伊芙的大脑，再装一个插件、打一个小补丁。
+2026-10-31 用真的小智服务端 + 模拟的球跑过一遍整条链路（说话 → 认人 → 大脑 → 表情和命令回到设备），步骤如下：
 
-1. 在一台云服务器上同时跑小智服务端和这个大脑。
-2. 在小智服务端的配置里，把大模型设成「OpenAI 兼容」类型，地址填 `http://127.0.0.1:8000/v1`，密钥填 `EVE_TOKEN`，并让它在请求里带上用户编号（`user` 字段或 `X-Eve-User` 头）。
-3. 把小智固件里设备烧录的服务器地址指向你的小智服务端。
+1. 同一台服务器上跑小智服务端和这个大脑（大脑别和小智抢 8000 端口，比如 `--port 8100`）。
+2. 小智服务端的 `data/.config.yaml`（完整的例子：`xiaozhi-server/e2e/xiaozhi-config.yaml`）：
 
-小智服务端的具体配置项要等设备到手后按它的版本核对，这一步我会再写一份图文步骤。
+```yaml
+selected_module:
+  LLM: EveLLM
+  Intent: function_call
+Intent:
+  function_call:
+    type: function_call
+    functions: [eve_device]
+LLM:
+  EveLLM:
+    type: openai
+    base_url: http://127.0.0.1:8100/v1/u/<用户编号>   # 小智不带用户编号，所以放在地址里
+    model_name: eve
+    api_key: <EVE_TOKEN>
+plugins:
+  eve_device:
+    url: http://127.0.0.1:8100
+    token: <EVE_TOKEN>
+voiceprint:                                          # 见上面「声纹」
+  url: <POST /v1/users/{id}/voice_key 拿到的地址>
+  speakers: ["owner,主人,伊芙的主人", "family,家人,主人的家人"]
+  similarity_threshold: 0.1
+```
+
+3. 把 `xiaozhi-server/eve_device.py` 拷进小智的 `plugins_func/functions/`，跑一次 `python3 xiaozhi-server/patch_emotions.py <小智服务端文件夹>`（小智升级后再跑一次）。
+4. 小智固件里设备烧录的服务器地址指向你的小智服务端。
 
 ### 表情怎么传到球上（46 个表情都能用）
 

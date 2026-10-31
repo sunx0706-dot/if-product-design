@@ -821,3 +821,16 @@ def test_device_cmds_long_poll(tmp_path):
     t0 = time.time()
     r = c.get(f'/v1/users/{uid}/device_cmds?target=sphere&wait=10').json()                     # 有事：马上回
     assert r['cmds'][0]['type'] == 'alarm_set' and time.time() - t0 < 2.5
+
+
+def test_compat_user_in_path(tmp_path, monkeypatch):
+    # 小智服务端的大模型请求不带用户编号：编号放在地址里 /v1/u/<编号>/chat/completions
+    monkeypatch.setenv('EVE_TOKEN', 'secret')
+    store = Store(str(tmp_path / 'p.db'))
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 'p.db')), llm=FakeLLM([text('[happy] 你好')]), store=store))
+    uid = store.create_user('小林', Settings())
+    store.add_ledger(uid, 'topup', 1000, '测试')
+    r = c.post(f'/v1/u/{uid}/chat/completions', headers={'Authorization': 'Bearer secret'},
+               json={'model': 'eve', 'messages': [{'role': 'user', 'content': '你好'}]})
+    assert r.status_code == 200 and '你好' in r.json()['choices'][0]['message']['content']
+    assert c.post(f'/v1/u/{uid}/chat/completions', json={'messages': []}).status_code == 401

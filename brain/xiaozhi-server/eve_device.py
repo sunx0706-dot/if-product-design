@@ -171,6 +171,10 @@ async def _device_key(conn, url, token):
 async def run_cmds(conn, cmds, say=None):
     st = _state(conn)
     said = False
+    if say:
+        # 这一轮的回答走的是插件（不是普通的文字回答），小智服务端不会自己发表情：这里照它的做法发一次（say 开头是表情 emoji）
+        from core.utils.textUtils import get_emotion
+        await get_emotion(conn, say)
     for cmd in cmds:
         if cmd.get("type") == "link":
             # 把大脑地址、密码、用户编号交给设备（存起来），设备以后自己定时来取命令（闹钟、导航提示……）
