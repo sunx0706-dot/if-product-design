@@ -832,5 +832,7 @@ def test_compat_user_in_path(tmp_path, monkeypatch):
     store.add_ledger(uid, 'topup', 1000, '测试')
     r = c.post(f'/v1/u/{uid}/chat/completions', headers={'Authorization': 'Bearer secret'},
                json={'model': 'eve', 'messages': [{'role': 'user', 'content': '你好'}]})
-    assert r.status_code == 200 and '你好' in r.json()['choices'][0]['message']['content']
+    msg = r.json()['choices'][0]['message']
+    said = msg['content'] or _json.loads(msg["tool_calls"][0]["function"]["arguments"])['say']   # 新用户：先交设备地址（走插件）
+    assert r.status_code == 200 and '你好' in said
     assert c.post(f'/v1/u/{uid}/chat/completions', json={'messages': []}).status_code == 401
