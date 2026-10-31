@@ -159,4 +159,4 @@ App 里输入 → `POST /v1/pair`（`code`、`name`）换到一把 App 自己的
   `python3 -m eve.wechat_bridge login <用户 id>` 打印二维码，主人用微信扫一次；`python3 -m eve.wechat_bridge run` 一直收消息、回消息。
   打字或语音都行；回「确认」「取消」处理等着的事（付款除外）；伊芙也能主动在这里提醒主人。只能主人和伊芙之间来回，不能替主人发给别人。
 - **读主人收到的微信、替主人回**：手机 App（安卓读通知）或挂坠（iPhone 蓝牙通知通道）把收到的微信转到 `POST /v1/users/{id}/inbox`；
-  主人说「确认」后，要发的消息进手机任务队列，手机 App 用 `GET /v1/users/{id}/phone_tasks` 取走，用 Siri / 手机语音助手发出，再 `POST .../phone_tasks/{任务}/result` 回报。
+  主人说「确认」后，要发的消息进手机任务队列，手机 App 用 `GET /v1/users/{id}/phone_tasks` 取走（App 第一版：短信打开发短信界面，微信复制好内容打开微信、主人粘贴发出；目标是走 Siri / 手机语音助手、不用动手），再 `POST .../phone_tasks/{任务}/result` 回报。

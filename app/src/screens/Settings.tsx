@@ -1,0 +1,60 @@
+// 设置：只放手机才能管的（权限、设备、登录）。别的设置跟伊芙说就行
+import { useEffect, useState } from 'react';
+import { Text } from 'react-native';
+
+import type { Status } from '../api';
+import { backgroundLocationOn, setBackgroundLocation } from '../background';
+import { C, yuan } from '../theme';
+import { Glass, Hint, Page, Row, Toggle } from '../ui';
+
+export type Sub = 'actions' | 'memories' | 'devices' | 'phones';
+
+export default function Settings({ status, open, logout }: { status: Status | null; open: (p: Sub) => void; logout: () => void }) {
+  const [loc, setLoc] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [sure, setSure] = useState(false);
+  useEffect(() => { backgroundLocationOn().then(setLoc); }, []);
+
+  async function toggleLoc(v: boolean) {
+    setMsg('');
+    const err = await setBackgroundLocation(v);
+    if (err) setMsg(err);
+    setLoc(await backgroundLocationOn());
+  }
+
+  return (
+    <Page title="设置">
+      <Glass>
+        <Row title="伊芙（球）" detail={status ? (status.sphere.online ? '在线' : '不在线') : '…'} />
+        <Row title="挂坠" detail={status?.pendant.battery != null ? `${status.pendant.battery}%${status.pendant.docked ? ' · 充电中' : ''}` : '还没连上'} />
+        <Row title="设备钥匙" onPress={() => open('devices')} last />
+      </Glass>
+
+      <Glass>
+        <Row title="用手机的定位" right={<Toggle value={loc} onChange={toggleLoc} />} last />
+      </Glass>
+      <Hint>步行导航、「到公司提醒我」、夜归陪伴要用。只发给你自己的伊芙，不给别人。</Hint>
+      {msg ? <Text style={{ color: C.pink, paddingHorizontal: 4 }}>{msg}</Text> : null}
+
+      <Glass>
+        <Row title="她做过的事" onPress={() => open('actions')} />
+        <Row title="她记得的事" onPress={() => open('memories')} />
+        <Row title="每月上限" detail={status?.monthly_cap_fen ? yuan(status.monthly_cap_fen) : '不限'} last />
+      </Glass>
+
+      <Glass>
+        <Row title="已登录的手机" onPress={() => open('phones')} />
+        {sure ? (
+          <>
+            <Row title="确定退出？要重新配对才能再登录" />
+            <Row title="退出" tone="danger" onPress={logout} />
+            <Row title="算了" onPress={() => setSure(false)} last />
+          </>
+        ) : (
+          <Row title="退出登录" tone="danger" onPress={() => setSure(true)} last />
+        )}
+      </Glass>
+      <Hint>声音、叫醒、说话习惯这些，跟伊芙当面说就能改。</Hint>
+    </Page>
+  );
+}

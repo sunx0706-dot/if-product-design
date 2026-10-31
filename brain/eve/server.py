@@ -74,6 +74,11 @@ def create_app(settings=None, llm=None, store=None):
     if not outdoor.MAP['provider']:
         outdoor.configure(settings)
     app = FastAPI(title='伊芙大脑')
+    # 手机 App 的网页预览（npx expo start --web）在别的地址上：EVE_CORS_ORIGINS=http://localhost:8081 才放行；手机上的 App 不需要
+    if os.environ.get('EVE_CORS_ORIGINS'):
+        from fastapi.middleware.cors import CORSMiddleware
+        app.add_middleware(CORSMiddleware, allow_origins=os.environ['EVE_CORS_ORIGINS'].split(','),
+                           allow_methods=['*'], allow_headers=['*'])
     token = os.environ.get('EVE_TOKEN')
 
     def auth(authorization: str | None = Header(default=None)):
