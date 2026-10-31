@@ -688,3 +688,98 @@ def test_app_status_and_inbox(tmp_path, monkeypatch):
     assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': '妈妈', 'text': '吃了吗'}, headers=a).status_code == 200
     assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': '妈妈', 'text': '吃了吗'}, headers=k).status_code == 200
     assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': 'x', 'text': 'y'}).status_code == 401
+
+
+def _wav(who, sec=2.0):
+    """测试用录音：第一个样本记着「是谁」（假的声纹模型按它给特征）"""
+    import io
+    import struct
+    import wave
+    n = int(16000 * sec)
+    buf = io.BytesIO()
+    with wave.open(buf, 'wb') as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(struct.pack('<h', who * 100) + b'\0\0' * (n - 1))
+    return buf.getvalue()
+
+
+def fake_embedder(data):
+    from eve.voiceprint import read_wav
+    sr, x = read_wav(data)
+    who = round(float(x[0]) * 32768 / 100)
+    return [1.0 if i == who else 0.05 for i in range(8)], len(x) / sr
+
+
+def test_voiceprint_enroll_and_roles(tmp_path, monkeypatch):
+    monkeypatch.setenv('EVE_TOKEN', 'secret')
+    monkeypatch.setenv('EVE_DATA_KEY', 'test-data-key')
+    store = Store(str(tmp_path / 'v.db'))
+    llm = FakeLLM([use('voiceprint_enroll', {'name': '小林', 'role': 'owner'})], [text('[calm] 好，请念：今天天气不错，我们出去走走吧。')],
+                  [text('[happy] 你好')], [text('[happy] 你好')], [text('[calm] 好的')])
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 'v.db')), llm=llm, store=store, voice_embedder=fake_embedder))
+    h = {'Authorization': 'Bearer secret'}
+    uid = c.post('/v1/users', json={'name': '小林'}, headers=h).json()['id']
+    store.add_ledger(uid, 'topup', 1000, '测试')
+    vk = c.post(f'/v1/users/{uid}/voice_key', headers=h).json()
+    assert vk['url'].endswith(f'/voiceprint/health?key={vk["key"]}')
+    assert c.get(f'/voiceprint/health?key={vk["key"]}').json() == {'status': 'healthy'}
+    assert c.get('/voiceprint/health?key=nope').status_code == 401
+    v = {'Authorization': f'Bearer {vk["key"]}'}
+
+    def say(who, words, sec=2.0):          # 小智服务端：先认人，再把文字交给大脑
+        r = c.post('/voiceprint/identify', headers=v, files={'file': ('a.wav', _wav(who, sec), 'audio/wav')}, data={'speaker_ids': 'owner,family'})
+        assert r.status_code == 200
+        out = c.post('/v1/chat/completions', headers=h, json={'user': uid, 'messages': [{'role': 'user', 'content': words}]}).json()
+        return r.json(), out['choices'][0]['message']['content']
+
+    # 还没录过声纹：谁说话都是主人
+    say(1, '记住我的声音')
+    assert '【说话人：主人】' in llm.calls[0]['messages'][-1]['content'][0]['text']
+    assert 'voiceprint_enroll' in llm.calls[0]['tools']
+    # 跟着念三句：伊芙只提示下一句，不经过模型；太短的不算
+    _, r1 = say(1, '今天天气不错，我们出去走走吧。')
+    assert '下一句' in r1
+    _, r2 = say(1, '嗯', sec=0.3)
+    assert '太短' in r2
+    _, r3 = say(1, '伊芙，帮我看看明天有什么安排。')
+    _, r4 = say(1, '提醒我晚上八点给家里打个电话。')
+    assert '录好了' in r4 and len(llm.calls) == 2
+    vps = c.get(f'/v1/users/{uid}/voiceprints', headers=h).json()
+    assert [(x['name'], x['role']) for x in vps] == [('小林', 'owner')]
+    assert store._q('SELECT embedding FROM voiceprints')[0]['embedding'].startswith('enc:')     # 加密存的
+    # 录好以后：主人认得出来，不认识的人当访客（不能付款、发消息）
+    who, _ = say(1, '你好')
+    assert who['speaker_id'] == 'owner'
+    assert '【说话人：主人·小林】' in llm.calls[2]['messages'][-1]['content'][0]['text']
+    who, _ = say(5, '你好')
+    assert who['speaker_id'] == ''
+    last = llm.calls[3]
+    assert '【说话人：访客】' in last['messages'][-1]['content'][0]['text']
+    assert 'request_payment' not in last['tools'] and 'send_message' not in last['tools']
+    # 好久没认人（比如 App、微信进来的不经过这里）：当访客，不当主人
+    st = store.kv(uid, 'last_speaker')
+    store.set_kv(uid, 'last_speaker', {**st, 'role': 'owner', 'at': st['at'] - 120})
+    c.post('/v1/chat/completions', headers=h, json={'user': uid, 'messages': [{'role': 'user', 'content': '帮我付款'}]})
+    assert '【说话人：访客】' in llm.calls[4]['messages'][-1]['content'][0]['text']
+    # 删掉声纹：又回到「没录过 = 主人」
+    assert c.delete(f'/v1/users/{uid}/voiceprints/{vps[0]["id"]}', headers=h).json() == {'ok': True}
+    assert c.get(f'/v1/users/{uid}/voiceprints', headers=h).json() == []
+
+
+def test_voiceprint_family_and_json_text(tmp_path):
+    from eve import voiceprint
+    store = Store(str(tmp_path / 'f.db'))
+    uid = store.create_user('小林', Settings())
+    vp = voiceprint.Voiceprints(store, fake_embedder, 0.65)
+    voiceprint.start_enroll(store, uid, '妈妈', 'family', 'owner')
+    for _ in range(3):
+        assert vp.identify(uid, _wav(3))['speaker_id'] == 'owner'      # 录的时候身份沿用发起的主人
+    assert vp.enroll_reply(uid).endswith('以后我就认得妈妈的声音了。')
+    assert vp.identify(uid, _wav(3)) == {'speaker_id': 'family', 'score': 1.0}
+    assert vp.current(uid) == ('family', '妈妈')
+    with pytest.raises(tools.ToolError):
+        tools.execute(store, uid, tools.FAMILY, 'voiceprint_enroll', {'name': '我', 'role': 'owner'})   # 家人不能给自己录成主人
+    assert voiceprint.strip_speaker_json('{"speaker": "主人", "content": "开灯"}') == '开灯'
+    assert voiceprint.strip_speaker_json('{不是 json}') == '{不是 json}'

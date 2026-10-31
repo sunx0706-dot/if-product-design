@@ -18,7 +18,7 @@
 | 发消息 | 同样先等确认，口头说「确认」也行 |
 | 放歌 | 「放一首晴天」「随便放点」「下一首」「暂停」「继续」；整球是专辑封面颜色的海，封面浮在上面慢慢绕着球转（见下面「放歌」） |
 | 记忆 | 记住人、习惯、地点、约定；每条都能删，删了就真没了 |
-| 身份 | 主人什么都能做；家人只能用基础功能；访客只能聊天（身份由设备上的声纹识别传进来） |
+| 身份 | 主人什么都能做；家人只能用基础功能；访客只能聊天（身份由大脑里的声纹识别认出来，见下面「声纹」） |
 | 计费 | 按实际用量扣余额（人民币「分」）；余额低自动充值；到月上限就停 |
 | 她做过的事 | 每个改了东西的操作都有记录，能撤销的可以一键撤销 |
 
@@ -56,6 +56,8 @@ uvicorn eve.server:create_app --factory --host 0.0.0.0 --port 8000
 | `GET /v1/users/{id}/actions`、`POST …/actions/{aid}/undo` | 她做过的事、撤销 |
 | `POST /v1/users/{id}/topup`、`PATCH /v1/users/{id}` | 充值、改月上限和自动充值 |
 | `POST /v1/chat/completions` | 给小智服务端用的兼容接口（见下） |
+| `GET /voiceprint/health`、`POST /voiceprint/identify` | 给小智服务端认人用的声纹接口（见「声纹」） |
+| `GET /v1/users/{id}/voiceprints`、`DELETE …/voiceprints/{vid}` | 看声纹、删声纹 |
 
 ## 接上买来的小智 AI（计划，待实测）
 
@@ -144,6 +146,29 @@ pytest -q
 交给设备的是这把钥匙，总密码只留在服务端。钥匙只能用在设备的那几个接口（取命令、报挂坠状态、转通知、放歌），而且只能是自己主人的。
 挂坠丢了：`DELETE /v1/users/{id}/device_keys/{设备编号}`，那一把立刻作废；`GET …/device_keys` 看有哪些（只显示末 4 位）。
 挂坠的导航提示、地点提醒要「念出来」：设备发一句「【念出来】……」，大脑照着念，不经过模型（快、不花钱）。
+
+## 声纹：认出是谁在说话
+
+- **录**：主人对伊芙说「记住我的声音」（或「记住我妈妈的声音」）。伊芙先说清楚用途、征得同意，再请那个人跟着念三句话，每句之后她提示下一句，念完说「录好了」。小孩不录。
+- **认**：每句话小智服务端都把录音送来认人（和转文字同时进行，不多花时间）。认出来是主人 → 什么都能办；是家人 → 基础功能；
+  认不出来 → 当不认识的人，只能聊天、点歌，付款、发消息、看日程都不行。还没录过任何声纹时，谁说话都当主人（和以前一样）。
+- **存**：只存特征（一串数字，还原不出声音），不存录音；设了 `EVE_DATA_KEY` 就加密存。App「设置 → 声纹」里能看、能删，也可以对伊芙说「别记妈妈的声音了」。
+- **模型**：3D-Speaker 中文声纹模型，CPU 就够（每句约 0.1 秒）。下载 [3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx](https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx)（约 40 MB），
+  `EVE_VOICEPRINT_MODEL=模型文件路径`。认得多严：`EVE_VOICEPRINT_THRESHOLD`（默认 0.65；同一个人一般 0.8 以上，不同的人 0.6 以下，到真机上再调）。
+
+**接到小智服务端**（它自带声纹识别，伊芙的大脑就当它的声纹服务，不用改它的代码）：
+
+1. 拿地址：`POST /v1/users/{id}/voice_key`（App 钥匙或总密码），返回 `url`（带一把只能用来认人的钥匙；`?renew=true` 换新的、旧的作废）。
+2. 在小智服务端的 `data/.config.yaml` 里加：
+
+```yaml
+voiceprint:
+  url: 上一步的 url
+  speakers:                 # 这两行照抄：大脑认出来回「owner」或「family」，具体是谁大脑自己记着
+    - "owner,主人,伊芙的主人"
+    - "family,家人,主人的家人"
+  similarity_threshold: 0.1 # 大脑已经按 EVE_VOICEPRINT_THRESHOLD 判过了，这里设低，别再挡一次
+```
 
 ## 手机 App 怎么登录
 

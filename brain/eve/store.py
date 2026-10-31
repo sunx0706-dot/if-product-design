@@ -64,6 +64,12 @@ CREATE TABLE IF NOT EXISTS pair_codes (
 CREATE TABLE IF NOT EXISTS app_tokens (
   token TEXT PRIMARY KEY, id TEXT, user_id TEXT, name TEXT, created REAL
 );
+CREATE TABLE IF NOT EXISTS voiceprints (
+  id TEXT PRIMARY KEY, user_id TEXT, name TEXT, role TEXT, embedding TEXT, created REAL
+);
+CREATE TABLE IF NOT EXISTS voice_keys (
+  key TEXT PRIMARY KEY, user_id TEXT UNIQUE
+);
 CREATE TABLE IF NOT EXISTS inbox (
   id TEXT PRIMARY KEY, user_id TEXT, app TEXT, sender TEXT, text TEXT, at REAL, read INTEGER DEFAULT 0
 );
@@ -76,6 +82,17 @@ DEMO_DEVICES = [
     ('living_curtain', '客厅窗帘', '客厅', 'curtain', {'open': 0}),
     ('bedroom_light', '床头灯', '卧室', 'light', {'on': False, 'brightness': 40}),
 ]
+
+
+def _fernet():
+    import os
+    k = os.environ.get('EVE_DATA_KEY')
+    if not k:
+        return None
+    import base64
+    import hashlib
+    from cryptography.fernet import Fernet
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(k.encode()).digest()))
 
 
 def new_id():
@@ -336,6 +353,48 @@ class Store:
 
     def revoke_app_token(self, uid, tid):
         return len(self._q('DELETE FROM app_tokens WHERE user_id=? AND id=? RETURNING id', (uid, tid))) > 0
+
+    # ---------- 声纹（只存特征，不存录音；设了 EVE_DATA_KEY 就加密存） ----------
+    def _seal(self, obj):
+        raw = json.dumps(obj)
+        f = _fernet()
+        return 'enc:' + f.encrypt(raw.encode()).decode() if f else raw
+
+    def _unseal(self, text):
+        if text.startswith('enc:'):
+            f = _fernet()
+            if not f:
+                raise RuntimeError('声纹是加密存的：要设 EVE_DATA_KEY 才能读')
+            text = f.decrypt(text[4:].encode()).decode()
+        return json.loads(text)
+
+    def add_voiceprint(self, uid, name, role, embedding):
+        vid = new_id()
+        self._q('DELETE FROM voiceprints WHERE user_id=? AND name=?', (uid, name))     # 同一个人重录：换掉旧的
+        self._q('INSERT INTO voiceprints VALUES (?,?,?,?,?,?)', (vid, uid, name, role, self._seal(embedding), time.time()))
+        return vid
+
+    def voiceprints(self, uid, with_embedding=False):
+        rows = self._q('SELECT * FROM voiceprints WHERE user_id=? ORDER BY created', (uid,))
+        return [{'id': r['id'], 'name': r['name'], 'role': r['role'], 'created': r['created'],
+                 **({'embedding': self._unseal(r['embedding'])} if with_embedding else {})} for r in rows]
+
+    def delete_voiceprint(self, uid, vid=None, name=None):
+        r = self._q('DELETE FROM voiceprints WHERE user_id=? AND (id=? OR name=?) RETURNING id', (uid, vid, name))
+        return len(r) > 0
+
+    def voice_key(self, uid, renew=False):
+        """小智服务端来认人时带的钥匙（只能用在声纹接口上）"""
+        r = self._q('SELECT key FROM voice_keys WHERE user_id=?', (uid,))
+        if r and not renew:
+            return r[0]['key']
+        key = 'vk_' + secrets.token_urlsafe(24)
+        self._q('INSERT OR REPLACE INTO voice_keys VALUES (?,?)', (key, uid))
+        return key
+
+    def voice_key_user(self, key):
+        r = self._q('SELECT user_id FROM voice_keys WHERE key=?', (key,))
+        return r[0]['user_id'] if r else None
 
     # ---------- 正在放的歌 ----------
     def music(self, uid):

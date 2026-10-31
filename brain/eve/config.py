@@ -28,6 +28,9 @@ class Settings:
     default_auto_topup_below_fen: int = field(default_factory=lambda: _env('EVE_AUTO_TOPUP_BELOW_FEN', 1000))
     default_auto_topup_amount_fen: int = field(default_factory=lambda: _env('EVE_AUTO_TOPUP_AMOUNT_FEN', 3000))
     timezone: str = field(default_factory=lambda: _env('EVE_TZ', 'Asia/Shanghai'))
+    # 声纹（voiceprint.py）：3D-Speaker 中文声纹模型文件；相似度到这个数才算认出来（越高越严，认错的少、认不出的多）
+    voiceprint_model: str = field(default_factory=lambda: _env('EVE_VOICEPRINT_MODEL', ''))
+    voiceprint_threshold: float = field(default_factory=lambda: _env('EVE_VOICEPRINT_THRESHOLD', 0.65))
     # 放歌的曲库（见 music.py）：本地文件夹，和 / 或自己架的 Navidrome / Subsonic
     music_dir: str = field(default_factory=lambda: _env('EVE_MUSIC_DIR', ''))
     subsonic_url: str = field(default_factory=lambda: _env('EVE_SUBSONIC_URL', ''))

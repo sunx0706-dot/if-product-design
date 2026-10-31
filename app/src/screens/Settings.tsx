@@ -7,7 +7,7 @@ import { backgroundLocationOn, setBackgroundLocation } from '../background';
 import { C, yuan } from '../theme';
 import { Glass, Hint, Page, Row, Toggle } from '../ui';
 
-export type Sub = 'actions' | 'memories' | 'devices' | 'phones';
+export type Sub = 'actions' | 'memories' | 'devices' | 'phones' | 'voices';
 
 export default function Settings({ status, open, logout }: { status: Status | null; open: (p: Sub) => void; logout: () => void }) {
   const [loc, setLoc] = useState(false);
@@ -39,6 +39,7 @@ export default function Settings({ status, open, logout }: { status: Status | nu
       <Glass>
         <Row title="她做过的事" onPress={() => open('actions')} />
         <Row title="她记得的事" onPress={() => open('memories')} />
+        <Row title="声纹" onPress={() => open('voices')} />
         <Row title="每月上限" detail={status?.monthly_cap_fen ? yuan(status.monthly_cap_fen) : '不限'} last />
       </Glass>
 

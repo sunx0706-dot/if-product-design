@@ -7,7 +7,7 @@
 """
 import json
 
-from . import home, music, outdoor
+from . import home, music, outdoor, voiceprint
 from .store import new_id
 
 OWNER, FAMILY, GUEST = 'owner', 'family', 'guest'
@@ -108,6 +108,22 @@ TOOLS = [
             'action': {'type': 'string', 'enum': ['pause', 'resume', 'next', 'stop', 'now']}}},
     },
     {
+        'name': 'voiceprint_enroll',
+        'description': ('录声纹：主人说「记住我的声音」或「记住我妈妈的声音」时用。'
+                        '调用前先用一句话说清楚用途（认出是谁在说话，付款发消息这些只听主人的）、声纹只存特征不存录音、随时能删，'
+                        '对方同意了再调用。小孩不录（首版按不认识的人处理）。'
+                        '调用后请要录的那个人跟着念三句话（第一句在返回结果里，念给对方听；后面每句我会自己提示）。家人录成 family，只能用基础功能。'),
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['name', 'role'], 'properties': {
+            'name': {'type': 'string', 'description': '怎么称呼这个人，比如「我」就填主人的称呼，「妈妈」'},
+            'role': {'type': 'string', 'enum': ['owner', 'family']}}},
+    },
+    {
+        'name': 'voiceprint_forget',
+        'description': '删掉一个人的声纹（「别记妈妈的声音了」）。删了以后这个人说话就当不认识的人。',
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['name'], 'properties': {
+            'name': {'type': 'string'}}},
+    },
+    {
         'name': 'pair_phone',
         'description': ('主人要在手机上装伊芙 App、或者换了新手机要登录时用（「绑定手机」「App 怎么登录」）。'
                         '拿到一个 6 位配对码，5 分钟内有效、只能用一次。把数字一个一个念给主人，请主人在 App 里输入。'),
@@ -156,6 +172,19 @@ def execute(store, uid, role, name, inp):
         if not store.delete_memory(uid, inp['memory_id']):
             raise ToolError('没有这条记忆')
         return '已删除'
+
+    if name == 'voiceprint_enroll':
+        _need(inp, 'name', 'role')
+        if inp['role'] not in voiceprint.ROLE_SLOTS:
+            raise ToolError('身份只能是 owner 或 family')
+        lines = voiceprint.start_enroll(store, uid, inp['name'], inp['role'], role)
+        return (f'开始录{inp["name"]}的声纹。请{inp["name"]}离伊芙近一点，跟着念三句，每句念完停一下。'
+                f'先念第一句：{lines[0]}（把这句话原样念给对方听）')
+    if name == 'voiceprint_forget':
+        _need(inp, 'name')
+        if not store.delete_voiceprint(uid, name=inp['name']):
+            raise ToolError(f'没有{inp["name"]}的声纹')
+        return f'已删掉{inp["name"]}的声纹'
 
     if name == 'pair_phone':
         code = store.new_pair_code(uid)

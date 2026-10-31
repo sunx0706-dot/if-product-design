@@ -20,6 +20,7 @@ export type Action = { id: string; text: string; created: number; undo: { type: 
 export type Memory = { id: string; category: string; text: string; created: number };
 export type LedgerRow = { id: string; kind: string; amount_fen: number; note: string; created: number };
 export type DeviceKey = { device: string; created: number; tail: string };
+export type Voiceprint = { id: string; name: string; role: 'owner' | 'family'; role_name: string; created: number };
 export type AppToken = { id: string; name: string; created: number };
 export type PhoneTask = { id: string; kind: string; payload: { to: string; channel: string; text: string } };
 
@@ -77,6 +78,8 @@ export function api(s: Session) {
     topup: (amount_fen: number) => send<User>('POST', '/topup', { amount_fen }),
     deviceKeys: () => get<DeviceKey[]>('/device_keys'),
     revokeDevice: (device: string) => send('DELETE', `/device_keys/${encodeURIComponent(device)}`),
+    voiceprints: () => get<Voiceprint[]>('/voiceprints'),
+    deleteVoiceprint: (vid: string) => send('DELETE', `/voiceprints/${vid}`),
     appTokens: () => get<AppToken[]>('/app_tokens'),
     revokeApp: (tid: string) => send('DELETE', `/app_tokens/${tid}`),
     location: (lat: number, lon: number) => send<{ fired: unknown }>('POST', '/location', { lat, lon, coord: 'wgs84' }),

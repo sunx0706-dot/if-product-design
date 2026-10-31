@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
-import type { Action, Api, AppToken, DeviceKey, Memory } from '../api';
+import type { Action, Api, AppToken, DeviceKey, Memory, Voiceprint } from '../api';
 import { C } from '../theme';
 import { Button, Empty, Glass, Hint, Page, Row } from '../ui';
 
@@ -106,6 +106,25 @@ export function Phones({ api, onBack }: { api: Api; onBack: () => void }) {
           <Row key={t.id} title={t.name} detail={`${when(t.created)} 登录 · 退出`} last={i === l.items!.length - 1}
             onPress={() => ask.setAsk({ text: `让「${t.name}」（${when(t.created)} 登录）退出？如果是这台手机，就要重新配对。`, go: async () => { await api.revokeApp(t.id).catch((e) => l.setErr(e.message)); l.reload(); } })} />
         )) : <Empty text={l.items ? '没有' : '正在读…'} />}
+      </Glass>
+    </Page>
+  );
+}
+
+export function Voices({ api, onBack }: { api: Api; onBack: () => void }) {
+  const l = useList<Voiceprint>(api.voiceprints);
+  const ask = useAsk();
+  return (
+    <Page title="声纹" onBack={onBack}>
+      <Hint>伊芙靠声音认人：主人什么都能办，家人只能用基础功能，认不出来的人只能聊天、点歌。
+        要录，对伊芙说「记住我的声音」或「记住妈妈的声音」，跟着念三句就好。只存特征、不存录音。</Hint>
+      {ask.node}
+      {l.err ? <Text style={{ color: C.pink }}>{l.err}</Text> : null}
+      <Glass>
+        {l.items?.length ? l.items.map((v, i) => (
+          <Row key={v.id} title={`${v.name} · ${v.role_name}`} detail={`${when(v.created)} 录 · 删`} last={i === l.items!.length - 1}
+            onPress={() => ask.setAsk({ text: `删掉${v.name}的声纹？删了以后${v.name}说话，伊芙就当不认识。`, go: async () => { await api.deleteVoiceprint(v.id).catch((e) => l.setErr(e.message)); l.reload(); } })} />
+        )) : <Empty text={l.items ? '还没录过：现在谁跟伊芙说话都当主人' : '正在读…'} />}
       </Glass>
     </Page>
   );

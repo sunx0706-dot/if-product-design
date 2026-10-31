@@ -7,14 +7,14 @@ import json
 import os
 import time
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from . import faces as _faces
-from . import music, outdoor
+from . import music, outdoor, voiceprint
 from . import tools
-from .agent import Agent
+from .agent import Agent, split_face
 from .config import Settings
 from .store import Store
 
@@ -62,13 +62,16 @@ class Rules(BaseModel):
     auto_topup_amount_fen: int | None = None
 
 
-def create_app(settings=None, llm=None, store=None):
+def create_app(settings=None, llm=None, store=None, voice_embedder=None):
     settings = settings or Settings()
     store = store or Store(settings.db_path)
     if llm is None:
         from .llm import ClaudeLLM
         llm = ClaudeLLM(settings)
     agent = Agent(store, settings, llm)
+    if voice_embedder is None and settings.voiceprint_model and os.path.exists(settings.voiceprint_model):
+        voice_embedder = voiceprint.SherpaEmbedder(settings.voiceprint_model)
+    voices = voiceprint.Voiceprints(store, voice_embedder, settings.voiceprint_threshold)
     if not music.SOURCES:
         music.configure(settings)
     if not outdoor.MAP['provider']:
@@ -217,6 +220,52 @@ def create_app(settings=None, llm=None, store=None):
                         'earphone': pend.get('earphone', False), 'battery': pend.get('battery')},
         }
 
+    # ---------- 声纹 ----------
+    # 小智服务端来认人（和 voiceprint-api 一样的接口，见 voiceprint.py）：钥匙在地址的 ?key= 里或 Authorization 头里
+    def voice_user(key):
+        uid = store.voice_key_user(key or '')
+        if not uid:
+            raise HTTPException(401, '声纹钥匙不对')
+        return uid
+
+    @app.get('/voiceprint/health')
+    def voice_health(key: str = ''):
+        voice_user(key)
+        return {'status': 'healthy' if voices.ready else 'unhealthy: 没有声纹模型（EVE_VOICEPRINT_MODEL）'}
+
+    @app.post('/voiceprint/identify')
+    async def voice_identify(file: UploadFile = File(...), speaker_ids: str = Form(''),
+                             authorization: str | None = Header(default=None)):
+        uid = voice_user((authorization or '').removeprefix('Bearer '))
+        if not voices.ready:
+            raise HTTPException(503, '没有声纹模型')
+        try:
+            return voices.identify(uid, await file.read())
+        except (ValueError, EOFError) as e:
+            raise HTTPException(400, f'录音读不了：{e}')
+
+    @app.get('/v1/users/{uid}/voiceprints', dependencies=[Depends(user_auth)])
+    def voiceprints_list(uid: str):
+        user_or_404(uid)
+        return voices_list(uid)
+
+    def voices_list(uid):
+        return [{**v, 'role_name': '主人' if v['role'] == 'owner' else '家人'} for v in store.voiceprints(uid)]
+
+    @app.delete('/v1/users/{uid}/voiceprints/{vid}', dependencies=[Depends(user_auth)])
+    def voiceprint_delete(uid: str, vid: str):
+        user_or_404(uid)
+        if not store.delete_voiceprint(uid, vid=vid):
+            raise HTTPException(404, '没有这个声纹')
+        return {'ok': True}
+
+    # 配小智服务端用：拿到填进它配置里的声纹地址（renew=true 换一把新钥匙，旧的作废）
+    @app.post('/v1/users/{uid}/voice_key', dependencies=[Depends(user_auth)])
+    def voice_key(uid: str, request: Request, renew: bool = False):
+        user_or_404(uid)
+        key = store.voice_key(uid, renew)
+        return {'key': key, 'url': f'{str(request.base_url).rstrip("/")}/voiceprint/health?key={key}'}
+
     @app.get('/v1/users/{uid}/memories', dependencies=[Depends(user_auth)])
     def memories(uid: str):
         user_or_404(uid)
@@ -336,11 +385,18 @@ def create_app(settings=None, llm=None, store=None):
             raise HTTPException(400, '没有用户消息')
         text = last['content'] if isinstance(last['content'], str) else ' '.join(
             p.get('text', '') for p in last['content'] if isinstance(p, dict))
+        text = voiceprint.strip_speaker_json(text)
+        enroll = voices.enroll_reply(uid)
         if text.startswith('【念出来】'):
             # 挂坠的导航提示、地点提醒：照着念，不用问模型（快、不花钱）
             out = {'reply': text[len('【念出来】'):].strip(), 'face': 'calm', 'pending': []}
+        elif enroll:
+            # 正在录声纹：念的是跟读的句子，伊芙只提示下一句
+            face, said = split_face(enroll)
+            out = {'reply': said, 'face': face, 'pending': []}
         else:
-            out = agent.handle(uid, text)
+            role, speaker = voices.current(uid)            # 声纹认出来的人；没录过声纹 = 主人
+            out = agent.handle(uid, text, role, speaker)
         # 最前面放这个表情的 emoji：小智服务端靠它知道表情（不会念出来），见 faces.py
         reply = _faces.EMOJI.get(out['face'], '') + out['reply']
         base = {'id': 'eve-' + str(int(time.time() * 1000)), 'created': int(time.time()), 'model': 'eve'}
