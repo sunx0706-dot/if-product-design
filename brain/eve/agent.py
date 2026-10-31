@@ -64,8 +64,13 @@ def split_face(text):
 
 
 class Agent:
-    def __init__(self, store, settings, llm):
-        self.store, self.settings, self.llm = store, settings, llm
+    def __init__(self, store, settings, llm, llm_cn=None):
+        # llm：海外用的（Claude Opus 5.5）；llm_cn：中国用的（千问 Max）。没配千问时中国用户也用 llm
+        self.store, self.settings, self.llm, self.llm_cn = store, settings, llm, llm_cn
+
+    def llm_for(self, uid):
+        u = self.store.user(uid)
+        return self.llm_cn if self.llm_cn and u and u.get('region', 'cn') == 'cn' else self.llm
 
     def _load_session(self, uid):
         messages, updated = self.store.session(uid)
@@ -94,8 +99,9 @@ class Agent:
         tool_defs = tools.tools_for(role)
         pending_before = {p['id'] for p in self.store.pending(uid)}
         spent, reply = 0, ''
+        llm = self.llm_for(uid)
         for _ in range(self.settings.max_tool_rounds):
-            resp = self.llm.create(system, messages, tool_defs)
+            resp = llm.create(system, messages, tool_defs)
             spent += billing.charge_usage(self.store, self.settings, uid, resp.usage, text[:40])
             messages.append({'role': 'assistant', 'content': dump_blocks(resp.content)})
             if resp.stop_reason == 'refusal':

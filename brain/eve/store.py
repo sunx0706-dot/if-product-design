@@ -116,6 +116,9 @@ class Store:
             if 'target' not in cols:                                 # 老数据库：补上这一列
                 self.db.execute("ALTER TABLE device_cmds ADD COLUMN target TEXT DEFAULT 'any'")
                 self.db.commit()
+            if 'region' not in {r[1] for r in self.db.execute('PRAGMA table_info(users)')}:     # 老数据库：补上地区（老用户算中国）
+                self.db.execute("ALTER TABLE users ADD COLUMN region TEXT DEFAULT 'cn'")
+                self.db.commit()
             if 'last_used' not in {r[1] for r in self.db.execute('PRAGMA table_info(app_tokens)')}:
                 self.db.execute('ALTER TABLE app_tokens ADD COLUMN last_used REAL')
                 self.db.commit()
@@ -164,10 +167,12 @@ class Store:
                 'top_users': top, 'errors': len(errs), 'recent_errors': errs[:10]}
 
     # ---------- 用户 ----------
-    def create_user(self, name, settings, user_id=None):
+    def create_user(self, name, settings, user_id=None, region=None):
         uid = user_id or new_id()
-        self._q('INSERT INTO users (id, name, created, monthly_cap_fen, auto_topup_below_fen, auto_topup_amount_fen) VALUES (?,?,?,?,?,?)',
-                (uid, name, time.time(), settings.default_monthly_cap_fen, settings.default_auto_topup_below_fen, settings.default_auto_topup_amount_fen))
+        region = region or settings.default_region
+        cap = settings.default_monthly_cap_fen_intl if region == 'intl' else settings.default_monthly_cap_fen
+        self._q('INSERT INTO users (id, name, created, monthly_cap_fen, auto_topup_below_fen, auto_topup_amount_fen, region) VALUES (?,?,?,?,?,?,?)',
+                (uid, name, time.time(), cap, settings.default_auto_topup_below_fen, settings.default_auto_topup_amount_fen, region))
         for did, dname, room, kind, state in DEMO_DEVICES:
             self._q('INSERT INTO devices VALUES (?,?,?,?,?,?)', (did, uid, dname, room, kind, json.dumps(state)))
         return uid
@@ -177,7 +182,7 @@ class Store:
         return dict(rows[0]) if rows else None
 
     def update_user(self, uid, **fields):
-        allowed = {'name', 'monthly_cap_fen', 'auto_topup', 'auto_topup_below_fen', 'auto_topup_amount_fen', 'small_task_limit_fen'}
+        allowed = {'name', 'monthly_cap_fen', 'auto_topup', 'auto_topup_below_fen', 'auto_topup_amount_fen', 'small_task_limit_fen', 'region'}
         for k, v in fields.items():
             if k in allowed:
                 self._q(f'UPDATE users SET {k}=? WHERE id=?', (v, uid))

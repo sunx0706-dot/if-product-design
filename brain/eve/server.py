@@ -29,6 +29,7 @@ class Pair(BaseModel):
 
 class NewUser(BaseModel):
     name: str
+    region: str | None = None        # cn = 中国（千问 Max），intl = 海外（Claude Opus 5.5）；不填按 EVE_DEFAULT_REGION
 
 
 class ChatIn(BaseModel):
@@ -107,13 +108,16 @@ def start_backups(store, folder, hours):
     threading.Thread(target=loop, daemon=True, name='eve-backup').start()
 
 
-def create_app(settings=None, llm=None, store=None, voice_embedder=None):
+def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=None):
     settings = settings or Settings()
     store = store or Store(settings.db_path)
     if llm is None:
         from .llm import ClaudeLLM
         llm = ClaudeLLM(settings)
-    agent = Agent(store, settings, llm)
+    if llm_cn is None and os.environ.get('DASHSCOPE_API_KEY'):
+        from .qwen import QwenLLM
+        llm_cn = QwenLLM(settings)                   # 中国的用户用千问 Max（见 qwen.py）
+    agent = Agent(store, settings, llm, llm_cn)
     if voice_embedder is None and settings.voiceprint_model and os.path.exists(settings.voiceprint_model):
         voice_embedder = voiceprint.SherpaEmbedder(settings.voiceprint_model)
     voices = voiceprint.Voiceprints(store, voice_embedder, settings.voiceprint_threshold)
@@ -222,7 +226,9 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None):
 
     @app.post('/v1/users', dependencies=[Depends(auth)])
     def new_user(body: NewUser):
-        return {'id': store.create_user(body.name, settings)}
+        if body.region not in (None, 'cn', 'intl'):
+            raise HTTPException(400, 'region 只能是 cn 或 intl')
+        return {'id': store.create_user(body.name, settings, region=body.region)}
 
     @app.get('/v1/users/{uid}', dependencies=[Depends(user_auth)])
     def get_user(uid: str):

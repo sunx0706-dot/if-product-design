@@ -24,8 +24,19 @@ class Settings:
     price_cache_read_per_mtok: float = field(default_factory=lambda: _env('EVE_PRICE_CACHE_READ', 0.20))   # Opus 5.5：缓存读 $0.20 / 百万
     usd_to_cny: float = field(default_factory=lambda: _env('EVE_USD_TO_CNY', 7.2))
     markup: float = field(default_factory=lambda: _env('EVE_MARKUP', 1.2))
-    # 新用户默认规则（App 里能改）
+    # 用户在哪：cn = 中国（用千问 Max），intl = 海外（用 Claude Opus 5.5）。新用户默认哪个
+    default_region: str = field(default_factory=lambda: _env('EVE_DEFAULT_REGION', 'cn'))
+    # 千问（qwen.py）：阿里云百炼，北京。价钱是元 / 百万 token，按输入长度分档（≤32K 一档，32K–128K 一档）
+    qwen_model: str = field(default_factory=lambda: _env('EVE_QWEN_MODEL', 'qwen3-max'))
+    qwen_base_url: str = field(default_factory=lambda: _env('EVE_QWEN_BASE_URL', 'https://dashscope.aliyuncs.com/compatible-mode/v1'))
+    qwen_price_in: float = field(default_factory=lambda: _env('EVE_QWEN_PRICE_IN', 2.5))
+    qwen_price_out: float = field(default_factory=lambda: _env('EVE_QWEN_PRICE_OUT', 10.0))
+    qwen_price_cached: float = field(default_factory=lambda: _env('EVE_QWEN_PRICE_CACHED', 0.5))
+    qwen_price_in_32k: float = field(default_factory=lambda: _env('EVE_QWEN_PRICE_IN_32K', 4.0))
+    qwen_price_out_32k: float = field(default_factory=lambda: _env('EVE_QWEN_PRICE_OUT_32K', 16.0))
+    # 新用户默认规则（App 里能改）。月上限按地区：中国千问 Max 一般用法约 ¥9 / 月，海外 Opus 5.5 约 ¥127 / 月
     default_monthly_cap_fen: int = field(default_factory=lambda: _env('EVE_MONTHLY_CAP_FEN', 8000))
+    default_monthly_cap_fen_intl: int = field(default_factory=lambda: _env('EVE_MONTHLY_CAP_FEN_INTL', 20000))
     default_auto_topup_below_fen: int = field(default_factory=lambda: _env('EVE_AUTO_TOPUP_BELOW_FEN', 1000))
     default_auto_topup_amount_fen: int = field(default_factory=lambda: _env('EVE_AUTO_TOPUP_AMOUNT_FEN', 3000))
     timezone: str = field(default_factory=lambda: _env('EVE_TZ', 'Asia/Shanghai'))

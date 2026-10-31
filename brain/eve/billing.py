@@ -8,6 +8,8 @@ class OutOfBalance(Exception):
 
 def cost_fen(settings, usage):
     """把一次调用的 token 用量换算成人民币「分」（向上取整，至少 1 分）。"""
+    if getattr(usage, 'provider', None) == 'qwen':
+        return _qwen_fen(settings, usage)
     # 缓存写：留 1 小时的按输入价 × 2 算（人设那段），留 5 分钟的 × 1.25；分不清时按 × 2 算
     cc = getattr(usage, 'cache_creation', None)
     w1h = (getattr(cc, 'ephemeral_1h_input_tokens', None) if cc else None)
@@ -20,6 +22,19 @@ def cost_fen(settings, usage):
     usd = tokens_in / 1e6 * settings.price_in_per_mtok + reads / 1e6 * settings.price_cache_read_per_mtok \
         + tokens_out / 1e6 * settings.price_out_per_mtok
     return max(1, math.ceil(usd * settings.usd_to_cny * settings.markup * 100))
+
+
+def _qwen_fen(settings, usage):
+    """千问按人民币算：输入长度 ≤ 32K 一个价，超过贵一档；缓存命中按命中价"""
+    fresh = getattr(usage, 'input_tokens', 0) or 0
+    cached = getattr(usage, 'cache_read_input_tokens', 0) or 0
+    out = getattr(usage, 'output_tokens', 0) or 0
+    long = fresh + cached > 32_000
+    pin = settings.qwen_price_in_32k if long else settings.qwen_price_in
+    pout = settings.qwen_price_out_32k if long else settings.qwen_price_out
+    pcached = pin * settings.qwen_price_cached / settings.qwen_price_in
+    cny = fresh / 1e6 * pin + cached / 1e6 * pcached + out / 1e6 * pout
+    return max(1, math.ceil(cny * settings.markup * 100))
 
 
 def ensure_can_spend(store, uid, charge=None):

@@ -30,7 +30,8 @@
 cd brain
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-export ANTHROPIC_API_KEY=你的密钥
+export ANTHROPIC_API_KEY=你的密钥          # 海外用户（Claude）
+export DASHSCOPE_API_KEY=百炼的密钥        # 中国用户（千问 Max）
 python -m eve.cli
 ```
 
@@ -115,22 +116,25 @@ python3 brain/xiaozhi-server/patch_emotions.py /path/to/xiaozhi-esp32-server
 
 模型因安全原因拒答时，会自动换一个合适的模型接着回答（服务端兜底，已默认打开）。
 
-## 每家每天大概花多少钱（估算，`cost_estimate.py`）
+## 用哪个模型、每家每天大概花多少钱
 
-按 2026-10 的价钱（Opus 5.5：输入 $4、输出 $20、缓存读 $0.20 每百万 token），一句话约要：工具说明 + 人设约 5 千 token（缓存着），
-时间和记忆约 350，之前说过的话平均约 1,500，回答加思考约 280；三句里大概有一句要用工具、多调一次模型。含 1.2 倍服务费：
+**中国的用户用通义千问 Max（`qwen3-max`），海外的用户用 Claude Opus 5.5。** 每个用户建的时候定地区：`POST /v1/users` 带 `region`
+（`cn` / `intl`，不填按 `EVE_DEFAULT_REGION`，默认 `cn`）。千问走阿里云百炼的 OpenAI 兼容接口（`eve/qwen.py`），要设 `DASHSCOPE_API_KEY`；
+没设时中国用户也用 Claude。对话、工具、记忆、计费都是同一套，`qwen.py` 每次把格式翻过去、翻回来。
 
-| 用得多少 | Opus 5.5（现在默认） | Sonnet 5.5 | Haiku 5.5 |
-| --- | --- | --- | --- |
-| 少用：每天 10 句 | 约 ¥1.4 / 天，¥42 / 月 | ¥0.8 / 天，¥23 / 月 | ¥0.04 / 天，¥1 / 月 |
-| 一般：每天 30 句 | 约 ¥4.2 / 天，**¥127 / 月** | ¥2.3 / 天，¥70 / 月 | ¥0.12 / 天，¥4 / 月 |
-| 多用：每天 80 句 | 约 ¥10.5 / 天，¥314 / 月 | ¥5.9 / 天，¥175 / 月 | ¥0.29 / 天，¥9 / 月 |
+估算（`cost_estimate.py`，一句话约：工具说明 + 人设 5 千 token、时间和记忆 350、之前说的话平均 1,500；三句里一句要用工具）。含 1.2 倍服务费：
 
-（这是已经做了两处省钱之后的：对话历史也缓存、不变的人设缓存留 1 小时。改之前「一般」用 Opus 5.5 要 ¥218 / 月。）
+| 用得多少 | 中国：千问 Max | 海外：Claude Opus 5.5 |
+| --- | --- | --- |
+| 少用：每天 10 句 | 约 ¥3 / 月 | 约 ¥42 / 月 |
+| 一般：每天 30 句 | 约 **¥9 / 月** | 约 **¥127 / 月** |
+| 多用：每天 80 句 | 约 ¥23 / 月 | 约 ¥314 / 月 |
 
-**要你决定的**：默认月上限是 ¥80（`EVE_MONTHLY_CAP_FEN`），用 Opus 5.5「一般」用法大约 19 天就到上限、伊芙会停下来不回答。
-可以：调高默认上限；或者换成 Sonnet 5.5（`EVE_MODEL=claude-sonnet-5-5`，约便宜一半，聊天、办小事够用）；
-或者以后做「简单的话用便宜的模型、办事用好的模型」。上线以后用 `python -m eve.report` 看真实的花费，再把这张表换掉。
+千问便宜这么多：单价低（北京，32K 以内输入 2.5 元、输出 10 元每百万 token，缓存命中按 20%），而且千问 Max 不思考，每句只出约 80 token；
+Opus 5.5 的思考关不掉，每句约 280 token（已经做了两处省钱：对话历史也缓存、人设缓存留 1 小时）。
+
+默认月上限按地区：中国 ¥80（`EVE_MONTHLY_CAP_FEN`），海外 ¥200（`EVE_MONTHLY_CAP_FEN_INTL`），一般用法都用不到上限。
+价钱都能用环境变量改（`eve/config.py`）。上线以后用 `python -m eve.report` 看真实的花费，再把这张表换掉。
 
 ## 正式给人用之前（安全）
 

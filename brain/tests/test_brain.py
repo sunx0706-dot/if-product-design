@@ -867,3 +867,59 @@ def test_cost_cache_pricing():
     split = SimpleNamespace(input_tokens=0, output_tokens=0, cache_read_input_tokens=0, cache_creation_input_tokens=2_000_000,
                             cache_creation=SimpleNamespace(ephemeral_1h_input_tokens=1_000_000, ephemeral_5m_input_tokens=1_000_000))
     assert billing.cost_fen(s, split) == math.ceil((4.0 * 2 + 4.0 * 1.25) * 7.2 * 1.2 * 100)   # 1 小时写 ×2、5 分钟写 ×1.25
+
+
+def test_qwen_for_china_claude_for_intl(tmp_path, monkeypatch):
+    import httpx
+    from eve.qwen import QwenLLM
+    monkeypatch.setenv('DASHSCOPE_API_KEY', 'sk-test')
+    sent = []
+
+    def bailian(request):                 # 假的百炼：第一次要调工具，拿到结果后回一句话
+        body = _json.loads(request.content)
+        sent.append(body)
+        assert request.headers['authorization'] == 'Bearer sk-test' and body['model'] == 'qwen3-max'
+        if not any(m['role'] == 'tool' for m in body['messages']):
+            msg = {'role': 'assistant', 'content': None, 'tool_calls': [{'id': 'call_1', 'type': 'function', 'function': {
+                'name': 'note_add', 'arguments': '{"text": "买创可贴"}'}}]}
+            return httpx.Response(200, json={'choices': [{'message': msg, 'finish_reason': 'tool_calls'}],
+                                             'usage': {'prompt_tokens': 6000, 'completion_tokens': 30, 'prompt_tokens_details': {'cached_tokens': 5000}}})
+        return httpx.Response(200, json={'choices': [{'message': {'role': 'assistant', 'content': '[happy] 记下了。'}, 'finish_reason': 'stop'}],
+                                         'usage': {'prompt_tokens': 6100, 'completion_tokens': 20}})
+
+    settings = Settings(db_path=str(tmp_path / 'q.db'))
+    store = Store(settings.db_path)
+    claude = FakeLLM([text('[happy] Hi there.')])
+    qwen = QwenLLM(settings, client=httpx.Client(transport=httpx.MockTransport(bailian)))
+    agent = Agent(store, settings, claude, qwen)
+    cn = store.create_user('小林', settings, region='cn')
+    intl = store.create_user('Lin', settings, region='intl')
+    assert store.user(cn)['monthly_cap_fen'] == 8000 and store.user(intl)['monthly_cap_fen'] == 20000
+    for u in (cn, intl):
+        store.add_ledger(u, 'topup', 1000, '测试')
+
+    out = agent.handle(cn, '提醒我买创可贴')
+    assert out['reply'] == '记下了。' and out['face'] == 'happy' and len(claude.calls) == 0
+    assert any('买创可贴' in n['text'] for n in store.notes(cn))                       # 工具真的执行了
+    first, second = sent
+    assert first['messages'][0]['role'] == 'system' and '伊芙' in first['messages'][0]['content']
+    assert any(t['function']['name'] == 'note_add' for t in first['tools'])
+    tool_msg = next(m for m in second['messages'] if m['role'] == 'tool')               # 工具结果紧跟在调用后面
+    i = second['messages'].index(tool_msg)
+    assert second['messages'][i - 1]['tool_calls'][0]['id'] == 'call_1' == tool_msg['tool_call_id']
+    # 千问按人民币算：1000 新输入 + 5000 缓存（2.5 元的 20%）+ 30 输出；第二次 6100 输入 + 20 输出；× 1.2
+    c1 = math.ceil((1000 * 2.5 + 5000 * 0.5 + 30 * 10) / 1e6 * 1.2 * 100)
+    c2 = math.ceil((6100 * 2.5 + 20 * 10) / 1e6 * 1.2 * 100)
+    assert out['cost_fen'] == c1 + c2
+
+    assert agent.handle(intl, 'hello')['reply'] == 'Hi there.' and len(claude.calls) == 1   # 海外用 Claude
+
+
+def test_qwen_content_filter_is_refusal():
+    import httpx
+    from eve.qwen import QwenLLM, from_openai
+    r = from_openai({'choices': [{'message': {'content': ''}, 'finish_reason': 'content_filter'}], 'usage': {}})
+    assert r.stop_reason == 'refusal'
+    blocked = httpx.MockTransport(lambda req: httpx.Response(400, json={'code': 'data_inspection_failed', 'message': 'x'}))
+    resp = QwenLLM(Settings(), client=httpx.Client(transport=blocked)).create('人设', [{'role': 'user', 'content': [{'type': 'text', 'text': 'x'}]}], [])
+    assert resp.stop_reason == 'refusal' and resp.usage.provider == 'qwen'
