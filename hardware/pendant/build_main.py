@@ -107,21 +107,23 @@ class MainBuilder(Builder):
 
 
 def box_of(fp):
-    """元件外框：用封装里画的「占地框」（courtyard），没有就用焊盘的外框。"""
+    """元件外框：封装里画的「占地框」（courtyard）和所有焊盘外扩 0.2 mm，取两者合起来的范围。
+    只用占地框不够：USB-C 插座的金属固定脚（穿板的焊盘）在占地框外面，上一版小电容就压在了固定脚上。"""
+    xs, ys = [], []
+    for p in fp.Pads():
+        bb = p.GetBoundingBox()
+        xs += [pcbnew.ToMM(bb.GetLeft()) - 0.2, pcbnew.ToMM(bb.GetRight()) + 0.2]
+        ys += [pcbnew.ToMM(bb.GetTop()) - 0.2, pcbnew.ToMM(bb.GetBottom()) + 0.2]
     try:
         fp.BuildCourtyardCaches()
         cy = fp.GetCourtyard(pcbnew.F_CrtYd)
         if cy.OutlineCount():
             bb = cy.BBox()
-            return [pcbnew.ToMM(v) for v in (bb.GetLeft(), bb.GetTop(), bb.GetRight(), bb.GetBottom())]
+            xs += [pcbnew.ToMM(bb.GetLeft()), pcbnew.ToMM(bb.GetRight())]
+            ys += [pcbnew.ToMM(bb.GetTop()), pcbnew.ToMM(bb.GetBottom())]
     except (AttributeError, TypeError):
         pass
-    xs, ys = [], []
-    for p in fp.Pads():
-        bb = p.GetBoundingBox()
-        xs += [bb.GetLeft(), bb.GetRight()]
-        ys += [bb.GetTop(), bb.GetBottom()]
-    return [pcbnew.ToMM(min(xs)) - 0.2, pcbnew.ToMM(min(ys)) - 0.2, pcbnew.ToMM(max(xs)) + 0.2, pcbnew.ToMM(max(ys)) + 0.2]
+    return [min(xs), min(ys), max(xs), max(ys)]
 
 
 def overlap(a, b, gap=0.0):
@@ -261,12 +263,15 @@ def s3_support(B, u):
 
 
 # ---------------- 电源 ----------------
-def power(B):
-    # USB-C（只充电、下载程序）：开口朝下边
+def usb_c(B):
+    # USB-C（充电、下载程序、接耳机）：开口朝下边。位置是固定的，要在自动摆的元件之前放（上一版放晚了，小电容压在了它的固定脚上）
     B.put('Connector_USB', 'USB_C_Receptacle_HRO_TYPE-C-31-M-12', 'J1', 'USB-C', 0.0, CHORD_Y - 4.17 + 0.6, 0,
           {'A4': 'VBUS', 'A9': 'VBUS', 'B4': 'VBUS', 'B9': 'VBUS', 'A1': 'GND', 'A12': 'GND', 'B1': 'GND', 'B12': 'GND',
            'S1': 'GND', 'A5': 'CC1', 'B5': 'CC2', 'A6': 'USB_DP', 'B6': 'USB_DP', 'A7': 'USB_DM', 'B7': 'USB_DM'},
           'C165948', 'TYPE-C-31-M-12')
+
+
+def power(B):
     # USB-C 口两用：插充电器 → 充电（这块板当「被供电的一方」）；插 USB-C 数字耳机 → 挂坠给耳机供电、当主机放声音。
     # TUSB320 自动判断插的是什么（取代原来 CC 上两个 5.1k 下拉；电池完全没电时先用无线充充一会儿，或者它没电时 CC 也是下拉，见 README）。
     # ID 脚（开漏，S3 内部上拉）：插的是耳机（要我们供电）时拉低 → S3 的 GPIO17 读到，打开 OTG_EN（GPIO18）。
@@ -481,7 +486,7 @@ def keepouts(B):
     ax, fy = pin_xy(ant, '1')
     cx, cy = pin_xy(B.b.FindFootprintByReference('C14'), '1')
     w = 0.35
-    eye.keepout(B, [(-R - 1, -ANT_KEEP_Y), (ANT_KEEP_X, -ANT_KEEP_Y), (ANT_KEEP_X, fy - w), (ax + 0.3, fy - w), (ax + 0.3, fy + w),
+    eye.keepout(B, [(-R - 1, -ANT_KEEP_Y), (ANT_KEEP_X, -ANT_KEEP_Y), (ANT_KEEP_X, fy - w), (ax - 0.8, fy - w), (ax - 0.8, fy + w),
                     (ANT_KEEP_X, fy + w), (ANT_KEEP_X, ANT_KEEP_Y), (-R - 1, ANT_KEEP_Y)], copper=True)
     B.track([(cx, cy), (ANT_KEEP_X + 0.4, fy), (ax, fy)], 'RF_ANT', 0.25)
     # 板边 0.5 mm 不走线
@@ -595,7 +600,8 @@ def main():
     edge(B)
     u = s3(B)
     s3_support(B, u)
-    ui(B)                    # 位置固定的（按键、麦克风）先放，自动摆的再绕开它们
+    ui(B)                    # 位置固定的（按键、USB-C、麦克风）先放，自动摆的再绕开它们
+    usb_c(B)
     audio(B)
     # 其余几块的摆放顺序（板子很挤，顺序不同结果不同；这个顺序是试出来能全部放下的）
     groups = {'wire_pads': wire_pads, 'qi_rx': qi_rx, 'led_power': led_power, 'power': power, 'sensors': sensors}
