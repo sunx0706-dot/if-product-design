@@ -10,7 +10,7 @@ import { backgroundLocationOn, setBackgroundLocation } from '../background';
 import { C, yuan } from '../theme';
 import { Glass, Hint, Page, Row, Toggle } from '../ui';
 
-export type Sub = 'actions' | 'memories' | 'devices' | 'phones' | 'voices';
+export type Sub = 'actions' | 'memories' | 'devices' | 'phones' | 'voices' | 'home_assistant' | 'caldav' | 'imap';
 
 export default function Settings({ status, open, logout, session }: {
   status: Status | null; open: (p: Sub) => void; logout: () => void; session: Session;
@@ -55,6 +55,13 @@ export default function Settings({ status, open, logout, session }: {
         <Row title="挂坠" detail={status?.pendant.battery != null ? `${status.pendant.battery}%${status.pendant.docked ? ' · 充电中' : ''}` : '还没连上'} />
         <Row title="设备钥匙" onPress={() => open('devices')} last />
       </Glass>
+
+      <Glass>
+        <Row title="智能家居（Home Assistant）" onPress={() => open('home_assistant')} />
+        <Row title="日历" onPress={() => open('caldav')} />
+        <Row title="邮箱" onPress={() => open('imap')} last />
+      </Glass>
+      <Hint>接上以后，「开客厅灯」「明天有什么安排」「有新邮件吗」就是你真实的设备、日历和邮件。</Hint>
 
       <Glass>
         <Row title="用手机的定位" right={<Toggle value={loc} onChange={toggleLoc} />} last />

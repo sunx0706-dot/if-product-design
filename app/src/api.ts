@@ -21,6 +21,7 @@ export type Memory = { id: string; category: string; text: string; created: numb
 export type LedgerRow = { id: string; kind: string; amount_fen: number; note: string; created: number };
 export type DeviceKey = { device: string; created: number; tail: string };
 export type Voiceprint = { id: string; name: string; role: 'owner' | 'family'; role_name: string; created: number };
+export type Integration = { kind: 'home_assistant' | 'caldav' | 'imap'; created: number };
 export type AppToken = { id: string; name: string; created: number; last_used: number | null };
 export type PhoneTask = { id: string; kind: string; payload: { to: string; channel: string; text: string } };
 
@@ -80,6 +81,9 @@ export function api(s: Session) {
     revokeDevice: (device: string) => send('DELETE', `/device_keys/${encodeURIComponent(device)}`),
     voiceprints: () => get<Voiceprint[]>('/voiceprints'),
     deleteVoiceprint: (vid: string) => send('DELETE', `/voiceprints/${vid}`),
+    integrations: () => get<Integration[]>('/integrations'),
+    connect: (kind: Integration['kind'], body: Record<string, string>) => send<{ ok: boolean }>('PUT', `/integrations/${kind}`, body),
+    disconnect: (kind: Integration['kind']) => send('DELETE', `/integrations/${kind}`),
     appTokens: () => get<AppToken[]>('/app_tokens'),
     revokeApp: (tid: string) => send('DELETE', `/app_tokens/${tid}`),
     location: (lat: number, lon: number) => send<{ fired: unknown }>('POST', '/location', { lat, lon, coord: 'wgs84' }),

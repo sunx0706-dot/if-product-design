@@ -10,6 +10,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { api as makeApi, ApiError, type PhoneTask, type Status } from './src/api';
 import * as Forward from './modules/eve-notifications';
 import { notifyNewPending } from './src/background';
+import Connect from './src/screens/Connect';
 import Home from './src/screens/Home';
 import { Actions, Devices, Memories, Phones, Voices } from './src/screens/Lists';
 import Pair from './src/screens/Pair';
@@ -87,6 +88,7 @@ function Main({ session, logout }: { session: Session; logout: () => void }) {
   else if (sub === 'devices') page = <Devices api={api} onBack={() => setSub(null)} />;
   else if (sub === 'phones') page = <Phones api={api} onBack={() => setSub(null)} />;
   else if (sub === 'voices') page = <Voices api={api} onBack={() => setSub(null)} />;
+  else if (sub === 'home_assistant' || sub === 'caldav' || sub === 'imap') page = <Connect api={api} kind={sub} onBack={() => setSub(null)} />;
   else if (tab === 'wallet') page = <Wallet api={api} onChanged={refresh} />;
   else if (tab === 'settings') page = <Settings status={status} open={setSub} logout={logout} session={session} />;
   else page = <Home api={api} status={status} tasks={tasks} refresh={refresh}

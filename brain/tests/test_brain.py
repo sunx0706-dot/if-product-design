@@ -979,3 +979,94 @@ def test_home_assistant(tmp_path, monkeypatch):
         tools.execute(store, uid, tools.OWNER, 'home_control', {'device_id': 'light.nope', 'action': 'on'})
     assert c.delete(f'/v1/users/{uid}/integrations/home_assistant', headers=h).json()['ok']
     assert 'living_light' in tools.execute(store, uid, tools.OWNER, 'home_list', {})             # 断开后回到演示设备
+
+
+def test_caldav_calendar(tmp_path, monkeypatch):
+    import httpx
+    from eve import calendar_sync, integrations
+    monkeypatch.setenv('EVE_TZ', 'Asia/Shanghai')
+    stored = {'/cal/home/work/e1.ics': ('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:e1\r\nSUMMARY:牙医\\, 复查\r\n'
+                                        'DTSTART:20261102T070000Z\r\nDTEND:20261102T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'),
+              '/cal/home/work/e2.ics': ('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:e2\r\nSUMMARY:和妈妈吃饭\r\n'
+                                        'DTSTART;TZID=Asia/Shanghai:20261102T183000\r\nDTEND;TZID=Asia/Shanghai:20261102T200000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n')}
+    ms = 'xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"'
+
+    def server(req):                                  # 假的 iCloud：账号 → 日历主目录 → 日历
+        if req.headers.get('authorization') != 'Basic ' + __import__('base64').b64encode(b'lin@icloud.com:app-pass').decode():
+            return httpx.Response(401)
+        p = req.url.path
+        if req.method == 'PROPFIND' and p == '/':
+            return httpx.Response(207, text=f'<d:multistatus {ms}><d:response><d:href>/</d:href><d:propstat><d:prop><d:current-user-principal><d:href>/123/principal/</d:href></d:current-user-principal></d:prop></d:propstat></d:response></d:multistatus>')
+        if req.method == 'PROPFIND' and p == '/123/principal/':
+            return httpx.Response(207, text=f'<d:multistatus {ms}><d:response><d:href>{p}</d:href><d:propstat><d:prop><c:calendar-home-set><d:href>/cal/home/</d:href></c:calendar-home-set></d:prop></d:propstat></d:response></d:multistatus>')
+        if req.method == 'PROPFIND' and p == '/cal/home/':
+            return httpx.Response(207, text=(f'<d:multistatus {ms}>'
+                '<d:response><d:href>/cal/home/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>'
+                '<d:response><d:href>/cal/home/todo/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><c:calendar/></d:resourcetype><c:supported-calendar-component-set><c:comp name="VTODO"/></c:supported-calendar-component-set></d:prop></d:propstat></d:response>'
+                '<d:response><d:href>/cal/home/work/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><c:calendar/></d:resourcetype><c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set></d:prop></d:propstat></d:response>'
+                '</d:multistatus>'))
+        if req.method == 'REPORT':
+            assert 'start="20261101T160000Z" end="20261102T160000Z"' in req.content.decode()   # 北京时间这一整天
+            rs = ''.join(f'<d:response><d:href>{h}</d:href><d:propstat><d:prop><c:calendar-data>{body}</c:calendar-data></d:prop></d:propstat></d:response>' for h, body in stored.items())
+            return httpx.Response(207, text=f'<d:multistatus {ms}>{rs}</d:multistatus>')
+        if req.method == 'PUT':
+            stored[p] = req.content.decode()
+            return httpx.Response(201)
+        if req.method == 'DELETE':
+            stored.pop(p)
+            return httpx.Response(204)
+        return httpx.Response(405)
+    monkeypatch.setattr(calendar_sync, 'TRANSPORT', httpx.MockTransport(server))
+    store = Store(str(tmp_path / 'c.db'))
+    uid = store.create_user('小林', Settings())
+    with pytest.raises(integrations.IntegrationError, match='App 专用密码'):
+        integrations.check('caldav', {'url': 'https://caldav.icloud.com', 'username': 'lin@icloud.com', 'password': 'login-pass'})
+    cfg = integrations.check('caldav', {'url': 'https://caldav.icloud.com', 'username': 'lin@icloud.com', 'password': 'app-pass'})
+    assert cfg['calendar'] == 'https://caldav.icloud.com/cal/home/work/'          # 跳过只放待办的那个
+    store.set_integration(uid, 'caldav', cfg)
+    evs = _json.loads(tools.execute(store, uid, tools.OWNER, 'calendar_list', {'date': '2026-11-02'}))
+    assert evs == [{'title': '牙医, 复查', 'start': '2026-11-02T15:00', 'end': '2026-11-02T16:00'},       # UTC 7 点 = 北京 15 点
+                   {'title': '和妈妈吃饭', 'start': '2026-11-02T18:30', 'end': '2026-11-02T20:00'}]
+    assert '日历' in tools.execute(store, uid, tools.OWNER, 'calendar_add', {'title': '交报销单', 'start': '2026-11-03T10:00', 'end': '2026-11-03T10:30'})
+    new = [k for k in stored if k.startswith('/cal/home/work/') and k not in ('/cal/home/work/e1.ics', '/cal/home/work/e2.ics')]
+    assert len(new) == 1 and 'SUMMARY:交报销单' in stored[new[0]] and 'DTSTART:20261103T020000Z' in stored[new[0]]
+    tools.undo(store, uid, next(a for a in store.actions(uid) if '交报销单' in a['text']))       # 撤销：从日历里删掉
+    assert new[0] not in stored
+
+
+def test_imap_mail(tmp_path, monkeypatch):
+    from eve import mail
+    raw1 = ('From: =?utf-8?b?5byg5oC7?= <zhang@corp.com>\r\nSubject: =?utf-8?b?5ZGo5Zub5byA5Lya?=\r\nDate: Fri, 30 Oct 2026 09:00:00 +0800\r\n'
+            'Content-Type: text/plain; charset=utf-8\r\n\r\n周四下午三点在 3 楼会议室开会，带上方案。').encode()
+
+    class FakeIMAP:
+        def __init__(self, host, port):
+            assert host == 'imap.qq.com' and port == 993
+            self.readonly = None
+        def login(self, u, p):
+            if p != 'auth-code':
+                raise mail.imaplib.IMAP4.error('LOGIN failed: authentication error')
+        def select(self, box, readonly=False):
+            self.readonly = readonly
+        def search(self, charset, crit):
+            assert crit == 'UNSEEN'
+            return 'OK', [b'7']
+        def fetch(self, mid, what):
+            assert 'PEEK' in what and self.readonly                  # 只读，不标已读
+            return 'OK', [(b'7 (BODY[] {100}', raw1)]
+        def logout(self):
+            pass
+    monkeypatch.setattr(mail, 'IMAP', FakeIMAP)
+    store = Store(str(tmp_path / 'm.db'))
+    uid = store.create_user('小林', Settings())
+    with pytest.raises(tools.ToolError, match='还没接邮箱'):
+        tools.execute(store, uid, tools.OWNER, 'email_unread', {})
+    from eve import integrations
+    with pytest.raises(integrations.IntegrationError, match='授权码'):
+        integrations.check('imap', {'host': 'imap.qq.com', 'username': 'lin@qq.com', 'password': 'login-pass'})
+    store.set_integration(uid, 'imap', integrations.check('imap', {'host': 'imap.qq.com', 'username': 'lin@qq.com', 'password': 'auth-code'}))
+    lst = _json.loads(tools.execute(store, uid, tools.OWNER, 'email_unread', {}))
+    assert lst == [{'id': '7', 'from': '张总', 'subject': '周四开会', 'date': 'Fri, 30 Oct 2026 09:00:00 +0800'}]
+    assert '3 楼会议室' in _json.loads(tools.execute(store, uid, tools.OWNER, 'email_read', {'id': '7'}))['text']
+    with pytest.raises(tools.ToolError):
+        tools.execute(store, uid, tools.FAMILY, 'email_unread', {})                         # 家人看不了主人的邮件

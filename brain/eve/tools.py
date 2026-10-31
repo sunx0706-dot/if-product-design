@@ -7,7 +7,7 @@
 """
 import json
 
-from . import home, homeassistant, music, outdoor, voiceprint
+from . import calendar_sync, home, homeassistant, mail, music, outdoor, voiceprint
 from .store import new_id
 
 OWNER, FAMILY, GUEST = 'owner', 'family', 'guest'
@@ -69,6 +69,16 @@ TOOLS = [
             'item': {'type': 'string', 'description': '买的是什么，带上日期、数量等关键信息'},
             'amount_yuan': {'type': 'number'},
             'note': {'type': 'string', 'description': '可选：退改规则等主人该知道的事'}}},
+    },
+    {
+        'name': 'email_unread',
+        'description': '看主人邮箱里没读的邮件（谁发的、标题）。主人问「有新邮件吗」时用。只看不动：不会标成已读。',
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'properties': {}},
+    },
+    {
+        'name': 'email_read',
+        'description': '读一封邮件的内容（email_unread 给的编号）。念的时候挑重点、说短一点；有让主人做的事，问要不要记下来。',
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['id'], 'properties': {'id': {'type': 'string'}}},
     },
     {
         'name': 'messages_unread',
@@ -190,6 +200,11 @@ def execute(store, uid, role, name, inp):
         code = store.new_pair_code(uid)
         return f'配对码 {" ".join(code)}，5 分钟内有效、只能用一次。念给主人，请主人在手机 App 里输入。'
 
+    if name in ('calendar_list', 'calendar_add') and store.integration(uid, 'caldav'):
+        return _caldav(store, uid, name, inp)
+    if name in ('email_unread', 'email_read'):
+        return _email(store, uid, name, inp)
+
     if name == 'calendar_list':
         _need(inp, 'date')
         evs = store.events(uid, inp['date'])
@@ -287,6 +302,46 @@ def execute(store, uid, role, name, inp):
                                lambda st, u, payload: st.add_phone_task(u, 'send_message', payload))
 
     raise ToolError(f'不认识的工具 {name}')
+
+
+def _tz():
+    from .config import Settings
+    return Settings().timezone
+
+
+def _caldav(store, uid, name, inp):
+    """主人接了自己的日历（iCloud、QQ 邮箱…）：查、加都在那里，手机上马上能看到"""
+    cfg = store.integration(uid, 'caldav')
+    cal = calendar_sync.CalDAV(cfg['url'], cfg['username'], cfg['password'], cfg.get('calendar'))
+    try:
+        if name == 'calendar_list':
+            _need(inp, 'date')
+            evs = cal.events(inp['date'], _tz())
+            return json.dumps([{k: e[k] for k in ('title', 'start', 'end')} for e in evs], ensure_ascii=False) if evs else '这天没有日程'
+        _need(inp, 'title', 'start', 'end')
+        href = cal.add(inp['title'], inp['start'], inp['end'], _tz())
+    except calendar_sync.CalError as e:
+        raise ToolError(str(e))
+    store.log_action(uid, f'加了日程：{inp["start"]} {inp["title"]}', undo={'type': 'caldav_delete', 'id': href})
+    return '已加到主人的日历里'
+
+
+def _email(store, uid, name, inp):
+    cfg = store.integration(uid, 'imap')
+    if not cfg:
+        raise ToolError('主人还没接邮箱：在手机 App「设置 → 邮箱」里填一下')
+    try:
+        box = mail.Mailbox(cfg['host'], cfg['username'], cfg['password'], cfg.get('port', 993))
+        try:
+            if name == 'email_unread':
+                msgs = box.unread()
+                return json.dumps(msgs, ensure_ascii=False) if msgs else '没有没读的邮件'
+            _need(inp, 'id')
+            return json.dumps(box.read(inp['id']), ensure_ascii=False)
+        finally:
+            box.close()
+    except mail.MailError as e:
+        raise ToolError(str(e))
 
 
 def _ha_client(store, uid):
@@ -435,6 +490,12 @@ def undo(store, uid, action):
         store.delete_event(uid, u['id'])
     elif u['type'] == 'device_state':
         store.set_device_state(uid, u['id'], u['state'])
+    elif u['type'] == 'caldav_delete':
+        cfg = store.integration(uid, 'caldav')
+        try:
+            calendar_sync.CalDAV(cfg['url'], cfg['username'], cfg['password'], cfg.get('calendar')).delete(u['id'])
+        except calendar_sync.CalError as e:
+            raise ToolError(str(e))
     elif u['type'] == 'ha_state':
         _ha_restore(store, uid, u['id'], u['state'])
     elif u['type'] == 'alarm_delete':
