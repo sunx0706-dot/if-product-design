@@ -16,7 +16,7 @@ public:
     bool Linked() const { return !url_.empty() && !user_.empty(); }
     std::vector<std::string> TakeCmds(const char* target);          // 每条命令一个 JSON 字符串；网络不通返回空
     bool PostInbox(const std::string& app, const std::string& sender, const std::string& text);
-    bool PostPendantState(bool docked, bool earphone);              // 挂坠：在不在底座上、插没插耳机
+    bool PostPendantState(bool docked, bool earphone, int battery); // 挂坠：在不在底座上、插没插耳机、电量（%）
 
 private:
     std::string url_, token_, user_;

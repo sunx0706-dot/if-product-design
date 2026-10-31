@@ -96,6 +96,11 @@ def create_app(settings=None, llm=None, store=None):
         if not key.startswith('at_') or store.app_token_user(key) != uid:
             raise HTTPException(401, '需要正确的 EVE_TOKEN 或这个用户的 App 钥匙')
 
+    def device_or_app_auth(uid: str, authorization: str | None = Header(default=None)):
+        # 转通知：挂坠（设备钥匙）和安卓手机 App（App 钥匙）都会来
+        key = (authorization or '').removeprefix('Bearer ')
+        return (user_auth if key.startswith('at_') else device_auth)(uid, authorization)
+
     pair_fails = []                       # 配对码输错的时间：5 分钟里错 20 次就先停 5 分钟（防猜）
 
     def user_or_404(uid):
@@ -173,7 +178,7 @@ def create_app(settings=None, llm=None, store=None):
         return {'ok': True}
 
     # 手机 App / 挂坠把收到的微信、短信通知转过来（iPhone 经蓝牙通知通道，安卓读通知）
-    @app.post('/v1/users/{uid}/inbox', dependencies=[Depends(device_auth)])
+    @app.post('/v1/users/{uid}/inbox', dependencies=[Depends(device_or_app_auth)])
     def inbox_add(uid: str, body: InboxIn):
         user_or_404(uid)
         return {'id': store.add_inbox(uid, body.app, body.sender, body.text, body.at)}
@@ -189,6 +194,23 @@ def create_app(settings=None, llm=None, store=None):
         user_or_404(uid)
         tool_error(tools.phone_result, store, uid, tid, body.ok, body.route, body.error)
         return {'ok': True}
+
+    # 手机 App 首页一次拿全：余额、等你确认的事、球和挂坠在不在线、挂坠电量
+    @app.get('/v1/users/{uid}/status', dependencies=[Depends(user_auth)])
+    def status(uid: str):
+        u = user_or_404(uid)
+        now = time.time()
+        seen = {t: store.kv(uid, f'poll_{t}') for t in ('sphere', 'pendant')}
+        pend = store.kv(uid, 'pendant_state') or {}
+        waiting = store.pending(uid)
+        return {
+            'name': u['name'], 'balance_fen': u['balance_fen'], 'auto_topup': bool(u['auto_topup']),
+            'month_spent_fen': store.month_spent_fen(uid), 'monthly_cap_fen': u['monthly_cap_fen'],
+            'pending': [{'id': p['id'], 'kind': p['kind'], 'summary': p['summary'], 'amount_fen': p['payload'].get('amount_fen')} for p in waiting],
+            'sphere': {'online': bool(seen['sphere']) and now - seen['sphere'] < 60},
+            'pendant': {'online': bool(seen['pendant']) and now - seen['pendant'] < 120, 'docked': pend.get('docked', False),
+                        'earphone': pend.get('earphone', False), 'battery': pend.get('battery')},
+        }
 
     @app.get('/v1/users/{uid}/memories', dependencies=[Depends(user_auth)])
     def memories(uid: str):
@@ -252,11 +274,12 @@ def create_app(settings=None, llm=None, store=None):
     class PendantStateIn(BaseModel):
         docked: bool = False
         earphone: bool = False
+        battery: int | None = None                               # 电量 %（手机 App 首页显示）
 
     @app.post('/v1/users/{uid}/pendant_state', dependencies=[Depends(device_auth)])
     def pendant_state(uid: str, body: PendantStateIn):
         user_or_404(uid)
-        store.set_kv(uid, 'pendant_state', {'docked': body.docked, 'earphone': body.earphone, 'at': time.time()})
+        store.set_kv(uid, 'pendant_state', {'docked': body.docked, 'earphone': body.earphone, 'battery': body.battery, 'at': time.time()})
         return {'ok': True}
 
     # 每台设备的钥匙：小智服务端插件第一次把大脑地址交给设备时来领一把（用总密码），设备之后只拿这把钥匙来

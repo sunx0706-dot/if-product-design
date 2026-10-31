@@ -665,3 +665,26 @@ def test_pair_code_guessing_locked(tmp_path):
     for _ in range(20):
         assert c.post('/v1/pair', json={'code': '123456'}).status_code == 400
     assert c.post('/v1/pair', json={'code': '123456'}).status_code == 429
+
+
+def test_app_status_and_inbox(tmp_path, monkeypatch):
+    monkeypatch.setenv('EVE_TOKEN', 'secret')
+    store = Store(str(tmp_path / 's.db'))
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 's.db')), llm=FakeLLM(), store=store))
+    h = {'Authorization': 'Bearer secret'}
+    uid = c.post('/v1/users', json={'name': '小林'}, headers=h).json()['id']
+    code = ''.join(ch for ch in tools.execute(store, uid, tools.OWNER, 'pair_phone', {}).split('，')[0] if ch.isdigit())
+    a = {'Authorization': f'Bearer {c.post("/v1/pair", json={"code": code}).json()["token"]}'}
+    key = c.post(f'/v1/users/{uid}/device_keys', json={'device': 'p1'}, headers=h).json()['key']
+    k = {'Authorization': f'Bearer {key}'}
+    c.get(f'/v1/users/{uid}/device_cmds?target=pendant', headers=k)
+    c.post(f'/v1/users/{uid}/pendant_state', json={'docked': False, 'earphone': True, 'battery': 64}, headers=k)
+    store.add_pending(uid, 'payment', '订酒店 ¥468', {'amount_fen': 46800})
+    st = c.get(f'/v1/users/{uid}/status', headers=a).json()
+    assert st['pendant'] == {'online': True, 'docked': False, 'earphone': True, 'battery': 64}
+    assert st['sphere']['online'] is False
+    assert st['pending'][0]['amount_fen'] == 46800
+    # 安卓 App 转通知：App 钥匙可以，挂坠的设备钥匙也可以
+    assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': '妈妈', 'text': '吃了吗'}, headers=a).status_code == 200
+    assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': '妈妈', 'text': '吃了吗'}, headers=k).status_code == 200
+    assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': 'x', 'text': 'y'}).status_code == 401

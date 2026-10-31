@@ -246,9 +246,10 @@ private:
             auto& app = Application::GetInstance();
             if (has) app.WakeWordInvoke(event);                    // 告诉大脑（夜归没回应、手机落下了）
             bool docked = false;
-            display_->WithPendant([&](pd_t* p) { docked = p->usb || p->qi; });
-            int state = (docked ? 1 : 0) | (earphone ? 2 : 0);
-            if (state != sent_state && tick % 20 == 0 && cloud_.PostPendantState(docked, earphone)) sent_state = state;   // 大脑据此决定消息要不要直接念（没网时 2 秒试一次）
+            int battery = 0;
+            display_->WithPendant([&](pd_t* p) { docked = p->usb || p->qi; battery = p->battery_pct; });
+            int state = (docked ? 1 : 0) | (earphone ? 2 : 0) | (battery / 5) << 2;   // 电量每变 5% 也报一次（手机 App 上显示）
+            if (state != sent_state && tick % 20 == 0 && cloud_.PostPendantState(docked, earphone, battery)) sent_state = state;   // 大脑据此决定消息要不要直接念（没网时 2 秒试一次）
             decltype(inbox_) out;
             { std::lock_guard<std::mutex> lock(inbox_mutex_); out.swap(inbox_); }
             for (auto& [a, who, text] : out) cloud_.PostInbox(a, who, text);

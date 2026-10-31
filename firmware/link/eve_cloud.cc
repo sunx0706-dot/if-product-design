@@ -104,10 +104,11 @@ bool EveCloud::PostInbox(const std::string& app, const std::string& sender, cons
     return status == 200;
 }
 
-bool EveCloud::PostPendantState(bool docked, bool earphone) {
+bool EveCloud::PostPendantState(bool docked, bool earphone, int battery) {
     if (!Linked()) return false;
     int status;
     Request("POST", "/v1/users/" + user_ + "/pendant_state",
-            std::string("{\"docked\":") + (docked ? "true" : "false") + ",\"earphone\":" + (earphone ? "true" : "false") + "}", &status);
+            std::string("{\"docked\":") + (docked ? "true" : "false") + ",\"earphone\":" + (earphone ? "true" : "false") +
+            ",\"battery\":" + std::to_string(battery) + "}", &status);
     return status == 200;
 }
