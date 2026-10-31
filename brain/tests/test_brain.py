@@ -1,3 +1,4 @@
+import math
 import time
 """用一个「按剧本回答」的假模型测试伊芙的大脑：不联网、不花钱。"""
 from types import SimpleNamespace
@@ -857,3 +858,12 @@ def test_errors_logged_and_daily_report(tmp_path, monkeypatch):
     assert '模型服务连不上' in rep['recent_errors'][0]['message'] and rep['recent_errors'][0]['user_id'] == uid
     assert rep['charged_fen'] == 12 and rep['active_users'] == 1
     assert c.get('/v1/admin/report').status_code == 401
+
+
+def test_cost_cache_pricing():
+    s = Settings()
+    read = SimpleNamespace(input_tokens=0, output_tokens=0, cache_read_input_tokens=1_000_000, cache_creation_input_tokens=0)
+    assert billing.cost_fen(s, read) == math.ceil(0.20 * 7.2 * 1.2 * 100)            # 缓存读按 $0.20 / 百万（Opus 5.5）
+    split = SimpleNamespace(input_tokens=0, output_tokens=0, cache_read_input_tokens=0, cache_creation_input_tokens=2_000_000,
+                            cache_creation=SimpleNamespace(ephemeral_1h_input_tokens=1_000_000, ephemeral_5m_input_tokens=1_000_000))
+    assert billing.cost_fen(s, split) == math.ceil((4.0 * 2 + 4.0 * 1.25) * 7.2 * 1.2 * 100)   # 1 小时写 ×2、5 分钟写 ×1.25

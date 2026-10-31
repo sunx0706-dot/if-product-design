@@ -15,6 +15,8 @@ class ClaudeLLM:
             system=system,
             messages=messages,
             output_config={'effort': self.settings.effort},
+            # 对话历史也缓存（自动打在最后一条消息上）：同一段对话里下一句只按缓存读的价钱算之前说过的话
+            cache_control={'type': 'ephemeral'},
             # 模型因安全原因拒答时，服务端自动换一个合适的模型接着答
             betas=['server-side-fallback-2026-07-01'],
             fallbacks='default',

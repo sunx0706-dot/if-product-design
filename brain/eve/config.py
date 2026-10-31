@@ -21,6 +21,7 @@ class Settings:
     # 计费：模型每百万 token 的美元价格 → 人民币「分」。markup 是平台服务费倍率
     price_in_per_mtok: float = field(default_factory=lambda: _env('EVE_PRICE_IN', 4.0))
     price_out_per_mtok: float = field(default_factory=lambda: _env('EVE_PRICE_OUT', 20.0))
+    price_cache_read_per_mtok: float = field(default_factory=lambda: _env('EVE_PRICE_CACHE_READ', 0.20))   # Opus 5.5：缓存读 $0.20 / 百万
     usd_to_cny: float = field(default_factory=lambda: _env('EVE_USD_TO_CNY', 7.2))
     markup: float = field(default_factory=lambda: _env('EVE_MARKUP', 1.2))
     # 新用户默认规则（App 里能改）

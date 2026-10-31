@@ -52,7 +52,8 @@ def system_prompt(store, uid, role, tz):
     dynamic = (f'现在是 {now:%Y-%m-%d %H:%M}（{"一二三四五六日"[now.weekday()]}），时区 {tz}。\n\n'
                f'关于主人你记得的事：\n{mem_text}\n\n还在等主人确认的事：\n{wait_text}\n\n刚才没发出去的消息：\n{fail_text}')
     # 固定的人设放前面并开启缓存；时间、记忆这些会变的放后面
-    return [{'type': 'text', 'text': PERSONA, 'cache_control': {'type': 'ephemeral'}}, {'type': 'text', 'text': dynamic}]
+    # 工具说明 + 人设约 5 千 token、从不变：缓存留 1 小时（家里说话是一阵一阵的，5 分钟的缓存下一阵就没了，每次都要重新写）
+    return [{'type': 'text', 'text': PERSONA, 'cache_control': {'type': 'ephemeral', 'ttl': '1h'}}, {'type': 'text', 'text': dynamic}]
 
 
 def split_face(text):

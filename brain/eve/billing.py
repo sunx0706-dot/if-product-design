@@ -8,10 +8,17 @@ class OutOfBalance(Exception):
 
 def cost_fen(settings, usage):
     """把一次调用的 token 用量换算成人民币「分」（向上取整，至少 1 分）。"""
-    tokens_in = (getattr(usage, 'input_tokens', 0) or 0) + (getattr(usage, 'cache_creation_input_tokens', 0) or 0) * 1.25 \
-        + (getattr(usage, 'cache_read_input_tokens', 0) or 0) * 0.1
+    # 缓存写：留 1 小时的按输入价 × 2 算（人设那段），留 5 分钟的 × 1.25；分不清时按 × 2 算
+    cc = getattr(usage, 'cache_creation', None)
+    w1h = (getattr(cc, 'ephemeral_1h_input_tokens', None) if cc else None)
+    w5m = (getattr(cc, 'ephemeral_5m_input_tokens', None) if cc else None)
+    if w1h is None and w5m is None:
+        w1h, w5m = (getattr(usage, 'cache_creation_input_tokens', 0) or 0), 0
+    tokens_in = (getattr(usage, 'input_tokens', 0) or 0) + (w1h or 0) * 2 + (w5m or 0) * 1.25
     tokens_out = getattr(usage, 'output_tokens', 0) or 0
-    usd = tokens_in / 1e6 * settings.price_in_per_mtok + tokens_out / 1e6 * settings.price_out_per_mtok
+    reads = getattr(usage, 'cache_read_input_tokens', 0) or 0
+    usd = tokens_in / 1e6 * settings.price_in_per_mtok + reads / 1e6 * settings.price_cache_read_per_mtok \
+        + tokens_out / 1e6 * settings.price_out_per_mtok
     return max(1, math.ceil(usd * settings.usd_to_cny * settings.markup * 100))
 
 
