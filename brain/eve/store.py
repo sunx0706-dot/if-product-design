@@ -76,6 +76,9 @@ CREATE TABLE IF NOT EXISTS errors (
 CREATE TABLE IF NOT EXISTS metrics (
   day TEXT, key TEXT, n INTEGER, PRIMARY KEY (day, key)
 );
+CREATE TABLE IF NOT EXISTS integrations (
+  user_id TEXT, kind TEXT, config TEXT, created REAL, PRIMARY KEY (user_id, kind)
+);
 CREATE TABLE IF NOT EXISTS inbox (
   id TEXT PRIMARY KEY, user_id TEXT, app TEXT, sender TEXT, text TEXT, at REAL, read INTEGER DEFAULT 0
 );
@@ -142,6 +145,20 @@ class Store:
         for f in olds[:-keep]:                                      # 只留最近 keep 份
             os.remove(os.path.join(folder, f))
         return path
+
+    # ---------- 接的外部服务（Home Assistant、日历、邮箱）：地址和密码加密存（设了 EVE_DATA_KEY 时） ----------
+    def set_integration(self, uid, kind, config):
+        self._q('INSERT OR REPLACE INTO integrations VALUES (?,?,?,?)', (uid, kind, self._seal(config), time.time()))
+
+    def integration(self, uid, kind):
+        r = self._q('SELECT config FROM integrations WHERE user_id=? AND kind=?', (uid, kind))
+        return self._unseal(r[0]['config']) if r else None
+
+    def integrations(self, uid):
+        return [{'kind': r['kind'], 'created': r['created']} for r in self._q('SELECT kind, created FROM integrations WHERE user_id=?', (uid,))]
+
+    def delete_integration(self, uid, kind):
+        return len(self._q('DELETE FROM integrations WHERE user_id=? AND kind=? RETURNING kind', (uid, kind))) > 0
 
     # ---------- 出错记录和每天的数（给「每日小结」用） ----------
     def log_error(self, place, message, detail='', uid=None):

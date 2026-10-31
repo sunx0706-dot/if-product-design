@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from . import faces as _faces
+from . import integrations as integ
 from . import music, outdoor, voiceprint
 from . import tools
 from .agent import Agent, split_face
@@ -345,6 +346,30 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
         user_or_404(uid)
         key = store.voice_key(uid, renew)
         return {'key': key, 'url': f'{str(request.base_url).rstrip("/")}/voiceprint/health?key={key}'}
+
+    # ---------- 接外部服务：Home Assistant、日历、邮箱（主人在 App 里填，加密存；接上前先试一下能不能用） ----------
+    @app.get('/v1/users/{uid}/integrations', dependencies=[Depends(user_auth)])
+    def integrations(uid: str):
+        user_or_404(uid)
+        return store.integrations(uid)
+
+    @app.put('/v1/users/{uid}/integrations/{kind}', dependencies=[Depends(user_auth)])
+    def integration_set(uid: str, kind: str, body: dict):
+        user_or_404(uid)
+        if kind not in integ.KINDS:
+            raise HTTPException(404, f'不认识 {kind}：能接的有 {"、".join(integ.KINDS)}')
+        try:
+            cfg = integ.check(kind, body)
+        except integ.IntegrationError as e:
+            raise HTTPException(400, str(e))
+        store.set_integration(uid, kind, cfg)
+        return {'ok': True, 'kind': kind}
+
+    @app.delete('/v1/users/{uid}/integrations/{kind}', dependencies=[Depends(user_auth)])
+    def integration_delete(uid: str, kind: str):
+        if not store.delete_integration(uid, kind):
+            raise HTTPException(404, '没接这个')
+        return {'ok': True}
 
     @app.get('/v1/users/{uid}/memories', dependencies=[Depends(user_auth)])
     def memories(uid: str):

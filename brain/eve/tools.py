@@ -7,7 +7,7 @@
 """
 import json
 
-from . import home, music, outdoor, voiceprint
+from . import home, homeassistant, music, outdoor, voiceprint
 from .store import new_id
 
 OWNER, FAMILY, GUEST = 'owner', 'family', 'guest'
@@ -205,6 +205,8 @@ def execute(store, uid, role, name, inp):
         store.log_action(uid, f'随口记：{inp["text"]}')
         return f'已记下（编号 {nid}）'
 
+    if name in ('home_list', 'home_control') and store.integration(uid, 'home_assistant'):
+        return _ha(store, uid, name, inp)
     if name == 'home_list':
         return json.dumps([{k: d[k] for k in ('id', 'name', 'room', 'kind', 'state')} for d in store.devices(uid)], ensure_ascii=False)
     if name == 'home_control':
@@ -285,6 +287,47 @@ def execute(store, uid, role, name, inp):
                                lambda st, u, payload: st.add_phone_task(u, 'send_message', payload))
 
     raise ToolError(f'不认识的工具 {name}')
+
+
+def _ha_client(store, uid):
+    cfg = store.integration(uid, 'home_assistant')
+    return homeassistant.HomeAssistant(cfg['url'], cfg['token'])
+
+
+def _ha(store, uid, name, inp):
+    """主人接了自己的 Home Assistant：真的开灯、调空调"""
+    ha = _ha_client(store, uid)
+    try:
+        devices = ha.devices()
+        if name == 'home_list':
+            return json.dumps(devices, ensure_ascii=False) if devices else 'Home Assistant 里没有伊芙能管的设备（灯、空调、窗帘、开关、风扇）'
+        _need(inp, 'device_id', 'action')
+        dev = next((d for d in devices if d['id'] == inp['device_id']), None)
+        if not dev:
+            raise ToolError('没有这个设备，先用 home_list 看看有哪些')
+        if inp['action'] == 'set' and 'value' not in inp:
+            raise ToolError('set 需要 value')
+        ha.control(dev['id'], inp['action'], inp.get('value'))
+    except homeassistant.HAError as e:
+        raise ToolError(str(e))
+    what = {'on': '打开', 'off': '关上'}.get(inp['action'], f'调到 {inp.get("value")}')
+    store.log_action(uid, f'{dev["name"]}：{what}', undo={'type': 'ha_state', 'id': dev['id'], 'state': dev['state']})
+    return f'{dev["name"]}已经{what}'
+
+
+def _ha_restore(store, uid, entity_id, state):
+    """撤销：把设备调回原来的样子"""
+    ha = _ha_client(store, uid)
+    try:
+        if 'open' in state:
+            ha.control(entity_id, 'set', state['open'])
+        elif not state.get('on'):
+            ha.control(entity_id, 'off')
+        else:
+            v = state.get('brightness', state.get('temp', state.get('speed')))
+            ha.control(entity_id, 'set' if v is not None else 'on', v)
+    except homeassistant.HAError as e:
+        raise ToolError(str(e))
 
 
 def _play(store, uid, track, queue):
@@ -392,6 +435,8 @@ def undo(store, uid, action):
         store.delete_event(uid, u['id'])
     elif u['type'] == 'device_state':
         store.set_device_state(uid, u['id'], u['state'])
+    elif u['type'] == 'ha_state':
+        _ha_restore(store, uid, u['id'], u['state'])
     elif u['type'] == 'alarm_delete':
         home.execute(store, uid, 'alarm_delete', {'id': u['id']}, ToolError)
     store.log_action(uid, f'撤销了：{action["text"]}')

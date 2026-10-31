@@ -923,3 +923,59 @@ def test_qwen_content_filter_is_refusal():
     blocked = httpx.MockTransport(lambda req: httpx.Response(400, json={'code': 'data_inspection_failed', 'message': 'x'}))
     resp = QwenLLM(Settings(), client=httpx.Client(transport=blocked)).create('人设', [{'role': 'user', 'content': [{'type': 'text', 'text': 'x'}]}], [])
     assert resp.stop_reason == 'refusal' and resp.usage.provider == 'qwen'
+
+
+def test_home_assistant(tmp_path, monkeypatch):
+    import httpx
+    from eve import homeassistant
+    monkeypatch.setenv('EVE_TOKEN', 'secret')
+    monkeypatch.setenv('EVE_DATA_KEY', 'k')
+    states = {'light.living': {'state': 'off', 'attributes': {'friendly_name': '客厅灯'}},
+              'climate.bedroom': {'state': 'cool', 'attributes': {'friendly_name': '卧室空调', 'temperature': 26}},
+              'sensor.temp': {'state': '23', 'attributes': {}}}
+    calls = []
+
+    def ha(req):                                        # 假的 Home Assistant
+        if req.headers['authorization'] != 'Bearer good':
+            return httpx.Response(401)
+        if req.url.path == '/api/':
+            return httpx.Response(200, json={'message': 'API running.'})
+        if req.url.path == '/api/states':
+            return httpx.Response(200, json=[{'entity_id': k, **v} for k, v in states.items()])
+        domain, service = req.url.path.split('/')[-2:]
+        data = _json.loads(req.content)
+        calls.append((domain, service, data))
+        e = states[data['entity_id']]
+        if service == 'turn_on':
+            e['state'] = 'on'
+            if 'brightness_pct' in data:
+                e['attributes']['brightness'] = round(data['brightness_pct'] * 2.55)
+        elif service == 'turn_off':
+            e['state'] = 'off'
+        elif service == 'set_temperature':
+            e['attributes']['temperature'] = data['temperature']
+        return httpx.Response(200, json=[])
+    monkeypatch.setattr(homeassistant, 'TRANSPORT', httpx.MockTransport(ha))
+    store = Store(str(tmp_path / 'h.db'))
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 'h.db')), llm=FakeLLM(), store=store))
+    h = {'Authorization': 'Bearer secret'}
+    uid = c.post('/v1/users', json={'name': '小林'}, headers=h).json()['id']
+    r = c.put(f'/v1/users/{uid}/integrations/home_assistant', json={'url': 'https://ha.example.com', 'token': 'bad'}, headers=h)
+    assert r.status_code == 400 and '令牌不对' in r.json()['detail']
+    assert c.put(f'/v1/users/{uid}/integrations/home_assistant', json={'url': 'https://ha.example.com', 'token': 'good'}, headers=h).json()['ok']
+    assert c.get(f'/v1/users/{uid}/integrations', headers=h).json()[0]['kind'] == 'home_assistant'
+    assert store._q('SELECT config FROM integrations')[0]['config'].startswith('enc:')          # 令牌加密存
+
+    devs = _json.loads(tools.execute(store, uid, tools.OWNER, 'home_list', {}))
+    assert [d['id'] for d in devs] == ['light.living', 'climate.bedroom']                        # 传感器这类不管
+    assert '客厅灯' in tools.execute(store, uid, tools.OWNER, 'home_control', {'device_id': 'light.living', 'action': 'set', 'value': 40})
+    assert calls[-1] == ('light', 'turn_on', {'entity_id': 'light.living', 'brightness_pct': 40})
+    tools.execute(store, uid, tools.FAMILY, 'home_control', {'device_id': 'climate.bedroom', 'action': 'set', 'value': 24})   # 家人也能调
+    assert calls[-1] == ('climate', 'set_temperature', {'entity_id': 'climate.bedroom', 'temperature': 24})
+    light_act = next(a for a in store.actions(uid) if '客厅灯' in a['text'])
+    tools.undo(store, uid, light_act)                                                            # 撤销：灯关回去
+    assert calls[-1] == ('light', 'turn_off', {'entity_id': 'light.living'})
+    with pytest.raises(tools.ToolError):
+        tools.execute(store, uid, tools.OWNER, 'home_control', {'device_id': 'light.nope', 'action': 'on'})
+    assert c.delete(f'/v1/users/{uid}/integrations/home_assistant', headers=h).json()['ok']
+    assert 'living_light' in tools.execute(store, uid, tools.OWNER, 'home_list', {})             # 断开后回到演示设备
