@@ -807,3 +807,17 @@ def test_backup_token_expiry_and_rate_limit(tmp_path, monkeypatch):
     monkeypatch.setenv('EVE_RATE_PER_MIN', '2')
     c = TestClient(create_app(Settings(db_path=str(tmp_path / 'r.db')), llm=FakeLLM()))
     assert [c.post('/v1/pair', json={'code': '1'}).status_code for _ in range(3)] == [400, 400, 429]
+
+
+def test_device_cmds_long_poll(tmp_path):
+    import threading
+    store = Store(str(tmp_path / 'l.db'))
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 'l.db')), llm=FakeLLM(), store=store))
+    uid = store.create_user('小林', Settings())
+    t0 = time.time()
+    assert c.get(f'/v1/users/{uid}/device_cmds?target=sphere&wait=1').json() == {'cmds': []}     # 没事：等满再回
+    assert time.time() - t0 >= 0.9
+    threading.Timer(0.6, lambda: store.add_device_cmd(uid, {'type': 'alarm_set', 'at': '07:00'}, 'sphere')).start()
+    t0 = time.time()
+    r = c.get(f'/v1/users/{uid}/device_cmds?target=sphere&wait=10').json()                     # 有事：马上回
+    assert r['cmds'][0]['type'] == 'alarm_set' and time.time() - t0 < 2.5

@@ -3,6 +3,7 @@
 启动：uvicorn eve.server:create_app --factory --host 0.0.0.0 --port 8000
 如果设置了环境变量 EVE_TOKEN，所有请求都要带 `Authorization: Bearer <EVE_TOKEN>`。
 """
+import asyncio
 import json
 import os
 import time
@@ -401,11 +402,18 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None):
         return {'ok': True}
 
     # 设备命令：球（target=sphere）、挂坠（target=pendant）定时来取
+    # wait=秒数：没有命令时先不回，等到有命令马上回（最多等 wait 秒，上限 30）。设备一直挂着一个这样的请求，
+    # 有事 0.5 秒内就到，不用每隔几秒来问一次（快，挂坠也省电）
     @app.get('/v1/users/{uid}/device_cmds', dependencies=[Depends(device_auth)])
-    def device_cmds(uid: str, target: str = 'sphere'):
+    async def device_cmds(uid: str, target: str = 'sphere', wait: int = 0):
         user_or_404(uid)
-        store.set_kv(uid, f'poll_{target}', time.time())
-        return {'cmds': store.take_device_cmds(uid, target)}
+        end = time.time() + max(0, min(wait, 30))
+        while True:
+            store.set_kv(uid, f'poll_{target}', time.time())
+            cmds = store.take_device_cmds(uid, target)
+            if cmds or time.time() >= end:
+                return {'cmds': cmds}
+            await asyncio.sleep(0.5)
 
     # 歌放完了：直接换下一首（不经过模型），返回要设备执行的命令
     @app.post('/v1/users/{uid}/music/next', dependencies=[Depends(device_auth)])

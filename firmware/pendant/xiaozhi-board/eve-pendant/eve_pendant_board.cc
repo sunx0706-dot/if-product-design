@@ -241,8 +241,8 @@ private:
             }
             display_->SetTalkLevel(Codec()->level());
             if (tick % 10 == 0) ReadPower(earphone);
-            bool has = false, busy = false;
-            display_->WithPendant([&](pd_t* p) { has = pd_pop_event(p, event); busy = p->walk || p->nav_until > p->now; });
+            bool has = false;
+            display_->WithPendant([&](pd_t* p) { has = pd_pop_event(p, event); });
             auto& app = Application::GetInstance();
             if (has) app.WakeWordInvoke(event);                    // 告诉大脑（夜归没回应、手机落下了）
             bool docked = false;
@@ -253,9 +253,8 @@ private:
             decltype(inbox_) out;
             { std::lock_guard<std::mutex> lock(inbox_mutex_); out.swap(inbox_); }
             for (auto& [a, who, text] : out) cloud_.PostInbox(a, who, text);
-            int every = busy ? 50 : 300;                           // 导航、夜归时 5 秒取一次，平时 30 秒
-            if (tick % every == 0 && app.GetDeviceState() == kDeviceStateIdle)
-                for (auto& cmd : cloud_.TakeCmds("pendant")) ESP_LOGI(TAG, "命令 %s → %s", cmd.c_str(), Command(cmd).c_str());
+            if (app.GetDeviceState() == kDeviceStateIdle)          // 大脑的命令一到就收（eve_cloud 一直挂着等），没在说话时执行
+                for (auto& cmd : cloud_.PopCmds()) ESP_LOGI(TAG, "命令 %s → %s", cmd.c_str(), Command(cmd).c_str());
             tick++;
             vTaskDelay(pdMS_TO_TICKS(100));
         }
@@ -269,6 +268,7 @@ public:
         InitializeButton();
         InitializeTools();
         cloud_.Load();
+        cloud_.Listen("pendant");
         ancs_.Start(
             [this](const std::string& app, const std::string& sender, const std::string& text) {
                 display_->WithPendant([&](pd_t* p) { pd_notification(p, app.c_str()); });
