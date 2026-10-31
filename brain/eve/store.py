@@ -70,6 +70,12 @@ CREATE TABLE IF NOT EXISTS voiceprints (
 CREATE TABLE IF NOT EXISTS voice_keys (
   key TEXT PRIMARY KEY, user_id TEXT UNIQUE
 );
+CREATE TABLE IF NOT EXISTS errors (
+  id TEXT PRIMARY KEY, at REAL, place TEXT, user_id TEXT, message TEXT, detail TEXT
+);
+CREATE TABLE IF NOT EXISTS metrics (
+  day TEXT, key TEXT, n INTEGER, PRIMARY KEY (day, key)
+);
 CREATE TABLE IF NOT EXISTS inbox (
   id TEXT PRIMARY KEY, user_id TEXT, app TEXT, sender TEXT, text TEXT, at REAL, read INTEGER DEFAULT 0
 );
@@ -133,6 +139,29 @@ class Store:
         for f in olds[:-keep]:                                      # 只留最近 keep 份
             os.remove(os.path.join(folder, f))
         return path
+
+    # ---------- 出错记录和每天的数（给「每日小结」用） ----------
+    def log_error(self, place, message, detail='', uid=None):
+        self._q('INSERT INTO errors VALUES (?,?,?,?,?,?)', (new_id(), time.time(), place, uid, str(message)[:500], str(detail)[:4000]))
+        self._q('DELETE FROM errors WHERE at < ?', (time.time() - 90 * 86400,))     # 只留 90 天
+
+    def count(self, key, n=1, day=None):
+        day = day or time.strftime('%Y-%m-%d')
+        self._q('INSERT INTO metrics VALUES (?,?,?) ON CONFLICT(day, key) DO UPDATE SET n = n + excluded.n', (day, key, n))
+
+    def report(self, day):
+        """某一天（本地时间 YYYY-MM-DD）的小结：请求多少、出了什么错、谁在用、花了多少"""
+        t0 = time.mktime(time.strptime(day, '%Y-%m-%d'))
+        t1 = t0 + 86400
+        metrics = {r['key']: r['n'] for r in self._q('SELECT key, n FROM metrics WHERE day=?', (day,))}
+        errs = [dict(r) for r in self._q('SELECT at, place, user_id, message FROM errors WHERE at>=? AND at<? ORDER BY at DESC', (t0, t1))]
+        usage = self._q("SELECT COUNT(*) AS calls, COUNT(DISTINCT user_id) AS users, COALESCE(SUM(-amount_fen),0) AS fen "
+                        "FROM ledger WHERE kind='usage' AND created>=? AND created<?", (t0, t1))[0]
+        top = [dict(r) for r in self._q("SELECT user_id, SUM(-amount_fen) AS fen, COUNT(*) AS calls FROM ledger "
+                                        "WHERE kind='usage' AND created>=? AND created<? GROUP BY user_id ORDER BY fen DESC LIMIT 5", (t0, t1))]
+        return {'day': day, 'requests': metrics.get('requests', 0), 'server_errors': metrics.get('5xx', 0),
+                'model_calls': usage['calls'], 'active_users': usage['users'], 'charged_fen': usage['fen'],
+                'top_users': top, 'errors': len(errs), 'recent_errors': errs[:10]}
 
     # ---------- 用户 ----------
     def create_user(self, name, settings, user_id=None):

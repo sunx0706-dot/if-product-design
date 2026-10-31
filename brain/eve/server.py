@@ -5,8 +5,10 @@
 """
 import asyncio
 import json
+import logging
 import os
 import time
+import traceback
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -63,6 +65,15 @@ class Rules(BaseModel):
     auto_topup_amount_fen: int | None = None
 
 
+log = logging.getLogger('eve')
+if os.environ.get('EVE_LOG_FILE'):            # 写进文件（满 5 MB 换一个，留 5 个）；不设就打在屏幕上
+    from logging.handlers import RotatingFileHandler
+    _h = RotatingFileHandler(os.environ['EVE_LOG_FILE'], maxBytes=5_000_000, backupCount=5, encoding='utf-8')
+    _h.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(message)s'))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+
+
 class RateLimiter:
     """每把钥匙一分钟最多 n 次（滑动窗口）。防的是钥匙泄露后被人刷、或者设备程序出错一直发"""
 
@@ -90,7 +101,8 @@ def start_backups(store, folder, hours):
             try:
                 store.backup(folder)
             except Exception as e:                       # 备份失败不能把大脑拖垮：记下来，下次再试
-                print('备份失败：', e, flush=True)
+                store.log_error('backup', e)
+                log.warning('备份失败：%s', e)
             time.sleep(hours * 3600)
     threading.Thread(target=loop, daemon=True, name='eve-backup').start()
 
@@ -117,7 +129,20 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None):
         who = request.headers.get('authorization') or (request.client.host if request.client else '-')
         if not limiter.allow(who):
             return JSONResponse({'detail': '请求太频繁了，等一会儿再试'}, status_code=429)
-        return await call_next(request)
+        try:
+            resp = await call_next(request)
+        except Exception as e:
+            # 没料到的错：记下来（「每日小结」里能看到），给对方一句人话，大脑接着跑
+            parts = request.url.path.split('/')
+            uid = parts[3] if len(parts) > 3 and parts[2] in ('users', 'u') else None
+            store.log_error(request.url.path, f'{type(e).__name__}: {e}', traceback.format_exc(), uid)
+            store.count('5xx')
+            log.exception('出错：%s', request.url.path)
+            return JSONResponse({'detail': '大脑出错了，已经记下来'}, status_code=500)
+        store.count('requests')
+        if resp.status_code >= 500:
+            store.count('5xx')
+        return resp
 
     if settings.backup_dir:
         start_backups(store, settings.backup_dir, settings.backup_hours)
@@ -189,6 +214,11 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None):
         if not store.revoke_app_token(uid, tid):
             raise HTTPException(404, '没有这个 App 登录')
         return {'ok': True}
+
+    # 每日小结（只认总密码）：请求多少、出了什么错、几个人在用、扣了多少钱。day 不填 = 今天
+    @app.get('/v1/admin/report', dependencies=[Depends(auth)])
+    def report(day: str = ''):
+        return store.report(day or time.strftime('%Y-%m-%d'))
 
     @app.post('/v1/users', dependencies=[Depends(auth)])
     def new_user(body: NewUser):

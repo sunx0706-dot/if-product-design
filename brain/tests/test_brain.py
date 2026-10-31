@@ -836,3 +836,24 @@ def test_compat_user_in_path(tmp_path, monkeypatch):
     said = msg['content'] or _json.loads(msg["tool_calls"][0]["function"]["arguments"])['say']   # 新用户：先交设备地址（走插件）
     assert r.status_code == 200 and '你好' in said
     assert c.post(f'/v1/u/{uid}/chat/completions', json={'messages': []}).status_code == 401
+
+
+def test_errors_logged_and_daily_report(tmp_path, monkeypatch):
+    monkeypatch.setenv('EVE_TOKEN', 'secret')
+
+    class BrokenLLM:
+        def create(self, *a):
+            raise RuntimeError('模型服务连不上')
+    store = Store(str(tmp_path / 'e.db'))
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 'e.db')), llm=BrokenLLM(), store=store), raise_server_exceptions=False)
+    h = {'Authorization': 'Bearer secret'}
+    uid = c.post('/v1/users', json={'name': '小林'}, headers=h).json()['id']
+    store.add_ledger(uid, 'topup', 1000, '测试')
+    store.add_ledger(uid, 'usage', -12, '对话')
+    r = c.post(f'/v1/users/{uid}/chat', json={'text': '你好'}, headers=h)
+    assert r.status_code == 500 and r.json()['detail'] == '大脑出错了，已经记下来'
+    rep = c.get('/v1/admin/report', headers=h).json()
+    assert rep['server_errors'] == 1 and rep['errors'] == 1 and rep['requests'] >= 1
+    assert '模型服务连不上' in rep['recent_errors'][0]['message'] and rep['recent_errors'][0]['user_id'] == uid
+    assert rep['charged_fen'] == 12 and rep['active_users'] == 1
+    assert c.get('/v1/admin/report').status_code == 401
