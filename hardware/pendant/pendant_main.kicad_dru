@@ -1,0 +1,7 @@
+(version 1)
+# 盘中孔：芯片脚 0.2 mm 宽、间距 0.4 mm，常规 0.4 mm 过孔放不下，用 0.15 / 0.3 mm 的小孔打在焊盘里（嘉立创 6 层板工艺范围内，挂坠灯板也用这个）
+(rule "盘中孔 0.15/0.3"
+  (condition "A.Type == 'Via' && A.Via_Diameter < 0.35mm")
+  (constraint via_diameter (min 0.3mm))
+  (constraint hole_size (min 0.15mm))
+  (constraint annular_width (min 0.075mm)))

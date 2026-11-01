@@ -50,12 +50,15 @@ def gerbers(pcb, out, name):
     if g.exists():
         shutil.rmtree(g)
     g.mkdir(parents=True)
-    inner = 'In1.Cu,In2.Cu,In3.Cu,In4.Cu' if name == 'main' else 'In1.Cu,In2.Cu'     # 主板 6 层，灯板 4 层
+    inner = 'In1.Cu,In2.Cu,In3.Cu,In4.Cu' if name.endswith('main') else 'In1.Cu,In2.Cu'     # 主板 6 层，灯板 4 层（name 是 pendant_main / pendant_led）
     layers = f'F.Cu,{inner},B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts'
     subprocess.run(['kicad-cli', 'pcb', 'export', 'gerbers', '--layers', layers, '--subtract-soldermask', '--no-x2',
                     '-o', str(g) + '/', str(pcb)], check=True, capture_output=True)
     subprocess.run(['kicad-cli', 'pcb', 'export', 'drill', '--format', 'excellon', '--excellon-separate-th',
                     '-o', str(g) + '/', str(pcb)], check=True, capture_output=True)
+    n_cu = len([f for f in g.iterdir() if f.name.endswith(('.gtl', '.gbl')) or f.suffix[1:2] == 'g' and f.suffix[2:].isdigit()])
+    want = pcbnew.LoadBoard(str(pcb)).GetCopperLayerCount()
+    assert n_cu == want, f'{name}：导出了 {n_cu} 层铜，板子是 {want} 层'      # 以前主板只导出了 4 层，差点下错单
     z = out / f'{name}_gerber.zip'
     import zipfile
     with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as zf:

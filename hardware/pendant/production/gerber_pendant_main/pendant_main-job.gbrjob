@@ -5,7 +5,7 @@
       "Application": "Pcbnew",
       "Version": "7.0.11+dfsg-1build4"
     },
-    "CreationDate": "2026-10-31T05:30:06+00:00"
+    "CreationDate": "2026-11-01T01:08:59+00:00"
   },
   "GeneralSpecs": {
     "ProjectId": {
@@ -27,7 +27,7 @@
       "PadToPad": 0.0,
       "PadToTrack": 0.0,
       "TrackToTrack": 0.1,
-      "MinLineWidth": 0.12,
+      "MinLineWidth": 0.1,
       "TrackToRegion": 0.25,
       "RegionToRegion": 0.25
     },
@@ -36,7 +36,7 @@
       "PadToPad": 0.0,
       "PadToTrack": 0.0,
       "TrackToTrack": 0.1,
-      "MinLineWidth": 0.12,
+      "MinLineWidth": 0.1,
       "TrackToRegion": 0.25,
       "RegionToRegion": 0.25
     }
@@ -55,6 +55,16 @@
     {
       "Path": "pendant_main-In2_Cu.g3",
       "FileFunction": "Copper,L3,Inr",
+      "FilePolarity": "Positive"
+    },
+    {
+      "Path": "pendant_main-In3_Cu.g4",
+      "FileFunction": "Copper,L4,Inr",
+      "FilePolarity": "Positive"
+    },
+    {
+      "Path": "pendant_main-In4_Cu.g5",
+      "FileFunction": "Copper,L5,Inr",
       "FilePolarity": "Positive"
     },
     {

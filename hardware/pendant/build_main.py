@@ -14,6 +14,7 @@ USB-C（充电、下载；也能插 USB-C 数字耳机，TUSB320 判断、给耳
   python3 build_main.py        → pendant_main.kicad_pcb、pendant_main.dsn
   （用 freerouting 布 pendant_main.dsn → pendant_main.ses）
   python3 finish.py main pendant_main.ses
+  python3 route_fix.py                 → 补上自动布线剩下的几根线（主控脚上的盘中孔），再跑一次 python3 finish.py main 出生产文件
 """
 import importlib.util
 import math
