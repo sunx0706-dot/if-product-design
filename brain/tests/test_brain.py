@@ -926,6 +926,7 @@ def test_qwen_content_filter_is_refusal():
 
 
 def test_home_assistant(tmp_path, monkeypatch):
+    monkeypatch.setenv('EVE_ALLOW_PRIVATE_INTEGRATIONS', '1')     # 假服务器的域名查不到：这里不查地址（另有测试专门查）
     import httpx
     from eve import homeassistant
     monkeypatch.setenv('EVE_TOKEN', 'secret')
@@ -982,6 +983,7 @@ def test_home_assistant(tmp_path, monkeypatch):
 
 
 def test_caldav_calendar(tmp_path, monkeypatch):
+    monkeypatch.setenv('EVE_ALLOW_PRIVATE_INTEGRATIONS', '1')     # 假服务器的域名查不到：这里不查地址（另有测试专门查）
     import httpx
     from eve import calendar_sync, integrations
     monkeypatch.setenv('EVE_TZ', 'Asia/Shanghai')
@@ -1035,6 +1037,7 @@ def test_caldav_calendar(tmp_path, monkeypatch):
 
 
 def test_imap_mail(tmp_path, monkeypatch):
+    monkeypatch.setenv('EVE_ALLOW_PRIVATE_INTEGRATIONS', '1')     # 假服务器的域名查不到：这里不查地址（另有测试专门查）
     from eve import mail
     raw1 = ('From: =?utf-8?b?5byg5oC7?= <zhang@corp.com>\r\nSubject: =?utf-8?b?5ZGo5Zub5byA5Lya?=\r\nDate: Fri, 30 Oct 2026 09:00:00 +0800\r\n'
             'Content-Type: text/plain; charset=utf-8\r\n\r\n周四下午三点在 3 楼会议室开会，带上方案。').encode()
@@ -1070,3 +1073,27 @@ def test_imap_mail(tmp_path, monkeypatch):
     assert '3 楼会议室' in _json.loads(tools.execute(store, uid, tools.OWNER, 'email_read', {'id': '7'}))['text']
     with pytest.raises(tools.ToolError):
         tools.execute(store, uid, tools.FAMILY, 'email_unread', {})                         # 家人看不了主人的邮件
+
+
+def test_integrations_block_internal_addresses(tmp_path, monkeypatch):
+    # 主人填的地址不能是服务器内网（防 SSRF）：本机、内网、云服务器元数据地址都不让连
+    from eve import integrations, netguard
+    monkeypatch.delenv('EVE_ALLOW_PRIVATE_INTEGRATIONS', raising=False)
+    for url in ('http://127.0.0.1:8100', 'https://10.0.0.5', 'http://169.254.169.254/latest/meta-data', 'https://[::1]'):
+        with pytest.raises(netguard.Blocked):
+            netguard.check_url(url)
+        with pytest.raises(integrations.IntegrationError, match='内网'):
+            integrations.check('home_assistant', {'url': url, 'token': 't'})
+    with pytest.raises(integrations.IntegrationError, match='内网'):
+        integrations.check('imap', {'host': '192.168.1.2', 'username': 'a', 'password': 'b'})
+    with pytest.raises(netguard.Blocked):
+        netguard.check_url('file:///etc/passwd')
+
+
+def test_family_cannot_touch_owners_real_calendar(tmp_path):
+    store = Store(str(tmp_path / 'f.db'))
+    uid = store.create_user('小林', Settings())
+    store.set_integration(uid, 'caldav', {'url': 'https://caldav.icloud.com', 'username': 'a', 'password': 'b', 'calendar': 'https://caldav.icloud.com/c/'})
+    for name, inp in (('calendar_list', {'date': '2026-11-02'}), ('calendar_add', {'title': 'x', 'start': '2026-11-02T10:00', 'end': '2026-11-02T11:00'})):
+        with pytest.raises(tools.ToolError, match='只有主人'):
+            tools.execute(store, uid, tools.FAMILY, name, inp)

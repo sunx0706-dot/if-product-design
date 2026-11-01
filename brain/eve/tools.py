@@ -201,6 +201,8 @@ def execute(store, uid, role, name, inp):
         return f'配对码 {" ".join(code)}，5 分钟内有效、只能用一次。念给主人，请主人在手机 App 里输入。'
 
     if name in ('calendar_list', 'calendar_add') and store.integration(uid, 'caldav'):
+        if role != OWNER:            # 接的是主人自己的真日历：家人不能看、不能改（家人只管自己的日程）
+            raise ToolError('这是主人自己的日历，只有主人能看和改。')
         return _caldav(store, uid, name, inp)
     if name in ('email_unread', 'email_read'):
         return _email(store, uid, name, inp)

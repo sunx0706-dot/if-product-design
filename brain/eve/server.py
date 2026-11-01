@@ -320,8 +320,11 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
         uid = voice_user((authorization or '').removeprefix('Bearer '))
         if not voices.ready:
             raise HTTPException(503, '没有声纹模型')
+        data = await file.read(5_000_001)
+        if len(data) > 5_000_000:                 # 一句话的录音几百 KB；太大的不收
+            raise HTTPException(413, '录音太长了')
         try:
-            return voices.identify(uid, await file.read())
+            return voices.identify(uid, data)
         except (ValueError, EOFError) as e:
             raise HTTPException(400, f'录音读不了：{e}')
 

@@ -12,6 +12,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from . import netguard
+
 TRANSPORT = None          # 测试时换成假的日历服务器
 NS = {'d': 'DAV:', 'c': 'urn:ietf:params:xml:ns:caldav'}
 
@@ -23,7 +25,8 @@ class CalError(Exception):
 class CalDAV:
     def __init__(self, url, username, password, calendar=None):
         self.url, self.calendar = url.rstrip('/') + '/', calendar
-        self.http = httpx.Client(timeout=15, transport=TRANSPORT, auth=(username, password), follow_redirects=True)
+        self.http = httpx.Client(timeout=15, transport=TRANSPORT, auth=(username, password), follow_redirects=True,
+                                 event_hooks={'request': [netguard.httpx_hook]})   # 跳转以后的地址也查
 
     def _req(self, method, url, body=None, depth=None, ctype='application/xml; charset=utf-8'):
         h = {'Content-Type': ctype}
@@ -31,6 +34,8 @@ class CalDAV:
             h['Depth'] = str(depth)
         try:
             r = self.http.request(method, url, content=body, headers=h)
+        except netguard.Blocked as e:
+            raise CalError(str(e))
         except httpx.HTTPError:
             raise CalError('连不上日历服务器：看看地址对不对')
         if r.status_code == 401:
@@ -103,7 +108,7 @@ def _utc(dt):
 
 
 def _escape(s):
-    return s.replace('\\', '\\\\').replace(';', '\\;').replace(',', '\\,').replace('\n', '\\n')
+    return s.replace('\\', '\\\\').replace(';', '\\;').replace(',', '\\,').replace('\r', '').replace('\n', '\\n')
 
 
 def _when(value, params, z):

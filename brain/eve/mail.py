@@ -5,6 +5,8 @@
 """
 import email
 import imaplib
+
+from . import netguard
 from email.header import decode_header, make_header
 from email.utils import parseaddr
 
@@ -41,6 +43,10 @@ def _body(msg):
 class Mailbox:
     def __init__(self, host, username, password, port=993):
         try:
+            netguard.check_host(host, int(port))
+        except netguard.Blocked as e:
+            raise MailError(str(e))
+        try:
             self.m = IMAP(host, int(port))
             self.m.login(username, password)
         except (OSError, imaplib.IMAP4.error) as e:
@@ -63,7 +69,9 @@ class Mailbox:
         return out
 
     def read(self, mid, max_chars=2000):
-        typ, d = self.m.fetch(mid.encode(), '(BODY.PEEK[])')
+        if not str(mid).isdigit():                    # 只能是一封信的编号，不能是「1:*」这种一下拿一堆
+            raise MailError('没有这封邮件')
+        typ, d = self.m.fetch(str(mid).encode(), '(BODY.PEEK[])')
         if not d or not isinstance(d[0], tuple):
             raise MailError('没有这封邮件')
         msg = email.message_from_bytes(d[0][1])

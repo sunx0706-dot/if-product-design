@@ -8,6 +8,8 @@
 """
 import httpx
 
+from . import netguard
+
 TRANSPORT = None          # 测试时换成假的 Home Assistant
 KINDS = {'light': 'light', 'climate': 'ac', 'cover': 'curtain', 'switch': 'switch', 'fan': 'fan'}
 
@@ -19,11 +21,14 @@ class HAError(Exception):
 class HomeAssistant:
     def __init__(self, url, token):
         self.url = url.rstrip('/')
-        self.http = httpx.Client(timeout=10, transport=TRANSPORT, headers={'Authorization': f'Bearer {token}'})
+        self.http = httpx.Client(timeout=10, transport=TRANSPORT, headers={'Authorization': f'Bearer {token}'},
+                                 event_hooks={'request': [netguard.httpx_hook]})
 
     def _req(self, method, path, **kw):
         try:
             r = self.http.request(method, self.url + path, **kw)
+        except netguard.Blocked as e:
+            raise HAError(str(e))
         except httpx.HTTPError:
             raise HAError('连不上家里的 Home Assistant：看看它开着没有、远程地址对不对')
         if r.status_code == 401:
