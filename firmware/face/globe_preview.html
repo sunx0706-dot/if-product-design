@@ -164,7 +164,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         <p class="note say" id="p-note" aria-live="polite">点圆外任意一点：人站到那里叫它。拖动人：人走动。</p>
       </div>
       <div class="card">
-        <h3>挂坠（Ø38 mm，正面放大）</h3>
+        <h3>挂坠（Ø40 mm，正面放大）</h3>
         <canvas id="pend" aria-label="挂坠正面"></canvas>
         <div class="live" role="group" aria-label="挂坠" id="pend-btns">
           <button type="button" data-pend="charging" aria-pressed="true">放在底座上充电</button>
@@ -365,7 +365,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     return c;
   }
 
-  // 挂坠：半嵌在底座正面、槽口朝下 30°（模型 POCKET_Z / POCKET_TILT），Ø38 白色机身 + 黑色亮面圆顶。
+  // 挂坠：半嵌在底座正面、槽口朝下 30°（模型 POCKET_Z / POCKET_TILT），Ø40 白色机身 + 黑色亮面圆顶。
   // 放在底座上时灯圈不亮（模型 PENDANT_RING = 0）
   function drawPendant(ctx, rot, R, cx, cy, mode) {
     const t = 30 * Math.PI / 180, y = (2.6 - 8.2) / 8, r = BASE.wallR(y);
