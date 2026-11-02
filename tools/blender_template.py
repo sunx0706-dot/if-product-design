@@ -56,6 +56,7 @@ PENDANT_D = 4.0         # 挂坠直径（为了在收窄的底座上半嵌从 Ø
 PENDANT_T = 1.3         # 挂坠厚度（机身约 10 mm + 圆顶 3 mm：放得下 150 mAh 电池和两层电路板）
 POCKET_Z = 2.6          # 挂坠槽中心离桌面的高度
 POCKET_TILT = 30        # 槽口朝下倾斜的角度（顺着底座下半部的斜度）
+SKIN_T = 0.09          # 挂坠可换外壳侧壁 0.8 mm + 缝 0.1 mm（tools/pendant_skins.py）
 POCKET_DEPTH = 0.4      # 槽深：挂坠一半坐进去，另一半露在外面
 POCKET_FLOOR_T = 0.3    # 槽底厚度（背后放充电线圈）
 POCKET_WALL_T = 0.25    # 槽周围加厚的壁厚
@@ -598,7 +599,7 @@ def build():
     report.append(f'底座网格：{len(base.data.polygons)} 个面' + ('' if len(base.data.polygons) > 100 else '（⚠ 生成异常）'))
 
     # 挂坠半嵌槽：槽口平面先放在外壁上，再往里推到整圈槽边都在外壁里面
-    pocket_r = PENDANT_D / 2 + 0.05
+    pocket_r = PENDANT_D / 2 + SKIN_T + 0.05       # 2026-11：挂坠外壳整圈包住侧边，带着外壳直接放进来充电
     rim_r = pocket_r + POCKET_WALL_T
     tilt = math.radians(POCKET_TILT)
     normal = Vector((0, -math.cos(tilt), -math.sin(tilt)))        # 朝前、朝下

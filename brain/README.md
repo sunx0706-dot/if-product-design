@@ -206,10 +206,10 @@ pytest -q
 
 ## 在外面（挂坠）
 
-步行导航、常去的地方、地点提醒、夜归陪伴在 `eve/outdoor.py`。要接高德：`EVE_AMAP_KEY`（Web 服务 key）。
+步行导航、常去的地方、地点提醒、紧急求助在 `eve/outdoor.py`。要接高德：`EVE_AMAP_KEY`（Web 服务 key）。
 - 手机 App 定时把定位发过来：`POST /v1/users/{id}/location`（`lat`、`lon`、`coord` = wgs84 或 gcj02），这里判断该不该提示；
 - 挂坠报自己在不在底座上、插没插耳机：`POST /v1/users/{id}/pendant_state`。在外面没戴耳机时，新消息只说谁发来的，主人说「念吧」才念；
-- 夜归陪伴：开始时主人同意把位置发给紧急联系人；挂坠报「没回应」时直接交给手机发出去，不再等确认；
+- 紧急求助：主人平时设好紧急联系人（`emergency_contacts`，或 App 里 `PUT /v1/users/{id}/emergency_contacts`）；挂坠长按 10 秒报警时（【事件：紧急求助】）`sos` 直接把位置交给手机发给所有联系人，不再等确认；30 秒内按两下取消，告诉联系人是误报；
 - 「挂坠忘带了」由大脑在微信里（ClawBot 那条对话）告诉主人（`notify_owner`）。
 
 ## 设备怎么拿到命令

@@ -57,7 +57,7 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "伊芙用定位做步行导航、到地方提醒和夜归陪伴，只发给你自己的伊芙。",
+          "locationAlwaysAndWhenInUsePermission": "伊芙用定位做步行导航、到地方提醒和紧急求助，只发给你自己的伊芙。",
           "locationWhenInUsePermission": "伊芙用定位做步行导航和到地方提醒。",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,

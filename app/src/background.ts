@@ -1,5 +1,5 @@
 // 在后台做的两件事（App 关着也照做）：
-// 1. 把手机定位交给大脑：步行导航、地点提醒（到公司 / 离开家）、夜归陪伴都靠它；
+// 1. 把手机定位交给大脑：步行导航、地点提醒（到公司 / 离开家）、紧急求助（挂坠长按 10 秒报警时发位置）都靠它；
 // 2. 顺便看一眼有没有新的「等你确认」，有就发一条手机通知，点开直接处理。
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
@@ -60,7 +60,7 @@ export async function setBackgroundLocation(on: boolean): Promise<string | null>
       pausesUpdatesAutomatically: true,
       activityType: Location.ActivityType.Fitness,
       showsBackgroundLocationIndicator: false,
-      foregroundService: { notificationTitle: '伊芙在帮你看着路', notificationBody: '导航、到地方提醒、夜归陪伴要用定位' },
+      foregroundService: { notificationTitle: '伊芙在帮你看着路', notificationBody: '导航、到地方提醒、紧急求助要用定位' },
     });
   }
   return null;

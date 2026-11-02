@@ -189,7 +189,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
           <button type="button" data-ev="right">导航：往右</button>
           <button type="button" data-ev="arrive">到了</button>
           <button type="button" data-ev="phone">手机落下了</button>
-          <button type="button" data-ev="walk">夜归：问还好吗</button>
+          <button type="button" data-ev="sos">按住圆顶 10 秒：报警</button>
           <button type="button" data-ev="earphone" aria-pressed="false">插 USB-C 耳机</button>
         </div>
         <p class="note say" id="pend-note" aria-live="polite"></p>
@@ -761,6 +761,47 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(Nn, 3)); geo.setAttribute('color', new T.BufferAttribute(Cc, 3));
     return geo;
   }
+  // 户外版挂坠的外壳（tools/pendant_skins.py，和头盔一一对应）：正面看，用同一个 three.js 渲染器画到挂坠卡片上
+  const PSKIN = { cache: {}, scene: null };
+  PSKIN.load = async key => {
+    if (PSKIN.cache[key]) return;
+    try {
+      const d = await (await fetch(`pendant3d/${key}.json`)).json();
+      const g = helmGL(); if (!g) return;
+      const T = g.T, dec = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
+      const v = dec(d.v, Int16Array), t = dec(d.t, Uint32Array), cc = dec(d.c, Uint8Array);
+      const P = new Float32Array(v.length), Cc = new Float32Array(cc.length);
+      let top = 0;
+      for (let i = 0; i < v.length; i++) { P[i] = v[i] * d.s; if (i % 3 === 1) top = Math.max(top, P[i]); }
+      for (let i = 0; i < cc.length; i++) Cc[i] = Math.pow(cc[i] / 255, 2.2);
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('color', new T.BufferAttribute(Cc, 3));
+      geo.setIndex(new T.BufferAttribute(t, 1)); geo.computeVertexNormals();
+      PSKIN.cache[key] = { mesh: new T.Mesh(geo, helmMaterial(T)), top };
+      drawPend();
+    } catch (e) { /* 没有对应的挂坠外壳：挂坠照常显示 */ }
+  };
+  PSKIN.draw = (c, w, k, cx, cy, skin) => {
+    const g = helmGL(); if (!g) return;
+    const T = g.T;
+    if (!PSKIN.scene) {
+      PSKIN.scene = new T.Scene(); PSKIN.scene.environment = g.scene.environment;
+      const key = new T.DirectionalLight(0xfff4e6, 2.0); key.position.set(-0.5, 0.8, 1); PSKIN.scene.add(key);
+      PSKIN.scene.add(new T.HemisphereLight(0xffffff, 0x6b6660, 0.6));
+      PSKIN.cam = new T.OrthographicCamera(-1, 1, 1, -1, -50, 50);
+      PSKIN.holder = new T.Group(); PSKIN.scene.add(PSKIN.holder);
+    }
+    PSKIN.holder.clear(); PSKIN.holder.add(skin.mesh);
+    const cam = PSKIN.cam;
+    cam.left = -cx / k; cam.right = (w - cx) / k; cam.top = cy / k; cam.bottom = -(w - cy) / k; cam.updateProjectionMatrix();
+    const r = g.renderer, S = Math.max(g.size, w);
+    if (S > g.size) { g.size = S; r.setSize(S, S, false); }
+    r.setViewport(0, 0, w, w); r.setScissor(0, 0, w, w); r.setScissorTest(true);
+    r.setClearColor(0x000000, 0); r.clear();
+    r.render(PSKIN.scene, cam);
+    r.setScissorTest(false); r.setViewport(0, 0, g.size, g.size);
+    c.drawImage(r.domElement, 0, g.size - w, w, w, 0, 0, w, w);
+  };
   const helmBox = document.getElementById('helm'), helmNote = document.getElementById('helm-note');
   const HELM_NOTE = helmNote.textContent;
   function helmMark() { helmBox.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.helm === HELM.key))); }
@@ -779,6 +820,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       d.geo = d.geo || helmGeom(g.T, d);
       g.model.add(new g.T.Mesh(d.geo, helmMaterial(g.T)));
       HELM.key = key;
+      PSKIN.load(key);
       HELM.fit = Math.min(1, 0.87 / (0.45 + 0.4 * info.top / 80), 0.48 / (0.4 * info.half_w / 80));   // 按这一款最高、最宽处（毫米）缩放，不出画面
       helmNote.textContent = `${info.name}：约 ${info.grams} g（光固化树脂），${info.size[0]}×${info.size[1]}×${info.size[2]} mm。拖动大球转着看；一整块打印，颜色是上色建议（也可以多色打印）。`;
     } else {
@@ -786,6 +828,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     }
     helmMark();
     draw();
+    drawPend();
   }
   fetch('helmets3d/index.json').then(r => r.json()).then(list => {
     HELM.list = list;
@@ -1669,7 +1712,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(pend.clientWidth * dpr);
     if (!w) return;
     if (pend.width !== w || pend.height !== w) pend.width = pend.height = w;
-    const c = pend.getContext('2d'), k = w / 2 / 21;                     // 1 mm = k 像素
+    const skin = HELM.key && PSKIN.cache[HELM.key];                     // 大球选了头盔：挂坠套上对应的外壳
+    const c = pend.getContext('2d'), k = w / 2 / (skin ? Math.max(23, skin.top + 1.5) : 21);   // 1 mm = k 像素
     c.fillStyle = '#e9ebee'; c.fillRect(0, 0, w, w);
     const C = w / 2 + (pendMotorOn() ? Math.sin(performance.now() * 0.9) * 0.35 * k : 0);   // 马达在震：整个挂坠微微抖
     const sh = c.createRadialGradient(C, C + k, 17 * k, C, C + k * 1.5, 21 * k);
@@ -1730,6 +1774,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     c.fillStyle = 'rgba(255,255,255,0.5)';
     c.beginPath(); c.ellipse(C - 5 * k, C - 7 * k, 4 * k, 1.4 * k, -0.6, 0, Math.PI * 2); c.fill();
     c.restore();
+    if (skin) PSKIN.draw(c, w, k, C, C, skin);
     if (earphone) {                                                       // 底下插着的 USB-C 耳机线
       c.fillStyle = '#f4f4f2'; c.strokeStyle = '#b9b9b5'; c.lineWidth = k * 0.15;
       c.beginPath(); c.roundRect(C - 2.2 * k, C + 18.6 * k, 4.4 * k, 2.4 * k, k * 0.6); c.fill(); c.stroke();
@@ -1740,14 +1785,15 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   // 挂坠在外面的事：和 firmware/pendant/pendant_logic.c 一样的灯圈和震动
   const EYE_RGB = [0x56, 0xDE, 0xFF];
   const VIB = { none: [0, 0], tap: [60, 0],
-                alert: [500, 250, 500, 250, 500, 0], checkin: [40, 0] };
+                alert: [500, 250, 500, 250, 500, 0], checkin: [40, 0],
+                sos: [0, 3000, 60, 1940, 40, 960, 40, 960, 40, 960, 40, 960, 40, 960, 500, 250, 500, 250, 500, 0] };
   const PEND_EV = {
     wechat: { ms: 4000, vib: 'tap', note: '来微信：灯圈按微信的绿色闪三下、轻震一下。内容转给大脑；在外面没戴耳机时只说谁发来的，你说「念吧」才念。' },
     left: { ms: 5000, vib: 'none', note: '导航「往左」：念出来（前面路口左转），灯圈左边那段亮。不震。' },
     right: { ms: 5000, vib: 'none', note: '导航「往右」：念出来（前面路口右转），灯圈右边那段亮。不震。' },
     arrive: { ms: 5000, vib: 'none', note: '到了：念出来（到了，目的地就在附近），一段光绕灯圈转一圈。' },
     phone: { ms: 8000, vib: 'alert', note: '手机落下了：戴着挂坠在走动，手机蓝牙断开 20 秒 → 灯圈红色闪、长震三下。按一下圆顶 = 知道了。（反过来挂坠忘在家里底座上，大脑会在微信里提醒你。）' },
-    walk: { ms: 8000, vib: 'checkin', note: '夜归陪伴：每几分钟轻轻震一下、灯圈暖白呼吸，问「还好吗」。按一下圆顶就是没事；一分钟没回应，把你的位置发给事先说好的联系人。' },
+    sos: { ms: 15000, vib: 'sos', note: '紧急求助：按住圆顶。3 秒震一下、灯圈暖白（这时松手 = 关机）；继续按住，5 秒起灯圈从顶上一格格变红、每秒轻震一下；按满 10 秒长震三下、灯圈红闪 —— 伊芙马上把你的位置发给紧急联系人（在 App 里或跟伊芙说就能设）。30 秒内按两下圆顶 = 误报，她会告诉联系人没事了。' },
   };
   let pendEv = null, earphone = false;
   const pendNote = document.getElementById('pend-note');
@@ -1770,7 +1816,12 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       }
       case 'arrive': return [...EYE_RGB, angd(az, (tt * 360) % 360) < 40 ? 0.9 : 0.1];
       case 'phone': return [255, 60, 60, 0.75 + 0.25 * Math.sin(tt * 2 * Math.PI * 1.5)];
-      case 'walk': return [255, 196, 140, 0.6 + 0.3 * Math.sin(tt * 2 * Math.PI * 0.5)];
+      case 'sos': {
+        if (t < 3) return null;
+        if (t < 5) return [255, 214, 170, 0.45];
+        if (t < 10) return ((90 - az + 360) % 360) / 360 <= (t - 5) / 5 ? [255, 50, 50, 0.9] : [255, 50, 50, 0.08];
+        return [255, 50, 50, Math.sin(tt * 2 * Math.PI * 2) > 0 ? 0.9 : 0.25];
+      }
     }
     return null;
   }

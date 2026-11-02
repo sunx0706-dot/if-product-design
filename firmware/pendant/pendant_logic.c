@@ -59,9 +59,10 @@ void pd_moved(pd_t *p) {
 
 void pd_button(pd_t *p, pd_button_t b) {
     screen(p, PD_SCREEN_MS);
-    if (p->walk_ask_until) {                              /* 夜归时问「还好吗」：按一下 = 好 */
-        p->walk_ask_until = 0;
+    if (b == PD_BTN_DOUBLE && (int32_t)(p->sos_until - p->now) > 0) {   /* 报警后 30 秒里按两下：取消（误报） */
+        p->sos_until = 0;
         p->vib = PD_VIB_TAP;
+        post(p, "【事件：取消紧急求助】主人在挂坠上按两下取消了刚才的报警（误报），告诉紧急联系人没事了");
         return;
     }
     if (p->left_behind) {                                 /* 手机落下的提醒：按一下知道了 */
@@ -114,11 +115,17 @@ void pd_nav(pd_t *p, pd_nav_t dir) {
     screen(p, PD_NAV_MS);
 }
 
-void pd_walk(pd_t *p, int on, int every_min) {
-    p->walk = on ? 1 : 0;
-    p->walk_every_ms = (uint32_t)(every_min > 0 ? every_min : 5) * 60000u;
-    p->walk_next = p->now + p->walk_every_ms;
-    p->walk_ask_until = 0;
+void pd_press(pd_t *p, int down) {
+    screen(p, PD_SCREEN_MS);
+    if (down && !p->pressed) {
+        p->pressed = 1;
+        p->press_at = p->now;
+        p->hold_stage = 0;
+    } else if (!down && p->pressed) {
+        p->pressed = 0;
+        if (p->hold_stage == 1) p->power_off = 1;         /* 按住 3–5 秒松手：关机 */
+        p->hold_stage = 0;                                /* 倒数中途松手：不报警，什么也不做 */
+    }
 }
 
 void pd_confirm(pd_t *p, int waiting) {
@@ -144,19 +151,24 @@ void pd_tick(pd_t *p, uint32_t now) {
         p->phone_lost_at = 0;
         post(p, "【事件：挂坠忘带了】挂坠还在家里底座上，手机已经走远了，在微信里提醒主人");
     }
-    /* 夜归陪伴：到点轻轻震一下问「还好吗」；一分钟没按键 → 告诉大脑（大脑通知紧急联系人） */
-    if (p->walk) {
-        if (!p->walk_ask_until && (int32_t)(now - p->walk_next) >= 0) {
-            p->walk_ask_until = now + PD_WALK_ANSWER_MS;
-            p->walk_next = now + p->walk_every_ms;
-            p->vib = PD_VIB_CHECKIN;
-            screen(p, PD_SCREEN_MS);
-        } else if (p->walk_ask_until && (int32_t)(now - p->walk_ask_until) >= 0) {
-            p->walk_ask_until = 0;
-            p->vib = PD_VIB_ALERT;
-            post(p, "【事件：夜归没回应】夜归陪伴时主人一分钟没回应，按事先说好的通知紧急联系人");
+    /* 按住圆顶：3 秒震一下（松手关机）；5 秒起每秒震一下倒数；10 秒报警 */
+    if (p->pressed) {
+        uint32_t held = now - p->press_at;
+        screen(p, 500);
+        if (p->hold_stage == 0 && held >= PD_HOLD_OFF_MS) { p->hold_stage = 1; p->vib = PD_VIB_TAP; }
+        if (p->hold_stage == 1 && held >= PD_SOS_COUNT_MS) { p->hold_stage = 2; p->sos_tick = 5; p->vib = PD_VIB_CHECKIN; }
+        if (p->hold_stage == 2) {
+            int sec = (int)(held / 1000);
+            if (sec > p->sos_tick && sec < PD_SOS_MS / 1000) { p->sos_tick = sec; p->vib = PD_VIB_CHECKIN; }
+            if (held >= PD_SOS_MS) {
+                p->hold_stage = 3;
+                p->sos_until = now + PD_SOS_CANCEL_MS;
+                p->vib = PD_VIB_ALERT;
+                post(p, "【事件：紧急求助】主人在挂坠上长按 10 秒报警：马上把位置发给紧急联系人");
+            }
         }
     }
+    if ((int32_t)(p->sos_until - now) > 0) screen(p, 500);
     /* 电量低 */
     if (!docked(p) && p->battery_pct < PD_LOW_BATTERY && !p->low_warned) {
         p->low_warned = 1;
@@ -165,7 +177,7 @@ void pd_tick(pd_t *p, uint32_t now) {
     }
     /* 输出 */
     int shown = (int32_t)(p->screen_until - now) > 0 || p->app == PD_APP_LISTENING || p->app == PD_APP_THINKING ||
-                p->app == PD_APP_SPEAKING || p->confirm || p->left_behind || p->walk_ask_until || docked(p);
+                p->app == PD_APP_SPEAKING || p->confirm || p->left_behind || p->pressed || docked(p);
     p->otg_en = p->earphone;
     p->led_on = shown || p->otg_en;                       /* 给耳机供电用的就是灯板那路 5V，要开着 */
     p->to_earphone = p->earphone;
@@ -191,7 +203,13 @@ static void draw_ring(const pd_t *p, uint8_t *out) {
     for (int i = 0; i < PD_RING; i++) {
         float a = PD_RING_DEG[i];
         if (p->left_behind) { ring_set(out, i, RED, 0.25f + 0.25f * sinf(t * 2 * PI * 1.5f)); continue; }
-        if (p->walk_ask_until) { ring_set(out, i, WARM, 0.12f + 0.12f * sinf(t * 2 * PI * 0.5f)); continue; }
+        if ((int32_t)(p->sos_until - p->now) > 0) { ring_set(out, i, RED, 0.2f + 0.3f * (sinf(t * 2 * PI * 2) > 0)); continue; }   /* 已报警：红闪 */
+        if (p->pressed && p->hold_stage >= 2) {                                       /* 倒数：从顶上开始一格格变红，满一圈 = 报警 */
+            float f = (float)(p->now - p->press_at - PD_SOS_COUNT_MS) / (PD_SOS_MS - PD_SOS_COUNT_MS);
+            ring_set(out, i, RED, fmodf(90 - a + 360, 360) / 360 <= f ? 0.45f : 0.04f);
+            continue;
+        }
+        if (p->pressed && p->hold_stage == 1) { ring_set(out, i, WARM, 0.25f); continue; }   /* 过了 3 秒：暖白一圈 = 松手关机 */
         if ((int32_t)(p->nav_until - p->now) > 0 && p->nav != PD_NAV_NONE) {
             /* 导航：往左就亮左边一段（180°），往右亮右边（0°），直走亮上面（90°），到了整圈转一下 */
             if (p->nav == PD_NAV_ARRIVE) { ring_set(out, i, EYE, angdiff(a, fmodf(t * 360, 360)) < 40 ? 0.4f : 0.05f); continue; }
@@ -257,7 +275,7 @@ void pd_render(const pd_t *p, uint8_t out[PD_TOTAL * 3]) {
     memset(out, 0, PD_TOTAL * 3);
     if (!p->led_on) return;
     int shown = (int32_t)(p->screen_until - p->now) > 0 || p->app != PD_APP_IDLE || p->confirm || p->left_behind ||
-                p->walk_ask_until || p->usb || p->qi;
+                p->pressed || (int32_t)(p->sos_until - p->now) > 0 || p->usb || p->qi;
     if (!shown) return;                                   /* 只是给耳机供电：灯不亮 */
     draw_face(p, out);
     draw_ring(p, out);
@@ -277,7 +295,7 @@ int pd_pop_event(pd_t *p, char out[PD_EVENT_LEN]) {
 }
 
 int pd_vib_step(pd_vib_t v, int i, uint16_t *on_ms, uint16_t *off_ms) {
-    /* 来消息：短震一下；等确认 / 电量低：两下；提醒：长长长；夜归问候：一下很轻的短震 */
+    /* 来消息：短震一下；等确认 / 电量低：两下；提醒、报警：长长长；报警倒数：每秒一下很轻的短震 */
     static const uint16_t TAP[] = {60, 0}, DOUBLE[] = {60, 120, 60, 0}, ALERT[] = {500, 250, 500, 250, 500, 0}, CHECKIN[] = {40, 0};
     const uint16_t *s = v == PD_VIB_TAP ? TAP : v == PD_VIB_DOUBLE ? DOUBLE : v == PD_VIB_ALERT ? ALERT : v == PD_VIB_CHECKIN ? CHECKIN : NULL;
     if (!s) return 0;

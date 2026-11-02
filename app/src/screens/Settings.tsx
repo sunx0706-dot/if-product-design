@@ -10,7 +10,7 @@ import { backgroundLocationOn, setBackgroundLocation } from '../background';
 import { C, yuan } from '../theme';
 import { Glass, Hint, Page, Row, Toggle } from '../ui';
 
-export type Sub = 'diary' | 'actions' | 'memories' | 'devices' | 'phones' | 'voices' | 'home_assistant' | 'caldav' | 'imap';
+export type Sub = 'diary' | 'actions' | 'memories' | 'devices' | 'phones' | 'voices' | 'emergency' | 'home_assistant' | 'caldav' | 'imap';
 
 export default function Settings({ status, open, logout, session }: {
   status: Status | null; open: (p: Sub) => void; logout: () => void; session: Session;
@@ -64,9 +64,10 @@ export default function Settings({ status, open, logout, session }: {
       <Hint>接上以后，「开客厅灯」「明天有什么安排」「有新邮件吗」就是你真实的设备、日历和邮件。</Hint>
 
       <Glass>
-        <Row title="用手机的定位" right={<Toggle value={loc} onChange={toggleLoc} />} last />
+        <Row title="用手机的定位" right={<Toggle value={loc} onChange={toggleLoc} />} />
+        <Row title="紧急联系人" detail="挂坠长按 10 秒报警" onPress={() => open('emergency')} last />
       </Glass>
-      <Hint>步行导航、「到公司提醒我」、夜归陪伴要用。只发给你自己的伊芙，不给别人。</Hint>
+      <Hint>步行导航、「到公司提醒我」、紧急求助要用定位。只发给你自己的伊芙，不给别人。</Hint>
       {msg ? <Text style={{ color: C.pink, paddingHorizontal: 4 }}>{msg}</Text> : null}
 
       {Forward.supported ? (

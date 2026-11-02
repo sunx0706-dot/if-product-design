@@ -504,7 +504,7 @@ def test_device_events_reach_the_model_as_instructions(env):
     assert '【事件：…】' in llm.calls[0]['system'][0]['text'] and 'home_recap' in llm.calls[0]['system'][0]['text']
 
 
-# ---------- 在外面：导航、地点提醒、夜归陪伴 ----------
+# ---------- 在外面：导航、地点提醒、紧急求助 ----------
 from unittest.mock import ANY
 
 from eve import outdoor as _outdoor
@@ -547,7 +547,7 @@ def test_navigation_cues_go_to_pendant(env, monkeypatch):
         ex('navigate', {'destination': '地铁站'})
 
 
-def test_location_reminders_and_night_walk(env, monkeypatch):
+def test_location_reminders_and_sos(env, monkeypatch):
     settings, store, uid = env
     monkeypatch.setitem(_outdoor.MAP, 'provider', FakeAMap())
     ex = lambda name, inp: tools.execute(store, uid, tools.OWNER, name, inp)
@@ -561,17 +561,21 @@ def test_location_reminders_and_night_walk(env, monkeypatch):
     texts = [c['text'] for c in store.take_device_cmds(uid, 'pendant')]
     assert texts == ['带钥匙了吗', '交报销单']
     assert _outdoor.on_location(store, uid, 31.2401, 121.4801, 'gcj02') == []    # 提醒过就不再提醒
-    # 夜归陪伴：先要紧急联系人；没回应时直接交给手机发出去（开始时已经同意过）
+    # 紧急求助：长按挂坠 10 秒 → 把位置直接交给手机发给所有紧急联系人（设联系人时已经同意过）；误报能取消
+    assert '还没有' in ex('emergency_contacts', {'action': 'list'})
+    assert '没发出去' in ex('sos', {'action': 'alert'})
+    ex('emergency_contacts', {'action': 'add', 'name': '妈妈'})
+    ex('emergency_contacts', {'action': 'add', 'name': '小王', 'channel': '短信'})
+    assert '妈妈' in ex('sos', {'action': 'alert'})
+    tasks = store.take_phone_tasks(uid)
+    assert [(t['payload']['to'], t['payload']['channel']) for t in tasks] == [('妈妈', '微信'), ('小王', '短信')]
+    assert all('uri.amap.com' in t['payload']['text'] for t in tasks) and store.pending(uid) == []
+    ex('sos', {'action': 'cancel'})
+    assert all('误报' in t['payload']['text'] for t in store.take_phone_tasks(uid))
     with pytest.raises(tools.ToolError):
-        ex('night_walk', {'action': 'start'})
-    assert '妈妈' in ex('night_walk', {'action': 'start', 'contact': '妈妈', 'every_min': 5})
-    assert store.take_device_cmds(uid, 'pendant')[0] == {'id': ANY, 'type': 'walk', 'on': 1, 'every_min': 5}
-    ex('night_walk', {'action': 'alert'})
-    task = store.take_phone_tasks(uid)[0]
-    assert task['payload']['to'] == '妈妈' and 'uri.amap.com' in task['payload']['text'] and store.pending(uid) == []
-    ex('night_walk', {'action': 'stop'})
-    with pytest.raises(tools.ToolError):
-        ex('night_walk', {'action': 'alert'})
+        ex('sos', {'action': 'cancel'})
+    ex('emergency_contacts', {'action': 'remove', 'name': '小王'})
+    assert '小王' not in ex('emergency_contacts', {'action': 'list'})
 
 
 def test_gcj02_and_read_aloud_fast_path(tmp_path, monkeypatch):

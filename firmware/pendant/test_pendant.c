@@ -73,15 +73,51 @@ int main(void) {
     pd_phone_link(&P, 0);
     run(PD_PHONE_LOST_MS + 1000);
     assert(!P.left_behind && !pd_pop_event(&P, ev));
-    /* 夜归陪伴：每 5 分钟轻轻问一下，按键 = 好；不回应 → 告诉大脑 */
-    pd_walk(&P, 1, 5);
-    run(5 * 60000);
-    assert(P.walk_ask_until && pd_pop_vib(&P) == PD_VIB_CHECKIN);
-    pd_button(&P, PD_BTN_SHORT);
-    assert(!P.walk_ask_until && !pd_pop_event(&P, ev));
-    run(5 * 60000 + PD_WALK_ANSWER_MS + 100);
-    assert(pd_pop_event(&P, ev) && strstr(ev, "夜归没回应") && pd_pop_vib(&P) == PD_VIB_ALERT);
-    pd_walk(&P, 0, 0);
+    /* 按住圆顶：3 秒震一下，这时松手 = 关机 */
+    pd_press(&P, 1);
+    run(PD_HOLD_OFF_MS + 100);
+    assert(P.hold_stage == 1 && pd_pop_vib(&P) == PD_VIB_TAP);
+    pd_press(&P, 0);
+    assert(P.power_off);
+    P.power_off = 0;
+    /* 只按 2 秒：什么也不发生 */
+    pd_press(&P, 1);
+    run(2000);
+    pd_press(&P, 0);
+    assert(!P.power_off && !pd_pop_event(&P, ev));
+    /* 倒数中途（7 秒）松手：不关机、不报警 */
+    pd_press(&P, 1);
+    run(7000);
+    assert(P.hold_stage == 2);
+    pd_press(&P, 0);
+    run(1000);
+    assert(!P.power_off && !pd_pop_event(&P, ev));
+    /* 按满 10 秒：报警（告诉大脑）、长震、灯圈红闪；30 秒里按两下取消 */
+    pd_press(&P, 1);
+    run(PD_SOS_MS + 100);
+    assert(pd_pop_event(&P, ev) && strstr(ev, "紧急求助") && pd_pop_vib(&P) == PD_VIB_ALERT);
+    pd_press(&P, 0);
+    assert(!P.power_off && P.led_on);
+    {
+        uint8_t px[PD_TOTAL * 3];
+        pd_render(&P, px);
+        int red = 0;
+        for (int i = 0; i < PD_RING; i++) red += px[i * 3] > 20 && px[i * 3 + 1] < px[i * 3] / 3;
+        run(250);
+        pd_render(&P, px);
+        for (int i = 0; i < PD_RING; i++) red += px[i * 3] > 20 && px[i * 3 + 1] < px[i * 3] / 3;
+        assert(red >= PD_RING);
+    }
+    pd_button(&P, PD_BTN_DOUBLE);
+    assert(pd_pop_event(&P, ev) && strstr(ev, "取消紧急求助") && !P.sos_until);
+    /* 过了 30 秒再按两下：不算取消 */
+    pd_press(&P, 1);
+    run(PD_SOS_MS + 100);
+    pd_press(&P, 0);
+    pd_pop_event(&P, ev);
+    run(PD_SOS_CANCEL_MS + 100);
+    pd_button(&P, PD_BTN_DOUBLE);
+    assert(!pd_pop_event(&P, ev));
     /* 耳机：插上 → 给耳机供电、声音走耳机、喇叭关；USB 口上的电不算充电 */
     pd_earphone(&P, 1);
     pd_power(&P, 1, 0, 0, 80);

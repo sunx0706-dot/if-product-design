@@ -14,16 +14,17 @@
   python3 tools/helmet_models.py            → model/helmets/*.stl、static-html/helmets3d/*.json（预览数据）
   python3 tools/helmet_models.py chick fox  → 只做这几款
 """
-import base64
 import json
 import math
 import pathlib
-import struct
 import sys
 
 import manifold3d as M
 import numpy as np
-from skimage.measure import marching_cubes
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import multicolor as MC  # noqa: E402
+from multicolor import smax, smin  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'model' / 'helmets'
@@ -41,15 +42,6 @@ DEG = math.pi / 180
 
 
 # ---------- 距离场的小工具（numpy，整块网格一起算） ----------
-def smin(a, b, k):
-    h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
-    return b * (1 - h) + a * h - k * h * (1 - h)
-
-
-def smax(a, b, k):
-    return -smin(-a, -b, k)
-
-
 def theta_max(az):
     """头盔在这个方位盖到离球顶多少度：正面窗口那段只到窗口上沿，别处到下沿（两边 6° 圆过去）"""
     a = np.abs((az + 180) % 360 - 180)
@@ -115,9 +107,13 @@ class Bump:
         raise ValueError(self.kind)
 
 
-def field(bumps, xs, ys, zs):
+def grid(xs, ys, zs):
     X, Y, Z = np.meshgrid(xs, ys, zs, indexing='ij')
-    P = np.stack([X, Y, Z], axis=-1)
+    return np.stack([X, Y, Z], axis=-1)
+
+
+def field(bumps, P):
+    X, Y, Z = P[..., 0], P[..., 1], P[..., 2]
     r = np.linalg.norm(P, axis=-1)
     pol = np.degrees(np.arccos(np.clip(Y / np.maximum(r, 1e-6), -1, 1)))
     az = np.degrees(np.arctan2(X, Z))
@@ -135,51 +131,71 @@ def field(bumps, xs, ys, zs):
     return d
 
 
-def build_mesh(bumps):
+def drain_holes(bumps):
+    """每个鼓包底下从里面开一个 Ø4 的小孔：光固化打印时空腔里的树脂流得出来（FDM 多色打印也不碍事）"""
+    out = []
+    for b in bumps:
+        n = b.c / np.linalg.norm(b.c)
+        hole = M.Manifold.cylinder(T + 2.0, 2.0, 2.0, 24).translate([0, 0, RI - 1.0])
+        z = np.array([0, 0, 1.0])
+        axis = np.cross(z, n)
+        ang = math.acos(np.clip(np.dot(z, n), -1, 1))
+        if np.linalg.norm(axis) > 1e-6:
+            axis /= np.linalg.norm(axis)
+            K = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+            Rm = np.eye(3) + math.sin(ang) * K + (1 - math.cos(ang)) * K @ K
+            hole = hole.transform(np.column_stack([Rm, np.zeros(3)]))
+        out.append(hole)
+    return out
+
+
+def build(fn):
+    """整块（单色 STL 用）和每种颜色一块（多色 3MF 用）"""
+    bumps = fn()
+    allb = bumps + [b.mirrored() for b in bumps]
     x0, x1, y0, y1, z0, z1 = BOX
     xs = np.arange(x0, x1 + H, H)
     ys = np.arange(y0, y1 + H, H)
     zs = np.arange(z0, z1 + H, H)
     left = xs[xs <= H * 2]                                      # 只算左半边（x ≤ 0，多算两格），再镜像
-    vol = np.concatenate([field(bumps, left, ys[i:i + 40], zs) for i in range(0, len(ys), 40)], axis=1).astype(np.float32)
-    vol = np.pad(vol, 1, constant_values=10.0)
-    v, f, _, _ = marching_cubes(vol, 0.0, spacing=(H, H, H))
-    v = v - H + np.array([left[0], ys[0], zs[0]])
-    mk = lambda tri: M.Manifold(M.Mesh(vert_properties=v.astype(np.float32), tri_verts=tri.astype(np.uint32).copy()))
-    m = mk(f)
-    if m.is_empty() or m.volume() < 0:
-        m = mk(f[:, ::-1])
-    half = m.trim_by_plane([-1, 0, 0], 0)
-    whole = half + half.mirror([1, 0, 0])
-    magnet = M.Manifold.cylinder(2.4, 3.1, 3.1, 32).rotate([-90, 0, 0]).translate([0, RI - 0.2, 0])
-    whole = whole - magnet
-    for b in bumps:                                             # 每个鼓包底下从里面开一个 Ø4 的小孔：光固化打印时空腔里的树脂流得出来
-        n = b.c / np.linalg.norm(b.c)
-        if abs(n[1]) > 0.999:
-            n = np.array([0.0, 1.0, 0.0]) if n[1] > 0 else n
-        hole = M.Manifold.cylinder(T + 2.0, 2.0, 2.0, 24).translate([0, 0, RI - 1.0])
-        z = np.array([0, 0, 1.0])
-        axis = np.cross(z, n)
-        ang = math.degrees(math.acos(np.clip(np.dot(z, n), -1, 1)))
-        if np.linalg.norm(axis) > 1e-6:
-            axis /= np.linalg.norm(axis)
-            K = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
-            Rm = np.eye(3) + math.sin(ang * DEG) * K + (1 - math.cos(ang * DEG)) * K @ K
-            hole = hole.transform(np.column_stack([Rm, np.zeros(3)]))
-        whole = whole - hole
-    bodies = sorted(whole.decompose(), key=lambda b: -b.volume())
-    return bodies[0], len([b for b in bodies if b.volume() > 5])
+    ds, ws = [], {}
+    for i in range(0, len(ys), 40):
+        P = grid(left, ys[i:i + 40], zs)
+        d = field(allb, P)
+        paint = Paint(P.reshape(-1, 3), bumps)
+        fn(paint)
+        w = paint.weights()
+        for k in set(ws) | set(w):
+            ws.setdefault(k, [np.zeros(x.shape) for x in ds])
+            ws[k].append(w[k].reshape(d.shape) if k in w else np.zeros(d.shape))
+        ds.append(d)
+    d = np.concatenate(ds, axis=1)
+    origin = (left[0], ys[0], zs[0])
+    cut = [M.Manifold.cylinder(2.4, 3.1, 3.1, 32).rotate([-90, 0, 0]).translate([0, RI - 0.2, 0])] + drain_holes(allb)
+    cutter = M.Manifold.batch_boolean(cut, M.OpType.Add)
+
+    def finish(m):
+        if m is None:
+            return None
+        half = m.trim_by_plane([-1, 0, 0], 0)
+        return MC.keep((half + half.mirror([1, 0, 0])) - cutter)
+    whole = finish(MC.from_volume(d, origin, H))
+    bodies = len(whole.decompose())
+    parts = []
+    for c, wl in ws.items():
+        m = finish(MC.from_volume(np.maximum(d, 0.5 - np.concatenate(wl, axis=1)), origin, H))
+        if m is not None and m.volume() > 3:
+            parts.append((c, m.simplify(0.05)))
+    parts.sort(key=lambda cm: -cm[1].volume())
+    return whole.simplify(0.04), bodies, parts
 
 
 # ---------- 上色 ----------
-def hexrgb(h):
-    return np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
-
-
-class Paint:
-    """每个顶点的位置量：方位 az、极角 pol（度）、离球心 r、窗口边 edge（离开口边多少度）、在哪个鼓包上。所有图案左右自动对称"""
+class Paint(MC.Layers):
+    """每个点的位置量：方位 az、极角 pol（度）、离球心 r、窗口边 edge（离开口边多少度）、在哪个鼓包上。所有图案左右自动对称"""
 
     def __init__(self, v, bumps):
+        super().__init__(len(v))
         self.p = v
         self.r = np.linalg.norm(v, axis=1)
         self.pol = np.degrees(np.arccos(np.clip(v[:, 1] / self.r, -1, 1)))
@@ -188,14 +204,6 @@ class Paint:
         self.edge = theta_max(self.az) - self.pol
         self.u = v / self.r[:, None]
         self.bd = [np.minimum(b.sdf(v), b.mirrored().sdf(v)) for b in bumps]
-        self.col = np.zeros((len(v), 3))
-
-    def fill(self, h):
-        self.col[:] = hexrgb(h)
-
-    def put(self, mask, h):
-        m = np.clip(np.asarray(mask, float), 0, 1)[:, None]
-        self.col = self.col * (1 - m) + hexrgb(h) * m
 
     @staticmethod
     def soft(x, w=0.8):
@@ -248,7 +256,7 @@ def chef(P=None):
 
 
 def astronaut(P=None):
-    """小宇航员：两边圆圆的通讯器，白壳，窗口一圈橘色框，顶上一颗小星"""
+    """小宇航员：两边圆圆的通讯器，灰蓝壳，窗口一圈橘色框，顶上一颗橘色小星（3 色）"""
     bumps = [E(-90, 58, 2, (15, 15, 6), blend=4)]
     if P is None:
         return bumps
@@ -256,23 +264,20 @@ def astronaut(P=None):
     P.put(P.frame(6), '#F08A4B')
     P.put(P.on(0), '#F08A4B')
     P.put(P.spot(-90, 58, 7), '#3E4A61')
-    P.put(P.spot(0, 0, 5), '#F4C95D')
-    P.put(P.rim(), '#8E9DB0')
-
+    P.put(P.spot(0, 0, 5), '#F08A4B')
+    P.put(P.rim(), '#3E4A61')
 
 def firefighter(P=None):
-    """小消防员：顶上一道筋，红壳 + 黄色反光条，额头金色盾牌"""
+    """小消防员：顶上一道筋，红壳 + 黄色反光条，额头金色盾牌（3 色）"""
     bumps = [E(0, 0, 3, (9, 70, 7), blend=5)]
     if P is None:
         return bumps
     P.fill('#C8463A')
-    P.put(P.on(0), '#8E2E27')
+    P.put(P.on(0), '#2E2A2B')
     P.put(P.lat(70, 76) * P.soft(P.aaz - 55, 2), '#F2C94C')
-    P.put(P.lat(71.8, 74.2) * P.soft(P.aaz - 55, 2), '#E9E4D6')
-    P.put(P.spot(0, 38, 9), '#E3B341')
+    P.put(P.spot(0, 38, 9), '#F2C94C')
     P.put(P.spot(0, 38, 4), '#C8463A')
     P.put(P.rim(), '#2E2A2B')
-
 
 def police(P=None):
     """小警察：藏青色帽顶，额头一道深色帽檐色块和金色警徽，下面浅蓝"""
@@ -351,29 +356,6 @@ def detective(P=None):
     P.put(P.rim(), '#6A4C35')
 
 
-def farmer(P=None):
-    """小农夫：草帽色的帽顶（微微鼓起），红帽带，下面牛仔蓝"""
-    bumps = [E(0, 0, 8, (54, 54, 14), blend=10)]
-    if P is None:
-        return bumps
-    P.fill('#5C7EA6')
-    P.put(P.above(48), '#E7C878')
-    P.put(P.lat(40, 46), '#C64A3E')
-    P.put(P.rim(), '#3F5C80')
-
-
-def painter(P=None):
-    """小画家：顶上一顶扁扁的贝雷帽（长在壳上），奶白身子，彩色颜料点"""
-    bumps = [E(0, 6, 5, (58, 58, 9), blend=6), E(0, 0, 16, (4, 4, 5), blend=3)]
-    if P is None:
-        return bumps
-    P.fill('#E3CFB2')
-    P.put(P.on(0) + P.on(1), '#C64A3E')
-    for az, pol, c in ((-70, 62, '#E6A23C'), (-100, 80, '#4E9AC7'), (-130, 60, '#79B26B'), (-160, 78, '#D46A8B'), (-85, 50, '#8E6BB8')):
-        P.put(P.spot(az, pol, 4.5), c)
-    P.put(P.rim(), '#B89C77')
-
-
 def builder(P=None):
     """小建筑工：黄色安全帽，顶上一道筋，白色反光条"""
     bumps = [E(0, 0, 3, (11, 72, 7), blend=6)]
@@ -401,18 +383,17 @@ def dino(P=None):
 
 
 def kitty(P=None):
-    """小猫：两只圆头三角耳（长在壳上），奶橘色、头顶虎斑纹，粉鼻子"""
+    """小猫：两只圆头三角耳（长在壳上），奶橘色、头顶虎斑纹，耳朵里和鼻子粉色（3 色）"""
     bumps = [C(-48, 28, -2, (14, 3, 22), tilt=-10, blend=6)]
     if P is None:
         return bumps
     P.fill('#F2C79C')
     stripes = P.above(40) * (np.abs(np.sin(P.az * DEG * 7)) < 0.2) * P.soft(P.aaz - 12, 1)
     P.put(stripes, '#D99460')
-    P.put(P.on(0), '#E9B583')
-    P.put(P.on(0) * P.spot(-48, 28, 6, 1), '#F2A9A9')
-    P.put(P.spot(0, 42, 3), '#E38C8C')
+    P.put(P.on(0), '#F2C79C')
+    P.put(P.on(0) * P.spot(-48, 28, 6, 1), '#EBA0A0')
+    P.put(P.spot(0, 42, 3), '#EBA0A0')
     P.put(P.rim(), '#D99460')
-
 
 def panda(P=None):
     """熊猫：两只圆耳朵（黑），白脸，窗口两个上角是黑眼圈"""
@@ -435,17 +416,6 @@ def dog(P=None):
     P.put(P.spot(0, 18, 16), '#C49A70')
     P.put(P.spot(-36, 50, 3.5), '#EFA9A3')
     P.put(P.rim(), '#9C6B4A')
-
-
-def bunny(P=None):
-    """小兔：两只长耳朵（长在头顶两侧），白色，耳朵里粉色"""
-    bumps = [E(-30, 14, 20, (8, 6, 26), tilt=-10, blend=8)]
-    if P is None:
-        return bumps
-    P.fill('#EAD6DC')
-    P.put(P.on(0) * P.soft(P.p[:, 2] - 2, 1.5) * P.soft(P.r - 95, 3), '#E7A3B1')
-    P.put(P.spot(-38, 52, 3.5), '#E7A3B1')
-    P.put(P.rim(), '#D7B8C2')
 
 
 def tiger(P=None):
@@ -510,21 +480,20 @@ def fox(P=None):
 
 
 def unicorn(P=None):
-    """独角兽：额头一只金色角（长在壳上），白色，后脑一道彩虹鬃毛"""
+    """独角兽：额头一只金色角（长在壳上），浅紫色，后脑一道粉蓝相间的鬃毛（4 色）"""
     bumps = [C(0, 16, -2, (8, 1.5, 34), tilt=-25, blend=5)]
     if P is None:
         return bumps
     P.fill('#DED6EC')
     P.put(P.on(0), '#E8C766')
     band = P.soft(14 - (180 - P.aaz), 1.5)
-    for i, c in enumerate(['#E9A3B2', '#F2C79C', '#F2E39A', '#AEDBB8', '#A9C4E8', '#C7B3E5']):
-        P.put(band * P.lat(5 + i * 13, 18 + i * 13, 0.8), c)
-    P.put(P.spot(-38, 52, 3.5), '#F1BFC6')
-    P.put(P.rim(), '#B9AED6')
-
+    for i in range(6):
+        P.put(band * P.lat(5 + i * 13, 18 + i * 13, 0.8), '#E9A3B2' if i % 2 == 0 else '#9DB8E3')
+    P.put(P.spot(-38, 52, 3.5), '#E9A3B2')
+    P.put(P.rim(), '#9DB8E3')
 
 def frog(P=None):
-    """青蛙：头顶两只大眼睛（鼓包），绿色，眼白眼珠画上去，窗口周围浅绿"""
+    """青蛙：头顶两只大眼睛（鼓包），绿色，眼白眼珠画上去，深绿卷边（4 色）"""
     bumps = [E(-30, 22, 6, (14, 14, 13), blend=6)]
     if P is None:
         return bumps
@@ -532,10 +501,8 @@ def frog(P=None):
     eye = P.on(0)
     P.put(eye * P.spot(-30, 32, 9), '#F5F3EF')
     P.put(eye * P.spot(-30, 34, 4.5), '#2B2320')
-    P.put(P.frame(7), '#C9E2B8')
-    P.put(P.spot(-38, 58, 3.5), '#EFA9A3')
+    P.put(P.spot(-38, 58, 3.5), '#5E9757')
     P.put(P.rim(), '#5E9757')
-
 
 def bear(P=None):
     """小熊：两只圆耳朵，栗色，耳朵里浅色，窗口下面浅色嘴套"""
@@ -560,77 +527,50 @@ def cloud(P=None):
     P.put(P.rim(), '#9CC1DD')
 
 
-def afro(P=None):
-    """彩虹：一圈一圈柔和的彩虹色带（形状就是光滑的圆壳）"""
-    bumps = []
-    if P is None:
-        return bumps
-    cols = ['#E9A3B2', '#F2C79C', '#F2E39A', '#AEDBB8', '#A9C4E8', '#C7B3E5']
-    P.fill(cols[-1])
-    for i, c in enumerate(cols):
-        P.put(P.lat(i * 16 - 5, i * 16 + 11, 1.2), c)
-    P.put(P.rim(), '#C7B3E5')
-
-
 DESIGNS = [
     ('职业', 'chef', '小厨师', chef), ('职业', 'astronaut', '小宇航员', astronaut), ('职业', 'firefighter', '小消防员', firefighter),
     ('职业', 'police', '小警察', police), ('职业', 'nurse', '小护士', nurse), ('职业', 'pilot', '小飞行员', pilot),
     ('职业', 'wizard', '小魔法师', wizard), ('职业', 'pirate', '小海盗', pirate), ('职业', 'detective', '小侦探', detective),
-    ('职业', 'farmer', '小农夫', farmer), ('职业', 'painter', '小画家', painter), ('职业', 'builder', '小建筑工', builder),
+    ('职业', 'builder', '小建筑工', builder),
     ('动物', 'dino', '小恐龙', dino), ('动物', 'kitty', '小猫', kitty), ('动物', 'panda', '熊猫', panda), ('动物', 'dog', '小狗', dog),
-    ('动物', 'bunny', '小兔', bunny), ('动物', 'tiger', '小老虎', tiger), ('动物', 'piggy', '小猪', piggy), ('动物', 'penguin', '企鹅', penguin),
+    ('动物', 'tiger', '小老虎', tiger), ('动物', 'piggy', '小猪', piggy), ('动物', 'penguin', '企鹅', penguin),
     ('动物', 'chick', '小鸡', chick), ('动物', 'fox', '小狐狸', fox), ('动物', 'unicorn', '独角兽', unicorn), ('动物', 'frog', '青蛙', frog),
-    ('动物', 'bear', '小熊', bear), ('其他', 'cloud', '云朵', cloud), ('其他', 'afro', '彩虹', afro),
+    ('动物', 'bear', '小熊', bear), ('其他', 'cloud', '云朵', cloud),
 ]
 
 
 # ---------- 输出 ----------
-def write_stl(path, v, t):
-    p = v[t]
-    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
-    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-    rec = np.zeros(len(t), dtype=[('n', '<f4', 3), ('v', '<f4', (3, 3)), ('a', '<u2')])
-    rec['n'], rec['v'] = n, p
-    with open(path, 'wb') as f:
-        f.write(b'Eve helmet'.ljust(80, b' '))
-        f.write(struct.pack('<I', len(t)))
-        f.write(rec.tobytes())
-
-
-def make(fn):
-    bumps = fn()
-    body, n_bodies = build_mesh(bumps + [b.mirrored() for b in bumps])
-    body = body.simplify(0.03)
-    mesh = body.to_mesh()
-    v = np.asarray(mesh.vert_properties)[:, :3].astype(np.float64)
-    t = np.asarray(mesh.tri_verts).astype(np.int64)
-    P = Paint(v, bumps)
-    fn(P)
-    return body, n_bodies, v, t, P.col
+def hard_colors(fn, v):
+    """预览：每个顶点取占比最大的那种颜色（和打印出来的分块一致）"""
+    paint = Paint(v, fn())
+    fn(paint)
+    w = paint.weights()
+    keys = list(w)
+    pick = np.argmax(np.stack([w[k] for k in keys]), axis=0)
+    return np.stack([MC.hexrgb(k) for k in keys])[pick]
 
 
 def main(keys=None):
     OUT.mkdir(parents=True, exist_ok=True)
     WEB.mkdir(parents=True, exist_ok=True)
     if not keys:
-        for old in OUT.glob('头盔-*.stl'):
+        for old in list(OUT.glob('头盔-*.stl')) + list(OUT.glob('头盔-*.3mf')):
+            old.unlink()
+        for old in WEB.glob('*.json'):
             old.unlink()
     idx_path = WEB / 'index.json'
     index = {x['key']: x for x in json.loads(idx_path.read_text(encoding='utf-8'))} if keys and idx_path.exists() else {}
     for grp, key, name, fn in DESIGNS:
         if keys and key not in keys:
             continue
-        body, n_bodies, v, t, col = make(fn)
-        bb = body.bounding_box()
-        grams = body.volume() / 1000 * 1.15
-        write_stl(OUT / f'头盔-{name}.stl', v.astype(np.float32), t)
-        rgb = np.round(np.clip(col, 0, 1) * 255).astype(np.uint8)
-        (WEB / f'{key}.json').write_text(json.dumps({
-            'v': base64.b64encode(np.round(v / 0.02).astype('<i2').tobytes()).decode(),
-            't': base64.b64encode(t.astype('<u4').tobytes()).decode(),
-            'c': base64.b64encode(rgb.tobytes()).decode()}), encoding='utf-8')
-        print(f'{name:5s} 实体 {n_bodies} 块  约 {grams:.0f} g  外形 {bb[3] - bb[0]:.0f}×{bb[4] - bb[1]:.0f}×{bb[5] - bb[2]:.0f} mm  三角形 {len(t)}', flush=True)
-        index[key] = {'group': grp, 'key': key, 'name': name, 'grams': round(grams), 'bodies': n_bodies,
+        whole, bodies, parts = build(fn)
+        bb = whole.bounding_box()
+        grams = whole.volume() / 1000 * 1.15
+        MC.write_3mf(OUT / f'头盔-{name}.3mf', parts, f'伊芙头盔 {name}')
+        MC.preview_colored(WEB / f'{key}.json', whole, lambda v: hard_colors(fn, v))
+        cols = [c for c, _ in parts]
+        print(f'{name:5s} 实体 {bodies} 块  {len(cols)} 色 {" ".join(cols)}  约 {grams:.0f} g  外形 {bb[3] - bb[0]:.0f}×{bb[4] - bb[1]:.0f}×{bb[5] - bb[2]:.0f} mm', flush=True)
+        index[key] = {'group': grp, 'key': key, 'name': name, 'grams': round(grams), 'bodies': bodies, 'colors': cols,
                       'size': [round(bb[3] - bb[0]), round(bb[4] - bb[1]), round(bb[5] - bb[2])],
                       'top': round(bb[4]), 'half_w': round(max(-bb[0], bb[3]))}
     order = [k for _, k, _, _ in DESIGNS if k in index]

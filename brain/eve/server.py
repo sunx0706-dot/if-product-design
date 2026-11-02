@@ -367,6 +367,23 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
         return {'key': key, 'url': f'{str(request.base_url).rstrip("/")}/voiceprint/health?key={key}'}
 
     # ---------- 接外部服务：Home Assistant、日历、邮箱（主人在 App 里填，加密存；接上前先试一下能不能用） ----------
+    # ---------- 紧急联系人（挂坠长按 10 秒报警时，把位置发给这些人；也能跟伊芙说「紧急联系人设成妈妈」） ----------
+    @app.get('/v1/users/{uid}/emergency_contacts', dependencies=[Depends(user_auth)])
+    def emergency_get(uid: str):
+        user_or_404(uid)
+        return store.kv(uid, 'emergency_contacts', [])
+
+    @app.put('/v1/users/{uid}/emergency_contacts', dependencies=[Depends(user_auth)])
+    def emergency_put(uid: str, body: list[dict]):
+        user_or_404(uid)
+        out = []
+        for c in body[:10]:
+            name = str(c.get('name', '')).strip()[:40]
+            if name and name not in [x['name'] for x in out]:
+                out.append({'name': name, 'channel': '短信' if c.get('channel') == '短信' else '微信'})
+        store.set_kv(uid, 'emergency_contacts', out)
+        return out
+
     @app.get('/v1/users/{uid}/integrations', dependencies=[Depends(user_auth)])
     def integrations(uid: str):
         user_or_404(uid)
@@ -443,7 +460,7 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
     # ---------- 给小智服务端用的兼容接口 ----------
     # 小智开源服务端可以把「大模型」配置成一个 OpenAI 格式的地址。把它指向这里，
     # 小智设备说的话就会进到伊芙的大脑，回答念回去。用 `user` 字段（或 X-Eve-User 头）指定是哪个用户。
-    # 手机 App 发来的定位（导航、地点提醒、夜归陪伴用）
+    # 手机 App 发来的定位（导航、地点提醒、紧急求助用）
     class LocationIn(BaseModel):
         lat: float
         lon: float

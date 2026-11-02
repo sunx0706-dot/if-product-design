@@ -1,8 +1,8 @@
-// 设置里的几张清单：她做过的事（能撤销的可以撤）、记忆（每条都能删）、设备钥匙、已登录的手机
+// 设置里的几张清单：她做过的事（能撤销的可以撤）、记忆（每条都能删）、设备钥匙、已登录的手机、紧急联系人
 import { useCallback, useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
-import type { Action, Api, AppToken, DeviceKey, Memory, Voiceprint } from '../api';
+import type { Action, Api, AppToken, DeviceKey, EmergencyContact, Memory, Voiceprint } from '../api';
 import { C } from '../theme';
 import { Button, Empty, Glass, Hint, Page, Row } from '../ui';
 
@@ -126,6 +126,39 @@ export function Voices({ api, onBack }: { api: Api; onBack: () => void }) {
             onPress={() => ask.setAsk({ text: `删掉${v.name}的声纹？删了以后${v.name}说话，伊芙就当不认识。`, go: async () => { await api.deleteVoiceprint(v.id).catch((e) => l.setErr(e.message)); l.reload(); } })} />
         )) : <Empty text={l.items ? '还没录过：现在谁跟伊芙说话都当主人' : '正在读…'} />}
       </Glass>
+    </Page>
+  );
+}
+
+// 紧急联系人：挂坠按住圆顶 10 秒报警时，伊芙把你的位置直接发给这些人（不再问你）
+export function Emergency({ api, onBack }: { api: Api; onBack: () => void }) {
+  const l = useList<EmergencyContact>(api.emergencyContacts);
+  const ask = useAsk();
+  const [name, setName] = useState('');
+  const [sms, setSms] = useState(false);
+  const save = async (list: EmergencyContact[]) => { await api.setEmergencyContacts(list).catch((e) => l.setErr(e.message)); l.reload(); };
+  return (
+    <Page title="紧急联系人" onBack={onBack}>
+      <Hint>遇到危险时，按住挂坠的圆顶 10 秒（5 秒起灯圈一格格变红、每秒震一下），伊芙马上把你的位置发给下面这些人，不再问你。
+        报警后 30 秒里按两下圆顶 = 误报，伊芙会告诉他们没事了。按住 3 秒就松手是关机。</Hint>
+      {ask.node}
+      {l.err ? <Text style={{ color: C.pink }}>{l.err}</Text> : null}
+      <Glass>
+        {l.items?.length ? l.items.map((c, i) => (
+          <Row key={c.name} title={c.name} detail={`${c.channel} · 删`} last={i === l.items!.length - 1}
+            onPress={() => ask.setAsk({ text: `不再把位置发给${c.name}？`, go: () => save(l.items!.filter((x) => x.name !== c.name)) })} />
+        )) : <Empty text={l.items ? '还没有：报警时位置发不出去，建议至少设一个' : '正在读…'} />}
+      </Glass>
+      <Glass style={{ padding: 16, gap: 10 }}>
+        <TextInput style={{ color: C.text, fontSize: 16, paddingVertical: 6 }} value={name} onChangeText={setName} placeholder="名字（微信 / 通讯录里的，比如：妈妈）" placeholderTextColor={C.muted} accessibilityLabel="紧急联系人的名字" />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button title="发微信" kind={sms ? 'glass' : 'primary'} onPress={() => setSms(false)} />
+          <Button title="发短信" kind={sms ? 'primary' : 'glass'} onPress={() => setSms(true)} />
+        </View>
+        <Button title="加上" disabled={!name.trim() || (l.items?.length ?? 0) >= 10}
+          onPress={async () => { await save([...(l.items ?? []), { name: name.trim(), channel: sms ? '短信' : '微信' }]); setName(''); }} />
+      </Glass>
+      <Hint>也可以直接跟伊芙说「紧急联系人加上妈妈」。消息由你的手机发出（微信或短信），所以手机要在身边、开着伊芙 App。</Hint>
     </Page>
   );
 }

@@ -1,11 +1,12 @@
-"""在外面（挂坠）：步行导航、到了 / 离开某个地方提醒、夜归陪伴。
+"""在外面（挂坠）：步行导航、到了 / 离开某个地方提醒、紧急求助。
 
 位置从哪来：手机 App 每隔一会儿把定位发过来（POST /v1/users/{id}/location），这里看要不要提醒：
   - 导航：走到下一个路口附近，就给挂坠一条提示（挂坠念出来、灯圈亮那一边；不震，震动导航首版不做）；
   - 地点提醒：「到公司提醒我交报销单」「离开家提醒我带钥匙」；
-  - 夜归陪伴：挂坠每隔几分钟轻轻问一下「还好吗」，按一下键就是好；一分钟没回应，挂坠告诉大脑（【事件：夜归没回应】），
-    大脑把主人最后的位置发给事先说好的紧急联系人（开始陪伴时主人已经同意过，这时不用再确认）。
-给挂坠的命令放进设备命令队列（target = pendant），挂坠导航、夜归时每几秒来取一次。
+  - 紧急求助（2026-11，替换原来的夜归陪伴）：主人在挂坠上按住圆顶 10 秒（firmware/pendant 的 pd_press），挂坠告诉大脑
+    【事件：紧急求助】，大脑马上把主人最后的位置发给事先设好的紧急联系人（设联系人时主人已经同意，这时不用再确认）；
+    报警后 30 秒里按两下 = 误报，大脑告诉联系人没事了。紧急联系人平时就设好（说「紧急联系人设成妈妈」，或在手机 App 里设）。
+给挂坠的命令放进设备命令队列（target = pendant），挂坠导航时每几秒来取一次。
 
 地图：高德 Web 服务（EVE_AMAP_KEY）。国内地图要用「火星坐标」（GCJ-02），手机给的是 GPS 坐标（WGS-84），这里先换算。
 """
@@ -36,12 +37,19 @@ TOOLS = [
             'place': {'type': 'string'}, 'text': {'type': 'string'}, 'when': {'type': 'string', 'enum': ['arrive', 'leave']}}},
     },
     {
-        'name': 'night_walk',
-        'description': ('夜归陪伴。start：开始（要先问清紧急联系人是谁，并跟主人说清楚：一分钟没回应就会把位置发给这个人，主人同意了再开始）；'
-                        'stop：到家了 / 不用了；alert：挂坠报「夜归没回应」时调用，把最后的位置发给紧急联系人（不用再确认）。'),
+        'name': 'emergency_contacts',
+        'description': ('紧急联系人（挂坠长按 10 秒报警时，把位置发给这些人）。add：加一个（name 是微信 / 通讯录里的名字，'
+                        'channel 微信或短信；加之前跟主人说清楚：报警时会直接把位置发给 ta，不再确认）；remove：去掉一个；list：看现在有谁。'),
         'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['action'], 'properties': {
-            'action': {'type': 'string', 'enum': ['start', 'stop', 'alert']}, 'contact': {'type': 'string'},
-            'every_min': {'type': 'integer'}}},
+            'action': {'type': 'string', 'enum': ['add', 'remove', 'list']}, 'name': {'type': 'string'},
+            'channel': {'type': 'string', 'enum': ['微信', '短信']}}},
+    },
+    {
+        'name': 'sos',
+        'description': ('紧急求助。alert：挂坠报「紧急求助」时马上调用，把主人最后的位置发给所有紧急联系人（不用再确认）；'
+                        'cancel：主人按两下取消 / 说「误报、没事了」时调用，告诉联系人没事了。'),
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['action'], 'properties': {
+            'action': {'type': 'string', 'enum': ['alert', 'cancel']}}},
     },
 ]
 NAMES = {t['name'] for t in TOOLS}
@@ -188,28 +196,40 @@ def execute(store, uid, name, inp, ToolError, add_phone_task):
         rems.append({'place': inp['place'], 'lat': p['lat'], 'lon': p['lon'], 'text': inp['text'], 'when': inp['when'], 'inside': inside})
         store.set_kv(uid, 'geo_reminders', rems)
         return f'好，{"到了" if inp["when"] == "arrive" else "离开"}{inp["place"]}时提醒你：{inp["text"]}'
-    if name == 'night_walk':
+    if name == 'emergency_contacts':
+        cs = store.kv(uid, 'emergency_contacts', [])
         act = inp['action']
-        if act == 'start':
-            if not inp.get('contact'):
-                raise ToolError('先问清紧急联系人是谁')
-            every = inp.get('every_min', 5)
-            store.set_kv(uid, 'night_walk', {'contact': inp['contact'], 'since': time.time()})
-            pend({'type': 'walk', 'on': 1, 'every_min': every})
-            return f'开始陪你走：每 {every} 分钟轻轻震一下问你，按一下挂坠就是没事；一分钟没回应，我会把你的位置发给{inp["contact"]}'
-        walk = store.kv(uid, 'night_walk')
-        if act == 'stop':
-            store.set_kv(uid, 'night_walk', None)
-            pend({'type': 'walk', 'on': 0})
-            return '到家就好'
-        if not walk:
-            raise ToolError('现在没在夜归陪伴')
-        where = f'，最后的位置：https://uri.amap.com/marker?position={here["lon"]:.6f},{here["lat"]:.6f}' if here else ''
-        text = f'我是伊芙。{store.user(uid)["name"]}正在走夜路回家，刚才一分钟没有回应我{where}。麻烦你联系一下 ta。'
-        # 主人开始陪伴时已经同意过：这里直接交给手机发出去，不再等确认
-        add_phone_task(store, uid, {'to': walk['contact'], 'channel': '微信', 'text': text})
-        store.log_action(uid, f'夜归没回应：已把位置发给{walk["contact"]}')
-        return f'已经把位置发给{walk["contact"]}了'
+        if act == 'list':
+            return '紧急联系人：' + '、'.join(f'{c["name"]}（{c["channel"]}）' for c in cs) if cs else '还没有紧急联系人'
+        if not inp.get('name'):
+            raise ToolError('是谁？')
+        cs = [c for c in cs if c['name'] != inp['name']]
+        if act == 'add':
+            cs.append({'name': inp['name'], 'channel': inp.get('channel') or '微信'})
+        store.set_kv(uid, 'emergency_contacts', cs)
+        return f'紧急联系人现在是：{"、".join(c["name"] for c in cs) or "（没有）"}' + ('。长按挂坠 10 秒，我会把你的位置发给他们' if act == 'add' else '')
+    if name == 'sos':
+        cs = store.kv(uid, 'emergency_contacts', [])
+        who = store.user(uid)['name']
+        if inp['action'] == 'alert':
+            where = f'，最后的位置：https://uri.amap.com/marker?position={here["lon"]:.6f},{here["lat"]:.6f}' if here else '（还没拿到位置）'
+            text = f'我是伊芙。{who}刚刚在挂坠上长按报警，可能遇到了危险{where}。请马上联系 ta，必要时报警（110）。'
+            store.set_kv(uid, 'sos', {'at': time.time(), 'to': [c['name'] for c in cs]})
+            for c in cs:                                    # 设联系人时主人已经同意：直接交给手机发，不再等确认
+                add_phone_task(store, uid, {'to': c['name'], 'channel': c['channel'], 'text': text})
+            store.log_action(uid, f'紧急求助：已把位置发给{"、".join(c["name"] for c in cs) or "（没有紧急联系人）"}')
+            if not cs:
+                return '还没有设紧急联系人，位置没发出去。告诉主人：可以马上打 110；以后说「紧急联系人设成某某」'
+            return f'已经把位置发给{"、".join(c["name"] for c in cs)}了'
+        last = store.kv(uid, 'sos')
+        if not last:
+            raise ToolError('刚才没有报警')
+        for name_ in last['to']:
+            c = next((x for x in cs if x['name'] == name_), {'channel': '微信'})
+            add_phone_task(store, uid, {'to': name_, 'channel': c['channel'], 'text': f'我是伊芙。刚才{who}的报警是误报，ta 没事了，别担心。'})
+        store.set_kv(uid, 'sos', None)
+        store.log_action(uid, '紧急求助取消（误报）：已告诉联系人没事了')
+        return '已经告诉他们没事了'
     raise ToolError(f'不认识的工具 {name}')
 
 

@@ -3,7 +3,7 @@
 //   显示：圆顶 17×17 小点阵 + 23 颗灯圈 + 振动马达（pendant_display，判断在 pendant_logic.c）
 //   按键（圆顶按下去）：按一下说话 / 打断，按两下停（停歌、知道了），长按 3 秒关机（再按一下开机）
 //   加速度计：拿起来亮屏；放下不动 2 分钟后屏幕全灭（Wi-Fi 保持，叫它照样应）
-//   iPhone 通知（pendant_ancs）、手机落下提醒、导航提示、地点提醒、夜归陪伴：命令从大脑来（eve_cloud）
+//   iPhone 通知（pendant_ancs）、手机落下提醒、导航提示、地点提醒：命令从大脑来（eve_cloud）；长按圆顶 10 秒报警（pendant_logic 的 pd_press）
 #include <driver/gpio.h>
 #include <driver/i2c_master.h>
 #include <esp_adc/adc_cali.h>
@@ -56,7 +56,7 @@ private:
         button_.OnClick([this]() {
             bool handled = false;
             display_->WithPendant([&](pd_t* p) {
-                handled = p->walk_ask_until || p->left_behind;     // 夜归时的「还好吗」、手机落下的提醒：按一下 = 知道了
+                handled = p->left_behind;                          // 手机落下的提醒：按一下 = 知道了
                 pd_button(p, PD_BTN_SHORT);
             });
             if (handled) return;
@@ -68,7 +68,9 @@ private:
             display_->WithPendant([](pd_t* p) { pd_button(p, PD_BTN_DOUBLE); });
             Application::GetInstance().AbortSpeaking(kAbortReasonNone);     // 停：停下正在念的、正在放的
         });
-        button_.OnLongPress([this]() { PowerOff(); });
+        // 按住圆顶：3 秒松手 = 关机，按满 10 秒 = 报警（时间都在 pendant_logic 里算）
+        button_.OnPressDown([this]() { display_->WithPendant([](pd_t* p) { pd_press(p, 1); }); });
+        button_.OnPressUp([this]() { display_->WithPendant([](pd_t* p) { pd_press(p, 0); }); });
     }
 
     void PowerOff() {
@@ -173,7 +175,7 @@ private:
         });
     }
 
-    // ---------- 大脑交代的事（导航、地点提醒、夜归陪伴） ----------
+    // ---------- 大脑交代的事（导航、地点提醒、等确认） ----------
     std::string Command(const std::string& json) {
         cJSON* o = cJSON_Parse(json.c_str());
         if (!o) return "不是 JSON";
@@ -188,8 +190,6 @@ private:
             } else if (type == "remind") {
                 pd_notification(p, "提醒");
                 say = "提醒你：" + str("text");
-            } else if (type == "walk") {
-                pd_walk(p, num("on", 0), num("every_min", 5));
             } else if (type == "confirm") {
                 pd_confirm(p, num("waiting", 0));
             } else {
@@ -216,7 +216,7 @@ private:
                         cJSON_Delete(o);
                         return r;
                     });
-        mcp.AddTool("self.eve.cmd", "伊芙大脑交给挂坠的命令（导航、提醒、夜归陪伴，由服务端自动调用）。cmd: 一条 JSON",
+        mcp.AddTool("self.eve.cmd", "伊芙大脑交给挂坠的命令（导航、提醒、等确认，由服务端自动调用）。cmd: 一条 JSON",
                     PropertyList({Property("cmd", kPropertyTypeString)}),
                     [this](const PropertyList& p) -> ReturnValue { return Command(p["cmd"].value<std::string>()); });
         mcp.AddTool("self.power.off", "关机。只在用户明确说「关机」时调用。调用前先简短道别；再按一下圆顶开机",
@@ -245,7 +245,10 @@ private:
             bool has = false;
             display_->WithPendant([&](pd_t* p) { has = pd_pop_event(p, event); });
             auto& app = Application::GetInstance();
-            if (has) app.WakeWordInvoke(event);                    // 告诉大脑（夜归没回应、手机落下了）
+            if (has) app.WakeWordInvoke(event);                    // 告诉大脑（紧急求助、手机落下了）
+            bool off = false;
+            display_->WithPendant([&](pd_t* p) { off = p->power_off; p->power_off = 0; });
+            if (off) PowerOff();
             bool docked = false;
             int battery = 0;
             display_->WithPendant([&](pd_t* p) { docked = p->usb || p->qi; battery = p->battery_pct; });

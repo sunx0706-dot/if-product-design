@@ -33,6 +33,7 @@ export type Integration = { kind: 'home_assistant' | 'caldav' | 'imap'; created:
 export type AppToken = { id: string; name: string; created: number; last_used: number | null };
 export type DiaryItem = { time: string; text: string; kind: 'pay' | 'message' | 'calendar' | 'note' | 'home' | 'failed' | 'other' };
 export type DiaryDay = { date: string; title: string; weekday: string; note: string; items: DiaryItem[] };
+export type EmergencyContact = { name: string; channel: '微信' | '短信' };
 export type PhoneTask = { id: string; kind: string; payload: { to: string; channel: string; text: string } };
 
 export class ApiError extends Error {
@@ -93,6 +94,8 @@ export function api(s: Session) {
     voiceprints: () => get<Voiceprint[]>('/voiceprints'),
     deleteVoiceprint: (vid: string) => send('DELETE', `/voiceprints/${vid}`),
     integrations: () => get<Integration[]>('/integrations'),
+    emergencyContacts: () => get<EmergencyContact[]>('/emergency_contacts'),
+    setEmergencyContacts: (list: EmergencyContact[]) => send<EmergencyContact[]>('PUT', '/emergency_contacts', list),
     connect: (kind: Integration['kind'], body: Record<string, string>) => send<{ ok: boolean }>('PUT', `/integrations/${kind}`, body),
     disconnect: (kind: Integration['kind']) => send('DELETE', `/integrations/${kind}`),
     appTokens: () => get<AppToken[]>('/app_tokens'),
