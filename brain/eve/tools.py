@@ -442,12 +442,8 @@ def _play(store, uid, track, queue):
     t = music.Track(**track)
     src = music.source_of(t.id)
     store.set_music(uid, track, queue, 'playing')
-    try:
-        lyr = music.lyrics_cmd(src.lyrics(t))              # 戴着头盔时显示在脸的窗口下面（firmware/face/globe.c）
-    except Exception:
-        lyr = None
     store.add_device_cmd(uid, {'type': 'music', 'action': 'play', 'track': track, 'url': src.stream_url(t),
-                               'cover': music.b64(music.texture_for(t)), **({'lyrics': lyr} if lyr else {})})
+                               'cover': music.b64(music.texture_for(t))})
     return t
 
 

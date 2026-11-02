@@ -1174,9 +1174,8 @@ def test_diary_and_picture_album(tmp_path, monkeypatch):
     assert diary.days(store, other)[0]['note'] == '今天很安静，我在家等你。'
 
 
-def test_cover_order_and_lyrics(library, env):
-    """封面：先专辑封面，没有就用单曲封面；歌词：同名 .lrc（带时间 / 不带时间都行），画成 8 行高的点阵跟着放歌命令一起给球"""
-    import base64
+def test_cover_order(library, env):
+    """封面：先专辑封面，没有就用单曲封面"""
     from PIL import Image
     settings, store, uid = env
     # 夜曲不在专辑文件夹里：用它自己的同名图片（单曲封面）
@@ -1190,19 +1189,7 @@ def test_cover_order_and_lyrics(library, env):
     sunny = next(t for t in src._tracks() if t.title == '晴天')
     tex = _music.cover_texture(src.cover(sunny))
     assert tex[0] > 200 and tex[1] < 60                                                  # 左边是红的：专辑封面
-    # 歌词
-    assert _music.parse_lrc('[ti:晴天]\n[00:12.50]故事的小黄花\n[00:16.00][01:20.00]从出生那年就飘着\n') == [
-        (12500, '故事的小黄花'), (16000, '从出生那年就飘着'), (80000, '从出生那年就飘着')]
-    assert [t for t, _ in _music.parse_lrc('第一句\n第二句', 100)] == [8000, 50000]          # 没时间：平均分
-    cols = _music.lyric_bitmap('晴天')
-    assert cols and len(cols) % 2 == 0 and any(cols) and max(int.from_bytes(cols[i:i + 2], 'little') for i in range(0, len(cols), 2)) < 256
-    (library / '叶惠美' / '周杰伦 - 晴天.lrc').write_text('[00:01.00]故事的小黄花\n[00:05.00]从出生那年就飘着\n', encoding='utf-8')
-    tools.execute(store, uid, tools.OWNER, 'music_play', {'query': '晴天'})
-    cmd = store.take_device_cmds(uid)[0]
-    lyr = cmd['lyrics']
-    assert lyr['type'] == 'lyrics' and [x['t'] for x in lyr['lines']] == [1000, 5000]
-    assert len(base64.b64decode(lyr['lines'][0]['b'])) == lyr['lines'][0]['w'] * 2
-    # Subsonic：先拿专辑封面，拿不到再用歌自己的封面；歌词先要带时间的
+    # Subsonic：先拿专辑封面，拿不到再用歌自己的封面
     calls = []
 
     def http(url):
@@ -1211,11 +1198,7 @@ def test_cover_order_and_lyrics(library, env):
             return _json.dumps({"subsonic-response": {"status": "ok", "album": {'coverArt': 'al-9'}}}).encode()
         if 'getCoverArt.view' in url:
             return b'\x89PNGfake' if 'id=al-9' in url else b'{"subsonic-response":{"status":"failed"}}'
-        if 'getLyricsBySongId' in url:
-            return _json.dumps({'subsonic-response': {'status': 'ok', 'lyricsList': {'structuredLyrics': [
-                {'synced': True, 'line': [{'start': 3000, 'value': '第二句'}, {'start': 1000, 'value': '第一句'}]}]}}}).encode()
         raise RuntimeError(url)
     ss = _music.SubsonicSource('http://nd', 'u', 'p', http=http)
     t = _music.Track('subsonic:5', '晴天', '周杰伦', '叶惠美', 200, 'a9', 'mf-5')
     assert ss.cover(t) == b'\x89PNGfake' and any('getAlbum.view' in c for c in calls)
-    assert ss.lyrics(t) == [(1000, '第一句'), (3000, '第二句')]

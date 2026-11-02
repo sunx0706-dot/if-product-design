@@ -56,10 +56,6 @@ class Source:
         """封面图片的原始字节（jpg / png）：先找专辑封面，没有就用单曲封面；都没有返回 None"""
         return None
 
-    def lyrics(self, track):
-        """歌词：[(开始的毫秒, 这一句)]，按时间排好；没有就 []"""
-        return []
-
     def stream_url(self, track):
         """放这首歌的地址（http(s):// 或 file://）"""
         raise NotImplementedError
@@ -119,12 +115,6 @@ class LocalSource(Source):
                 return c.read_bytes()
         return _embedded_cover(p)                            # 再看歌曲文件里自带的封面
 
-    def lyrics(self, track):
-        lrc = self._path(track).with_suffix('.lrc')
-        if lrc.is_file():
-            return parse_lrc(lrc.read_text(encoding='utf-8', errors='replace'), track.duration_s)
-        return []
-
     def stream_url(self, track):
         return self._path(track).resolve().as_uri()
 
@@ -180,25 +170,6 @@ class SubsonicSource(Source):
                 continue
         return None
 
-    def lyrics(self, track):
-        """先要带时间的歌词（OpenSubsonic 的 getLyricsBySongId），没有就要纯文字的（getLyrics），平均分到整首歌"""
-        try:
-            r = self._get('getLyricsBySongId', id=track.id.split(':', 1)[1])
-            for block in (r.get('lyricsList') or {}).get('structuredLyrics', []):
-                lines = [(int(l.get('start', 0)), l.get('value', '')) for l in block.get('line', [])]
-                if block.get('synced') and lines:
-                    return [(t, x.strip()) for t, x in sorted(lines) if x.strip()]
-                if lines:
-                    return spread([x for _, x in lines], track.duration_s)
-        except Exception:
-            pass
-        try:
-            r = self._get('getLyrics', artist=track.artist, title=track.title)
-            text = (r.get('lyrics') or {}).get('value', '')
-            return spread([x for x in text.splitlines() if x.strip()], track.duration_s) if text else []
-        except Exception:
-            return []
-
     def stream_url(self, track):
         return self._url('stream', id=track.id.split(':', 1)[1], format='mp3', maxBitRate=128)
 
@@ -229,76 +200,6 @@ def search(query, limit=5):
         except Exception:
             continue                                        # 一个曲库连不上，不影响别的
     return out[:limit] if query else out
-
-
-# ---------- 歌词 ----------
-
-def _ms(m):
-    mm, ss = m.split(':', 1)
-    return int(round((int(mm) * 60 + float(ss)) * 1000))
-
-
-def parse_lrc(text, duration_s=0):
-    """LRC 歌词（[01:02.50]这一句，一行可以有好几个时间）→ [(毫秒, 这一句)]；没有时间的纯文字就平均分到整首歌"""
-    import re
-    out, plain = [], []
-    for line in text.splitlines():
-        tags = re.findall(r'\[(\d+:\d+(?:\.\d+)?)\]', line)
-        words = re.sub(r'\[[^\]]*\]', '', line).strip()
-        if tags:
-            out += [(_ms(t), words) for t in tags if words]
-        elif words and not re.match(r'^\[?[a-z]+:', line):
-            plain.append(words)
-    return sorted(out) if out else spread(plain, duration_s)
-
-
-def spread(lines, duration_s):
-    """没有时间的歌词：平均分到整首歌（前后各留 8%）"""
-    if not lines:
-        return []
-    total = (duration_s or 240) * 1000
-    step = total * 0.84 / len(lines)
-    return [(int(total * 0.08 + i * step), x.strip()) for i, x in enumerate(lines)]
-
-
-LYRIC_H = 8                       # 球上歌词那一条有 8 行灯（第 18–25 圈，一列一列对齐）
-# 缝合像素 8 px（Fusion Pixel，OFL 开源可商用，字体和许可在 brain/eve/fonts/）：汉字 7 点高，逗号句号往下多 1 行
-LYRIC_FONT = (str(pathlib.Path(__file__).resolve().parent / 'fonts' / 'fusion-pixel-8px-sc.otf'), 8, 0)
-LYRIC_TOP = 3                     # 这款字在 8 px 时，字顶离画的起点 3 行
-MAX_LYRIC_LINES, MAX_LYRIC_COLS = 96, 4000
-
-
-def lyric_bitmap(text):
-    """一句歌词 → 一列一列的点阵（每列 8 个点，用 2 字节存，低位是最上面那行）。没装字体 / Pillow 返回 None"""
-    try:
-        from PIL import Image, ImageDraw, ImageFont
-        font = ImageFont.truetype(LYRIC_FONT[0], LYRIC_FONT[1], index=LYRIC_FONT[2])
-    except Exception:
-        return None
-    w = max(1, int(font.getlength(text)) + 1)
-    im = Image.new('1', (w, LYRIC_H), 0)
-    ImageDraw.Draw(im).text((0, -LYRIC_TOP), text, font=font, fill=1)
-    px = im.load()
-    cols = bytearray()
-    for x in range(w):
-        v = sum(1 << y for y in range(LYRIC_H) if px[x, y])
-        cols += bytes((v & 0xFF, v >> 8))
-    return cols
-
-
-def lyrics_cmd(lines):
-    """给球的歌词命令：[{t 毫秒, w 宽, b 点阵 base64}]，太长的截掉（球上留的地方有限）"""
-    out, used = [], 0
-    for t, text in lines[:MAX_LYRIC_LINES]:
-        cols = lyric_bitmap(text)
-        if cols is None:
-            return None
-        w = len(cols) // 2
-        if used + w > MAX_LYRIC_COLS:
-            break
-        used += w
-        out.append({'t': int(t), 'w': w, 'b': base64.b64encode(bytes(cols)).decode()})
-    return {'type': 'lyrics', 'lines': out} if out else None
 
 
 def _embedded_cover(path):

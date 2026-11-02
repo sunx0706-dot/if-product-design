@@ -137,7 +137,6 @@ static void cover_sea(const uint8_t *rgb, float sea[GLOBE_SEA_N][GLOBE_SEA_N][3]
 }
 
 void globe_set_cover(globe_t *g, const uint8_t rgb[GLOBE_COVER_N * GLOBE_COVER_N * 3]) {
-    globe_lyrics_clear(g);                          /* 新的一首：上一首的歌词清掉，从头计时 */
     const int n = GLOBE_COVER_N * GLOBE_COVER_N;
     if (g->has_cover) {
         memcpy(g->cover_old, g->cover, sizeof(g->cover));
@@ -183,7 +182,6 @@ static void cover_texel(const globe_t *g, float u, float v, float rgb[3]) {
 }
 
 static int helmet_where(const globe_led_info_t *L, float *u, float *v);
-static int lyric_px(const globe_t *g, int x, int row, int win_cols);
 
 static float wrap180(float d) {
     d = fmodf(d + 180.0f, 360.0f);
@@ -486,7 +484,6 @@ void globe_tick(globe_t *g, uint32_t dt_ms) {
     g->clock_mix = approach(g->clock_mix, show_clock ? 1.0f : 0.0f, (float)dt_ms / 1500.0f);
     g->band_flash = approach(g->band_flash, 0, (float)dt_ms / 2500.0f);
     face_tick(&g->face, dt_ms);
-    if (g->mode == GLOBE_MUSIC || g->mode == GLOBE_COVER) g->lyric_ms += dt_ms;
     if (g->pic.active) {
         pxs_tick(&g->pic, dt_ms);
         int done = pxs_done(&g->pic);
@@ -569,9 +566,9 @@ static float shutdown_light(const globe_t *g, const globe_led_info_t *L, float *
 }
 
 /* 底层灯效：某个模式下某颗灯的颜色（0–1，按人眼亮度，后面再做 gamma） */
-/* 戴着头盔放歌：只有正面的窗口和下面一圈裙边露着。窗口分上下两块：
- *   上面（第 8–17 圈）：封面，大大的一块放在正中，两边淡进封面颜色的海；跟着节拍一亮。
- *   下面 8 行（第 18–25 圈）：歌词，暖白色，一句一句跟着歌走；这首没有歌词就是 8 根跳动的柱子。
+/* 戴着头盔放歌：只有正面的窗口和下面一圈裙边露着。
+ *   窗口：整个都是封面（高 = 窗口的高，宽一样，放在正中），两边淡进封面颜色的海；跟着节拍一亮。
+ *         这首没有封面：8 根跳动的柱子。
  *   裙边：封面颜色的海（没封面就是音乐的颜色），跟着节拍闪。 */
 static int helmet_music(const globe_t *g, globe_mode_t m, const globe_led_info_t *L, float rgb[3]) {
     float u = 0, v = 0, az = atan2f(L->x, L->z) / DEG;
@@ -586,44 +583,25 @@ static int helmet_music(const globe_t *g, globe_mode_t m, const globe_led_info_t
         for (int i = 0; i < 3; i++) rgb[i] = sea[i] * (0.25f + 0.75f * g->beat);
         return 1;
     }
-    if (L->polar >= GLOBE_COVER_WIN_BOTTOM) {                                     /* 下面：歌词或柱子 */
-        int row = (int)lroundf(L->gv) - (GLOBE_LYRIC_ROW0 - GLOBE_GRID_ROW0);
-        int win_cols = (int)(2 * GLOBE_HELMET_WIN_AZ / GLOBE_GRID_COL_DEG);
-        int x = (int)lroundf((az + GLOBE_HELMET_WIN_AZ) / GLOBE_GRID_COL_DEG - 0.5f);
-        if (g->lyric_n) {
-            if (row >= 0 && row < GLOBE_LYRIC_H && lyric_px(g, x, row, win_cols)) {
-                rgb[0] = 1.0f; rgb[1] = 0.93f; rgb[2] = 0.82f;
-            } else {
-                for (int i = 0; i < 3; i++) rgb[i] = sea[i] * 0.04f;              /* 字的底：一点点封面的颜色 */
-            }
-            return 1;
-        }
-        float hb = clampf(1 - (L->polar - GLOBE_COVER_WIN_BOTTOM) / (GLOBE_HELMET_EDGE - GLOBE_COVER_WIN_BOTTOM), 0, 1);   /* 从下往上 */
+    if (!cover) {                                                                  /* 没封面：柱子从下往上跳 */
+        float hb = clampf(1 - (L->polar - GLOBE_HELMET_WIN_TOP) / (GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP), 0, 1);
         int b = (int)clampf(u * GLOBE_BANDS, 0, GLOBE_BANDS - 0.001f);
         float level = clampf(powf(g->bands[b], 1.1f), 0, 1);
         int gap = fabsf(u * GLOBE_BANDS - b - 0.5f) > 0.38f;
-        float val = gap ? 0 : hb < level - 0.1f ? 0.75f : hb < level + 0.04f ? 1.0f : 0.04f;
+        float val = gap ? 0 : hb < level - 0.06f ? 0.75f : hb < level + 0.03f ? 1.0f : 0.04f;
         hsv(g->music_hue + b * 14.0f, 0.8f, val, rgb);
         return 1;
     }
-    /* 上面：封面。高 = 这一块的高度，宽一样（正方形），放在正中 */
-    float h = GLOBE_COVER_WIN_BOTTOM - GLOBE_HELMET_WIN_TOP, mid = (GLOBE_COVER_WIN_BOTTOM + GLOBE_HELMET_WIN_TOP) / 2;
+    float h = GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP, mid = (GLOBE_HELMET_EDGE + GLOBE_HELMET_WIN_TOP) / 2;
     float cu = 0.5f + az * fmaxf(sinf(L->polar * DEG), 0.2f) / fmaxf(sinf(mid * DEG), 0.2f) / h;
-    float cv = (L->polar - GLOBE_HELMET_WIN_TOP) / h;
-    float pulse = 0.85f + 0.15f * g->beat;
-    if (!cover) {                                                                  /* 没封面：音乐的颜色慢慢流 */
-        float wave = 0.5f + 0.5f * sinf(2 * PI * (cv * 0.8f - g->t_ms / 2400.0f));
-        hsv(g->music_hue + cu * 40, 0.75f, (0.25f + 0.5f * wave) * pulse, rgb);
-        return 1;
-    }
+    float cv = clampf((L->polar - GLOBE_HELMET_WIN_TOP) / h, 0, 0.999f);
+    float pulse = 0.85f + 0.15f * g->beat, cov[3];
     if (cu >= 0 && cu < 1) {
-        float cov[3];
-        cover_texel(g, cu, clampf(cv, 0, 0.999f), cov);
+        cover_texel(g, cu, cv, cov);
         for (int i = 0; i < 3; i++) rgb[i] = cov[i] * pulse;
     } else {
-        float d = cu < 0 ? -cu : cu - 1, melt = 0.9f * expf(-d * 2.5f);               /* 两边：封面边上的颜色化开，整条都是封面的颜色 */
-        float cov[3];
-        cover_texel(g, clampf(cu, 0, 0.999f), clampf(cv, 0, 0.999f), cov);
+        float d = cu < 0 ? -cu : cu - 1, melt = 0.9f * expf(-d * 2.5f);               /* 两边：封面边上的颜色化开 */
+        cover_texel(g, clampf(cu, 0, 0.999f), cv, cov);
         for (int i = 0; i < 3; i++) rgb[i] = (sea[i] * GLOBE_SEA_K * 0.8f * (1 - melt) + cov[i] * 0.85f * melt) * pulse;
     }
     return 1;
@@ -725,43 +703,6 @@ static int helmet_where(const globe_led_info_t *L, float *u, float *v) {
 int globe_helmet_lit(const globe_t *g, int k) {
     (void)g;
     return helmet_where(&GLOBE_LEDS[k], NULL, NULL) != 0;
-}
-
-void globe_lyrics_clear(globe_t *g) {
-    g->lyric_n = g->lyric_used = 0;
-    g->lyric_ms = 0;
-}
-
-int globe_lyrics_add(globe_t *g, uint32_t t_ms, const uint16_t *cols, int w) {
-    if (w <= 0 || g->lyric_n >= GLOBE_LYRIC_LINES || g->lyric_used + w > GLOBE_LYRIC_COLS) return -1;
-    if (g->lyric_n && t_ms < g->lyric_t[g->lyric_n - 1]) return -1;
-    g->lyric_t[g->lyric_n] = t_ms;
-    g->lyric_at[g->lyric_n] = g->lyric_used;
-    g->lyric_w[g->lyric_n] = (uint16_t)w;
-    memcpy(&g->lyric_cols[g->lyric_used], cols, (size_t)w * sizeof(uint16_t));
-    g->lyric_used = (uint16_t)(g->lyric_used + w);
-    g->lyric_n++;
-    return 0;
-}
-
-/* 歌词这一格亮不亮：x 是窗口里从左数第几列（窗口约 26 列），row 是第几行（0 = 最上）。
- * 当前这一句放得下就居中；放不下就在这一句的时间里从头滚到尾（开头、结尾各停一下） */
-static int lyric_px(const globe_t *g, int x, int row, int win_cols) {
-    if (!g->lyric_n || g->lyric_ms < g->lyric_t[0]) return 0;
-    int i = 0;
-    while (i + 1 < g->lyric_n && g->lyric_t[i + 1] <= g->lyric_ms) i++;
-    int w = g->lyric_w[i];
-    uint32_t dur = i + 1 < g->lyric_n ? g->lyric_t[i + 1] - g->lyric_t[i] : 5000;
-    float off;
-    if (w <= win_cols) {
-        off = (win_cols - w) / 2.0f;
-    } else {
-        float p = clampf(((float)(g->lyric_ms - g->lyric_t[i]) - 500.0f) / fmaxf((float)dur - 1100.0f, 300.0f), 0, 1);
-        off = -p * (float)(w - win_cols);
-    }
-    int col = x - (int)lroundf(off);
-    if (col < 0 || col >= w) return 0;
-    return (g->lyric_cols[g->lyric_at[i] + col] >> row) & 1;
 }
 
 void globe_set_accessory(globe_t *g, globe_accessory_t a) {
