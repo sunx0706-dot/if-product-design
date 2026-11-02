@@ -76,10 +76,11 @@ private:
         person_ = new PersonDetector(camera_, [this](bool present, float az) { display_->SetPerson(present, az); });
     }
 
-    // 球顶的磁场芯片（TMAG5273A1，I2C 地址 0x35，和摄像头共用一条 I2C；小板见 hardware/hat-sensor）：
+    // 球顶的磁场芯片（TMAG5273A1 或 A2，I2C 地址都是 0x35，和摄像头共用一条 I2C；小板见 hardware/hat-sensor）：
     // 每 200 ms 读一次 Z 方向的磁场，交给伊芙的行为逻辑认出戴的是发箍、头盔还是什么都没戴（eve_magnet）。
     // 没装这块小板（读不到）就当什么都没戴。
     i2c_master_dev_handle_t hat_ = nullptr;
+    float hat_range_mt_ = 40.0f;
     void InitializeHatSensor() {
         i2c_device_config_t dev = {};
         dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
@@ -94,6 +95,11 @@ private:
             hat_ = nullptr;
             return;
         }
+        // DEVICE_ID（0x0D）低 2 位：1 = A1（量程 ±40 mT），2 = A2（±133 mT）。两种都能用，换算不一样
+        const uint8_t idr = 0x0D;
+        uint8_t id = 1;
+        i2c_master_transmit_receive(hat_, &idr, 1, &id, 1, 50);
+        hat_range_mt_ = (id & 0x3) == 2 ? 133.0f : 40.0f;
         xTaskCreate([](void* a) { static_cast<EveSphereBoard*>(a)->HatLoop(); }, "hat", 3072, this, 2, nullptr);
     }
     void HatLoop() {
@@ -101,7 +107,7 @@ private:
             const uint8_t reg = 0x16;                               // Z_MSB_RESULT、Z_LSB_RESULT
             uint8_t b[2];
             if (i2c_master_transmit_receive(hat_, &reg, 1, b, 2, 50) == ESP_OK) {
-                float mt = (int16_t)((b[0] << 8) | b[1]) * 40.0f / 32768.0f;
+                float mt = (int16_t)((b[0] << 8) | b[1]) * hat_range_mt_ / 32768.0f;
                 display_->WithEve([mt](eve_t* e) { eve_magnet(e, mt); });
             }
             vTaskDelay(pdMS_TO_TICKS(200));

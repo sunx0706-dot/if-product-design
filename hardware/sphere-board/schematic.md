@@ -59,6 +59,7 @@
 | J5 | 灯珠数据 8 路 | 1→GND，2→LED_O1，3→LED_O0，4→LED5V_F，5→LED5V_F，6→GND |
 | J6 | 灯珠电源 | 1→GND，2→LED_O3，3→LED_O2，4→LED5V_F，5→LED5V_F，6→GND |
 | J7 |  | 1→GND，2→LED_O5，3→LED_O4，4→LED5V_B，5→LED5V_B，6→GND |
+| J8 | 球顶磁场小板（认头盔、发箍） | 1→GND，2→+3V3，3→CAM_SDA，4→CAM_SCL |
 | L1 | 3.3V 降压电感 | 1→SW33，2→+3V3 |
 | L2 | 内核降压电感 | 1→SW_HP，2→VDD_HP |
 | Q1 |  | 1→LED_G0，2→+5V，3→LED5V_F |

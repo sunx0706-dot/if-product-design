@@ -403,7 +403,7 @@ def route(board, g, net, src, dst=None, to_net=False):
         return False
     length, vias = commit(board, g, net, path, end_via=dst is None, pvia_ok=pvia_ok)
     print(f'  {net}：{src.GetParent().GetReference()}.{src.GetNumber()} → '
-          f'{dst.GetParent().GetReference() + "." + dst.GetNumber() if dst else "3.3V 层"}，长 {length:.1f} mm，过孔 {vias} 个（搜了 {n} 格）')
+          f'{dst.GetParent().GetReference() + "." + dst.GetNumber() if dst else net + " 整层"}，长 {length:.1f} mm，过孔 {vias} 个（搜了 {n} 格）')
     return True
 
 

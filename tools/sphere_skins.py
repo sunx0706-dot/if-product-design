@@ -114,18 +114,19 @@ def ears(style):
     return tris
 
 
-# ---------- 头盔（2026-11）：比发箍盖得多，前面开一个大口子露出脸 ----------
-# 前面（左右 ±50° 以内）只盖到球顶往下 16°：眼睛、表情（从 34° 开始）、「画给你看」（从 18° 开始）、摄像头都露着；
-# 两边和后面盖到 72°（碗沿在 100°，转身碰不到）。头盔吸在球上，跟着球一起转。边上一圈卷边加厚。磁铁 4 片：顶上、后面、左右。
+# ---------- 头盔（2026-11 定：包裹式）：整个球包住，只露正面「脸」那一块；要整球亮就摘掉 ----------
+# 开口和固件一样（firmware/face/globe.h 的 GLOBE_HELMET_*）：左右 ±50°、从极角 30° 到下沿；下沿在极角 95°（碗沿上面约 1 cm，转身不碰）。
+# 顶上正中那片磁铁 S 极朝里（给球顶的磁场芯片认，hardware/hat-sensor）；吸住用的几对磁铁离球顶 40° 以外。
 HELMETS = {'astronaut': '宇航员', 'hardhat': '安全帽', 'cathelmet': '猫耳头盔'}
 HELMET_COLORS = {'astronaut': '#F4F5F7', 'hardhat': '#FFC233', 'cathelmet': '#F3C9C2'}
-FRONT_DEG, BACK_DEG, HT = 16.0, 72.0, 1.6
+WIN_AZ, WIN_TOP, EDGE_DEG, HT = 50.0, 30.0, 95.0, 1.6
+FRONT_DEG, BACK_DEG = WIN_TOP - 1.5, EDGE_DEG
 
 
 def theta_max(az):
-    """头盔下沿在这个方位（度，0 = 正前方）离球顶多少度"""
+    """头盔下沿在这个方位（度，0 = 正前方）离球顶多少度：正面窗口那一段只盖到窗口上沿，别处一直盖到下沿"""
     a = abs((az + 180) % 360 - 180)
-    t = min(1.0, max(0.0, (a - 50) / 32))          # 眼睛最外边在左右约 41°、画面那块约 40°：从 50° 开始往下包，82° 以外包到底
+    t = min(1.0, max(0.0, (a - WIN_AZ) / 6))            # 窗口两边 6° 收过去（圆角）
     t = t * t * (3 - 2 * t)
     return FRONT_DEG + (BACK_DEG - FRONT_DEG) * t
 
@@ -216,7 +217,7 @@ def helmet(style):
         tris += stalk(150, 24, ro - 0.3, 16.0, 1.2)                                # 天线
         tris += ball(np.array(sph(ro + 17.5, 150, 24)), 3.0)
     elif style == 'hardhat':
-        tris += brim()
+        tris += brim(-48, 48)
         tris += stalk(0, 1, ro - 0.3, 2.2, 5.0, 24)                                # 顶上一个小圆钮
         for k in range(-1, 2):                                                     # 三道竖筋（从前往后）
             tris += rib(k * 14)
