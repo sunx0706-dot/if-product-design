@@ -6,7 +6,7 @@
   - 底部给 USB-C 口和出声孔让开一个缺口，挂绳孔在壳下面，也不挡。
 壳的侧面最下沿有一圈往里凸 0.25 mm 的卡圈，卡进机身侧面的一圈浅槽（tools/pendant_case.py 里的 SKIN_GROOVE），按上去「咔」一声。
 
-造型：素圈、猫耳、熊耳、花边（小造型都长在外圈上，不往里伸）。
+造型：素圈、猫耳、熊耳、花边、兔耳（和家庭版的头饰成套：tools/sphere_skins.py）（小造型都长在外圈上，不往里伸）。
 不用 Blender：shapely 画截面，一层层拉伸成实体，写成 STL。
 
   python3 tools/pendant_skins.py      → model/pendant_skins/*.stl、renders/pendant_skins.png
@@ -41,6 +41,7 @@ STYLES = {
     'cat': '猫耳',
     'bear': '熊耳',
     'scallop': '花边',
+    'bunny': '兔耳',
 }
 
 
@@ -65,6 +66,13 @@ def silhouette(style):
         return unary_union([base] + ears)
     if style == 'bear':
         ears = [disk(3.4, (ro + 0.6) * math.cos(math.radians(90 - s * 40)), (ro + 0.6) * math.sin(math.radians(90 - s * 40))) for s in (-1, 1)]
+        return unary_union([base] + ears)
+    if style == 'bunny':
+        from shapely.affinity import rotate, scale, translate
+        ears = []
+        for side in (-1, 1):
+            e = translate(scale(Point(0, 0).buffer(1.0, quad_segs=24), 2.6, 7.0), 0, ro + 4.5)
+            ears.append(rotate(e, side * 22, origin=(0, 0)))
         return unary_union([base] + ears)
     if style == 'scallop':
         n, amp = 14, 0.9
@@ -153,7 +161,7 @@ def matrix_face(name):
     return [((c, r), cells[r * 17 + c] / 255) for c, r in cr]
 
 
-def render(styles, path):
+def render(styles, path, bg='#0B0E14', fg='#EEF1F6'):
     """效果图：正面看 + 斜着看，每种一列"""
     import matplotlib
     matplotlib.use('Agg')
@@ -161,10 +169,11 @@ def render(styles, path):
     from matplotlib.patches import Circle, PathPatch
     from matplotlib.path import Path as MPath
     plt.rcParams['font.sans-serif'] = ['Noto Sans CJK SC', 'WenQuanYi Zen Hei', 'DejaVu Sans']
-    colors = {'plain': '#E8E6E1', 'cat': '#F3C9C2', 'bear': '#C9A27E', 'scallop': '#BFD8E8'}
-    fig, axes = plt.subplots(1, len(styles), figsize=(4 * len(styles), 4.4), facecolor='#0B0E14')
+    colors = {'plain': '#E8E6E1', 'cat': '#F3C9C2', 'bear': '#C9A27E', 'scallop': '#BFD8E8', 'bunny': '#F2EEE8'}
+    fig, axes = plt.subplots(1, len(styles), figsize=(4 * len(styles), 4.4), facecolor=bg, squeeze=False)
+    axes = axes[0]
     for ax, st in zip(axes, styles):
-        ax.set_facecolor('#0B0E14')
+        ax.set_facecolor(bg)
         lip = section(st, BAND + 0.1)
         for g in getattr(lip, 'geoms', [lip]):
             verts = list(g.exterior.coords)
@@ -186,12 +195,13 @@ def render(styles, path):
             col = (0x56 / 255 * v + 0.07 * (1 - v), 0xDE / 255 * v + 0.07 * (1 - v), 0xFF / 255 * v + 0.08 * (1 - v))
             ax.add_patch(Circle((x, y), 0.55, fc=col, zorder=6))
         ax.set_xlim(-28, 28)
-        ax.set_ylim(-26, 30)
+        ax.set_ylim(-26, 34)
         ax.set_aspect('equal')
         ax.axis('off')
-        ax.set_title(STYLES[st], color='#EEF1F6', fontsize=16, pad=4)
-    fig.suptitle('挂坠可换外壳（正面看，壳只盖外圈，圆顶、灯圈、麦克风孔都露着）', color='#B7C1D1', fontsize=12, y=0.04)
-    plt.savefig(path, dpi=110, facecolor='#0B0E14', bbox_inches='tight')
+        ax.set_title(STYLES[st], color=fg, fontsize=16, pad=4)
+    if len(styles) > 1:
+        fig.suptitle('挂坠可换外壳（正面看，壳只盖外圈，圆顶、灯圈、麦克风孔都露着）', color='#B7C1D1', fontsize=12, y=0.04)
+    plt.savefig(path, dpi=110, facecolor=bg, bbox_inches='tight')
 
 
 def main():
