@@ -66,6 +66,8 @@ Z_FL = Z_LED + LED_H + LED_GAP                 # 光圈底面
 Z_FRONT = Z_FL + FLANGE_T                      # 机身前沿 = 光圈顶面
 Z_TOP = Z_FRONT + DOME_H
 SEAM_H = 1.0            # 后盖插进机身的那一圈高
+# 可换外壳（tools/pendant_skins.py）的卡槽：机身侧面一圈 0.3 mm 深的浅槽，壳最下沿的卡圈卡进来
+SKIN_BAND, SKIN_GROOVE_D, SKIN_GROOVE_H = 3.0, 0.3, 0.6
 
 report = []
 OBJ = {}
@@ -251,6 +253,12 @@ def body(mat):
         bm = cyl(0, 0, LANYARD_D / 2, -6, 6, 24)
         bm.transform(Matrix.Translation((rc * math.cos(a), rc * math.sin(a), LANYARD_Z)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X'))
         boolean(ob, cutter(bm))
+    # 可换外壳的卡槽：离前沿 3 mm 往下、0.6 mm 高的一圈浅槽（壳的卡圈 0.5 mm 高，留 0.1 mm）
+    z0 = Z_FRONT - SKIN_BAND - 0.05
+    groove = cutter(cyl(0, 0, R_OUT + 1.0, z0, z0 + SKIN_GROOVE_H, 180))
+    boolean(groove, cutter(cyl(0, 0, R_OUT - SKIN_GROOVE_D, z0 - 0.1, z0 + SKIN_GROOVE_H + 0.1, 180)))
+    boolean(ob, groove)
+    report.append(f'可换外壳卡槽：前沿往下 {SKIN_BAND} mm 处一圈 {SKIN_GROOVE_D} mm 深、{SKIN_GROOVE_H} mm 高（外壳见 tools/pendant_skins.py）')
     # USB-C 插口：外面开大一点让线头的胶壳伸进去
     zc = Z_MB - J1_H / 2
     st = stadium(11.6, 5.6)
