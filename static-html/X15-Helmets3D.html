@@ -1,0 +1,196 @@
+<title>伊芙头盔 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root { --bg: #FFF7EE; --ink: #2B2320; --sub: #7A6A60; --card: #FFFFFF; --line: #2B2320; --chip: #FFFFFF; --chip-on: #FFD45C; --stage: #F3EBE1; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #1B1715; --ink: #F5EDE6; --sub: #B5A79C; --card: #26201D; --line: #F5EDE6; --chip: #26201D; --chip-on: #8A6A10; --stage: #221D1A; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #1B1715; --ink: #F5EDE6; --sub: #B5A79C; --card: #26201D; --line: #F5EDE6; --chip: #26201D; --chip-on: #8A6A10; --stage: #221D1A; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: 'Noto Sans SC', system-ui, sans-serif; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 14px; }
+h1 { margin: 0; font-size: clamp(22px, 3.4vw, 32px); text-wrap: balance; }
+.lead { margin: 0; color: var(--sub); line-height: 1.7; max-width: 72ch; font-size: 14px; }
+.main { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 760px) { .main { grid-template-columns: 1fr; } .list { order: 2; } }
+.list { display: grid; gap: 10px; }
+.grp b { display: block; font-size: 13px; letter-spacing: .08em; color: var(--sub); margin: 0 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { font: inherit; font-size: 14px; padding: 6px 11px; border-radius: 999px; border: 2px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; }
+.chips button[aria-pressed="true"] { background: var(--chip-on); }
+.stage { position: relative; background: var(--stage); border: 3px solid var(--line); border-radius: 22px; overflow: hidden; aspect-ratio: 1 / 1; max-height: 78vh; width: 100%; max-width: 100%; touch-action: none; }
+.stage canvas { width: 100% !important; height: 100% !important; display: block; cursor: grab; }
+.hud { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; pointer-events: none; }
+.hud .name { font-size: 22px; font-weight: 800; }
+.hud .meta { font-size: 13px; color: var(--sub); }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
+.tools button { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; }
+.tools button[aria-pressed="true"] { background: var(--chip-on); }
+.loading[hidden] { display: none; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--sub); font-size: 14px; pointer-events: none; }
+.note { font-size: 13px; color: var(--sub); line-height: 1.7; margin: 0; max-width: 80ch; }
+</style>
+
+<div class="wrap">
+  <h1>伊芙的头盔 · 3D 预览</h1>
+  <p class="lead">27 款都是<b>一整块</b>、<b>左右对称</b>，按 Ø160 球的真实尺寸做的 3D 打印文件。拖动转着看，双指 / 滚轮放大。正面的窗口和下沿一样大，脸上的灯一颗不挡；装饰不低于下沿，转身碰不到碗沿。</p>
+  <div class="main">
+    <div class="list" id="list"></div>
+    <div>
+      <div class="stage" id="stage">
+        <div class="loading" id="loading">载入中…</div>
+        <div class="hud">
+          <div><div class="name" id="hname"></div><div class="meta" id="hmeta"></div></div>
+          <div class="tools">
+            <button id="bSpin" aria-pressed="true">跟着球转</button>
+            <button id="bBall" aria-pressed="true">显示球和底座</button>
+            <button id="bFront">正面</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="note">颜色是上色建议（打印出来是一种颜色，照着这里上色，或者用多色打印）。花纹、徽章是凸起 0.6 mm 的浮雕，上色时好对位置。大的装饰是空心的，从头盔里面开口，光固化打印时树脂流得出来。头顶正中有一个放磁铁的小窝（S 极朝里，伊芙靠它知道戴上了头盔）。打印文件在仓库的 model/helmets/。</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  const stage = document.getElementById('stage');
+  const loading = document.getElementById('loading');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 10, 3000);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a70, 0.75));
+  const key = new THREE.DirectionalLight(0xffffff, 0.7); key.position.set(160, 260, 300); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xffffff, 0.25); rim.position.set(-250, 80, -200); scene.add(rim);
+
+  // 底座、球、眼睛（转盘：球和头盔一起转）
+  const world = new THREE.Group(); scene.add(world);
+  const spin = new THREE.Group(); world.add(spin);
+  const base = new THREE.Group(); world.add(base);
+  const bowl = new THREE.LatheGeometry([[0, -96], [62, -96], [72, -88], [82, -60], [86, -30], [86.5, -16], [84, -13], [79, -14], [70, -40], [0, -40]].map(p => new THREE.Vector2(p[0], p[1])), 96);
+  base.add(new THREE.Mesh(bowl, new THREE.MeshStandardMaterial({ color: 0xFAFAF8, roughness: 0.45 })));
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(80, 96, 64), new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.18, metalness: 0.1 }));
+  spin.add(ball);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x56DEFF });
+  const eyeGeo = new THREE.PlaneGeometry(3.2, 3.2);
+  const D = Math.PI / 180;
+  for (const side of [-1, 1]) for (let i = 0; i < 7; i++) for (let j = 0; j < 6; j++) {
+    if ((i === 0 || i === 6) && (j === 0 || j === 5)) continue;
+    const az = side * 19 + (i - 3) * 3.75, pol = 79 + (j - 2.5) * 3.76;
+    const r = 80.3, p = new THREE.Vector3(r * Math.sin(pol * D) * Math.sin(az * D), r * Math.cos(pol * D), r * Math.sin(pol * D) * Math.cos(az * D));
+    const m = new THREE.Mesh(eyeGeo, eyeMat); m.position.copy(p); m.lookAt(p.clone().multiplyScalar(2)); spin.add(m);
+  }
+  const helmet = new THREE.Group(); spin.add(helmet);
+
+  // 头盔的网格：顶点 int16（×0.02 mm），三角形 uint32；按 35° 折角算法线（圆的地方平滑、棱角处分开）
+  function b64(s, T) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); }
+  function geom(part) {
+    const v = b64(part.v, Int16Array), t = b64(part.t, Uint32Array);
+    const nv = v.length / 3, nt = t.length / 3;
+    const fn = new Float32Array(nt * 3), pos = new Float32Array(nt * 9), nor = new Float32Array(nt * 9);
+    const adj = Array.from({ length: nv }, () => []);
+    for (let f = 0; f < nt; f++) {
+      const a = t[f * 3], b = t[f * 3 + 1], c = t[f * 3 + 2];
+      const ax = v[a * 3] * .02, ay = v[a * 3 + 1] * .02, az = v[a * 3 + 2] * .02;
+      const ux = v[b * 3] * .02 - ax, uy = v[b * 3 + 1] * .02 - ay, uz = v[b * 3 + 2] * .02 - az;
+      const wx = v[c * 3] * .02 - ax, wy = v[c * 3 + 1] * .02 - ay, wz = v[c * 3 + 2] * .02 - az;
+      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+      fn[f * 3] = nx; fn[f * 3 + 1] = ny; fn[f * 3 + 2] = nz;
+      adj[a].push(f); adj[b].push(f); adj[c].push(f);
+    }
+    const cosT = Math.cos(35 * D);
+    for (let f = 0; f < nt; f++) {
+      const fx = fn[f * 3], fy = fn[f * 3 + 1], fz = fn[f * 3 + 2], fl = Math.hypot(fx, fy, fz) || 1;
+      for (let k = 0; k < 3; k++) {
+        const vi = t[f * 3 + k];
+        let sx = 0, sy = 0, sz = 0;
+        for (const g of adj[vi]) {
+          const gx = fn[g * 3], gy = fn[g * 3 + 1], gz = fn[g * 3 + 2], gl = Math.hypot(gx, gy, gz) || 1;
+          if ((fx * gx + fy * gy + fz * gz) / (fl * gl) > cosT) { sx += gx; sy += gy; sz += gz; }
+        }
+        const l = Math.hypot(sx, sy, sz) || 1, o = f * 9 + k * 3;
+        pos[o] = v[vi * 3] * .02; pos[o + 1] = v[vi * 3 + 1] * .02; pos[o + 2] = v[vi * 3 + 2] * .02;
+        nor[o] = sx / l; nor[o + 1] = sy / l; nor[o + 2] = sz / l;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    return g;
+  }
+
+  const cache = {};
+  let index = [], current = null, token = 0;
+  async function show(key) {
+    const my = ++token;
+    current = key;
+    document.querySelectorAll('.chips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === key)));
+    const info = index.find(x => x.key === key);
+    document.getElementById('hname').textContent = info.name;
+    document.getElementById('hmeta').textContent = `约 ${info.grams} g（光固化树脂）· ${info.size[0]}×${info.size[1]}×${info.size[2]} mm`;
+    try { location.hash = key; } catch (e) {}
+    loading.hidden = false;
+    let data = cache[key];
+    if (!data) { data = await (await fetch(`helmets3d/${key}.json`)).json(); cache[key] = data; }
+    if (my !== token) return;
+    helmet.clear();
+    for (const p of data.parts) {
+      if (!p.geo) p.geo = geom(p);
+      helmet.add(new THREE.Mesh(p.geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(p.c), roughness: 0.62, metalness: 0 })));
+    }
+    loading.hidden = true;
+  }
+
+  // 拖动转、滚轮 / 双指缩放
+  let yaw = 0.5, pitch = 0.22, dist = 640, spinOn = true, spinAngle = 0;
+  const ptrs = new Map(); let pinch0 = 0;
+  const el = renderer.domElement;
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); });
+  el.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return;
+    const [px, py] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 1) { yaw -= (e.clientX - px) * 0.008; pitch = Math.max(-0.6, Math.min(1.3, pitch + (e.clientY - py) * 0.006)); }
+    else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) dist = Math.max(300, Math.min(1200, dist * pinch0 / d)); pinch0 = d; }
+  });
+  const up = e => { ptrs.delete(e.pointerId); pinch0 = 0; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(300, Math.min(1200, dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+
+  const bSpin = document.getElementById('bSpin'), bBall = document.getElementById('bBall');
+  bSpin.onclick = () => { spinOn = !spinOn; bSpin.setAttribute('aria-pressed', String(spinOn)); };
+  bBall.onclick = () => { const on = !ball.visible; ball.visible = base.visible = on; spin.children.forEach(c => { if (c !== helmet) c.visible = on; }); bBall.setAttribute('aria-pressed', String(on)); };
+  document.getElementById('bFront').onclick = () => { yaw = 0; pitch = 0.18; spinAngle = 0; spinOn = false; bSpin.setAttribute('aria-pressed', 'false'); };
+
+  function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  new ResizeObserver(resize).observe(stage);
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (spinOn) spinAngle += dt * 0.5 * Math.sin(now / 2600) * 1.2;          // 像伊芙一样左右转头
+    spin.rotation.y = spinAngle;
+    camera.position.set(dist * Math.sin(yaw) * Math.cos(pitch), 10 + dist * Math.sin(pitch), dist * Math.cos(yaw) * Math.cos(pitch));
+    camera.lookAt(0, 8, 0);
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  fetch('helmets3d/index.json').then(r => r.json()).then(list => {
+    index = list;
+    const box = document.getElementById('list');
+    for (const g of [...new Set(list.map(x => x.group))]) {
+      const d = document.createElement('div'); d.className = 'grp';
+      d.innerHTML = `<b>${g}</b><div class="chips"></div>`;
+      for (const x of list.filter(y => y.group === g)) {
+        const b = document.createElement('button'); b.textContent = x.name; b.dataset.key = x.key; b.onclick = () => show(x.key);
+        d.querySelector('.chips').append(b);
+      }
+      box.append(d);
+    }
+    const h = (location.hash || '').slice(1);
+    show(list.some(x => x.key === h) ? h : 'chef');
+    window.addEventListener('hashchange', () => { const k = location.hash.slice(1); if (k !== current && list.some(x => x.key === k)) show(k); });
+    resize(); requestAnimationFrame(frame);
+  });
+})();
+</script>

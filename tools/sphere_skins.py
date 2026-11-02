@@ -119,7 +119,7 @@ def ears(style):
 # 顶上正中那片磁铁 S 极朝里（给球顶的磁场芯片认，hardware/hat-sensor）；吸住用的几对磁铁离球顶 40° 以外。
 HELMETS = {'astronaut': '宇航员', 'hardhat': '安全帽', 'cathelmet': '猫耳头盔'}
 HELMET_COLORS = {'astronaut': '#F4F5F7', 'hardhat': '#FFC233', 'cathelmet': '#F3C9C2'}
-WIN_AZ, WIN_TOP, EDGE_DEG, HT = 50.0, 30.0, 97.5, 1.6
+WIN_AZ, WIN_TOP, EDGE_DEG, HT = 50.0, 58.0, 97.5, 1.6
 FRONT_DEG, BACK_DEG = WIN_TOP - 1.5, EDGE_DEG
 
 

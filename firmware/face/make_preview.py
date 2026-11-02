@@ -30,4 +30,8 @@ page = page.replace('/*DENSITY_CSS*/', css).replace('<!--DENSITY_HTML-->', body)
     '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>\n'
     + page + '\n</body></html>\n', encoding='utf-8')
+# 头盔 3D 的数据（tools/helmet_models.py → static-html/helmets3d/）：本地打开时用链接；发布网页时把这个文件夹作为附带文件一起发
+link = HERE / 'preview' / 'helmets3d'
+if not link.exists():
+    link.symlink_to(ROOT / 'static-html' / 'helmets3d')
 print('preview/globe.html', round(len(page) / 1e6, 1), 'MB')

@@ -46,7 +46,7 @@ def cap(r_out=152, side_deg=200, front_top=None, lift=0):
 def hood(r_out=152, bottom=None, win_w=108, win_top=None, rc=34):
     """包裹式头盔（2026-11 定）：整个球包住，只在正面开一个脸的窗口（下面通到头盔下沿），下沿在碗沿上面一点"""
     bottom = CY + 50 if bottom is None else bottom
-    win_top = CY - 82 if win_top is None else win_top
+    win_top = CY - 30 if win_top is None else win_top            # 2026-11：窗口只露眼睛这一条
     a = math.degrees(math.asin((bottom - CY) / r_out))          # 下沿和外圈相交的角度
     outer = arc_pts(CX, CY, r_out, -a, 180 + a, 72)              # 右下 → 顶 → 左下
     win = [(CX - win_w, bottom)]
