@@ -5,6 +5,7 @@
 """
 import math
 import pathlib
+import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 INK = '#2B2320'            # 描边：深咖啡色（比纯黑软）
@@ -98,26 +99,17 @@ def circle(x, y, r, fill, sw=SW):
 
 
 # ---------- 8 款 ----------
-def cat_nap():
-    """小猫趴在头顶睡觉（尾巴从一边垂下来，两只前爪搭在额头上）"""
-    s = [stroke(hood(), '#FCE3CF')]
-    s.append(stroke(f'M{CX + 120},{CY - 70} C{CX + 175},{CY - 40} {CX + 168},{CY + 20} {CX + 150},{CY + 40} C{CX + 140},{CY + 52} {CX + 128},{CY + 40} {CX + 138},{CY + 28} '
-                    f'C{CX + 150},{CY + 10} {CX + 150},{CY - 30} {CX + 112},{CY - 52} Z', '#F4B183'))                                   # 尾巴
-    body = f'M{CX - 128},{CY - 40} C{CX - 140},{CY - 150} {CX + 140},{CY - 150} {CX + 128},{CY - 40} C{CX + 90},{CY - 70} {CX - 90},{CY - 70} {CX - 128},{CY - 40} Z'
-    s.append(stroke(body, '#F7C9A6'))                                                                                                    # 趴着的身子
-    s.append(stroke(f'M{CX - 60},{CY - 112} C{CX - 40},{CY - 128} {CX - 20},{CY - 128} {CX},{CY - 112}', 'none'))                        # 背上的花纹
-    s.append(stroke(f'M{CX + 10},{CY - 116} C{CX + 30},{CY - 130} {CX + 50},{CY - 128} {CX + 68},{CY - 110}', 'none'))
-    head = (CX - 92, CY - 112)
-    s.append(stroke(f'M{head[0] - 34},{head[1] - 14} L{head[0] - 30},{head[1] - 52} L{head[0] - 6},{head[1] - 30} Z', '#F7C9A6'))       # 耳朵
-    s.append(stroke(f'M{head[0] + 34},{head[1] - 14} L{head[0] + 30},{head[1] - 52} L{head[0] + 6},{head[1] - 30} Z', '#F7C9A6'))
-    s.append(circle(head[0], head[1], 38, '#F7C9A6'))                                                                                     # 头
-    s.append(stroke(f'M{head[0] - 22},{head[1] - 2} q8,8 16,0 M{head[0] + 6},{head[1] - 2} q8,8 16,0', 'none'))                         # 闭着的眼睛
-    s.append(f'<ellipse cx="{head[0] - 24}" cy="{head[1] + 14}" rx="7" ry="4" fill="#F59BA6"/><ellipse cx="{head[0] + 24}" cy="{head[1] + 14}" rx="7" ry="4" fill="#F59BA6"/>')
-    s.append(stroke(f'M{head[0] - 4},{head[1] + 12} q4,4 8,0', 'none'))
-    for x in (-30, 30):                                                                                                                  # 搭在额头上的前爪
-        s.append(f'<ellipse cx="{CX + x}" cy="{CY - 58}" rx="20" ry="13" fill="#F7C9A6" stroke="{INK}" stroke-width="{SW}"/>')
-    s.append(f'<text x="{head[0] + 46}" y="{head[1] - 46}" font-size="22" font-weight="700" fill="{INK}" font-family="sans-serif">z z</text>')
-    s.append(shine(CX + 40, CY - 120))
+def kitty():
+    """小猫：奶橘色，两只三角耳朵和头盔一起打印，额头一个粉鼻子，两边画三根胡子"""
+    s = []
+    for x, sgn in ((-92, -1), (92, 1)):
+        s.append(stroke(f'M{CX + x - 36 * sgn},{CY - 124} L{CX + x + 6 * sgn},{CY - 196} L{CX + x + 42 * sgn},{CY - 104} Z', '#F7C9A6'))
+        s.append(f'<path d="M{CX + x - 14 * sgn},{CY - 130} L{CX + x + 4 * sgn},{CY - 172} L{CX + x + 22 * sgn},{CY - 120} Z" fill="#FFB3BA"/>')
+    s.append(stroke(hood(), '#F7C9A6'))
+    for k in (-1, 0, 1):
+        s.append(f'<path d="M{CX - 114},{CY - 40 + k * 12} l-24,{k * 7 - 2}" stroke="{INK}" stroke-width="3.5" stroke-linecap="round"/>')
+    s.append(f'<path d="M{CX - 70},{CY - 140} q10,-10 20,0 M{CX - 40},{CY - 148} q10,-10 20,0" stroke="#E8A07A" stroke-width="6" fill="none" stroke-linecap="round"/>')
+    s.append(stroke(f'M{CX - 14},{CY - 100} L{CX + 14},{CY - 100} L{CX},{CY - 88} Z', '#FF8FA3'))
     return ''.join(s)
 
 
@@ -131,8 +123,6 @@ def cloud():
     for x, y, r in blobs:                                                                                                                # 去掉相交处的描边
         s.append(f'<circle cx="{CX + x}" cy="{CY + y}" r="{r - SW / 2}" fill="#FFFFFF"/>')
     s.append(f'<path d="M{CX - 150},{CY - 30} Q{CX},{CY - 76} {CX + 150},{CY - 30}" fill="none" stroke="#C9E6F7" stroke-width="10" stroke-linecap="round" opacity=".9"/>')
-    for x, y in ((-150, 18), (150, 18)):
-        s.append(stroke(f'M{CX + x},{CY + y - 22} C{CX + x + 12},{CY + y - 4} {CX + x + 12},{CY + y + 8} {CX + x},{CY + y + 8} C{CX + x - 12},{CY + y + 8} {CX + x - 12},{CY + y - 4} {CX + x},{CY + y - 22} Z', '#7EC8F2'))
     s.append(shine(CX - 40, CY - 150, 18, 8))
     for x in (-60, 60):                                                                                                                  # 云上的小脸蛋
         s.append(f'<ellipse cx="{CX + x}" cy="{CY - 88}" rx="9" ry="5" fill="#FFC2CC"/>')
@@ -186,13 +176,8 @@ def astronaut():
     s.append(f'<path d="{hood(156)}" fill="none" stroke="#9AD7F5" stroke-width="10" opacity=".55"/>')
     for x in (-150, 150):                                                                                                                # 两边的耳机
         s.append(f'<rect x="{CX + x - 18}" y="{CY - 12}" width="36" height="54" rx="16" fill="#FF8FA3" stroke="{INK}" stroke-width="{SW}"/>')
-    s.append(stroke(f'M{CX + 70},{CY - 132} L{CX + 96},{CY - 186}', 'none'))
-    star = []
-    for k in range(10):
-        a = math.radians(90 + 36 * k)
-        r = 16 if k % 2 == 0 else 7
-        star.append((CX + 98 + r * math.cos(a), CY - 196 - r * math.sin(a)))
-    s.append(stroke(path(star), '#FFD45C'))
+    s.append(circle(CX, CY - 154, 20, '#FFD45C'))                                                                                        # 头顶一颗圆圆的小灯（和头盔一体）
+    s.append(stroke(star_path(CX, CY - 154, 11, 5), '#FFF3B0'))
     s.append(shine(CX - 80, CY - 120, 20, 8))
     return ''.join(s)
 
@@ -219,7 +204,7 @@ def chef():
     for x, y, r in ((-62, -160, 42), (0, -182, 48), (62, -160, 42)):
         s.append(f'<circle cx="{CX + x}" cy="{CY + y}" r="{r - SW / 2}" fill="#FFFFFF"/>')
     s.append(f'<rect x="{CX - 92}" y="{CY - 136}" width="184" height="24" rx="10" fill="#FFFFFF" stroke="{INK}" stroke-width="{SW}"/>')
-    s.append(f'<circle cx="{CX + 64}" cy="{CY - 124}" r="7" fill="#FF8FA3"/>')
+    s.append(f'<circle cx="{CX}" cy="{CY - 124}" r="7" fill="#FF8FA3"/>')
     return ''.join(s)
 
 
@@ -242,7 +227,7 @@ def firefighter():
     s = [stroke(hood(156), '#E8473D')]
     s.append(f'<path d="M{CX - 150},{CY - 30} Q{CX},{CY - 70} {CX + 150},{CY - 30}" fill="none" stroke="#B5302A" stroke-width="7" stroke-linecap="round"/>')
     s.append(stroke(f'M{CX - 26},{CY - 150} L{CX + 26},{CY - 150} L{CX + 22},{CY - 118} Q{CX},{CY - 98} {CX - 22},{CY - 118} Z', '#FFD45C'))
-    s.append(f'<text x="{CX}" y="{CY - 120}" text-anchor="middle" font-size="18" font-weight="800" fill="{INK}" font-family="sans-serif">119</text>')
+    s.append(stroke(star_path(CX, CY - 126, 11, 5), '#E8473D'))
     s.append(shine(CX - 80, CY - 118, 20, 8))
     return ''.join(s)
 
@@ -270,7 +255,7 @@ def pilot():
     s = [stroke(hood(), '#A9744F')]
     for k in range(-3, 4):
         s.append(f'<path d="M{CX + k * 30},{CY - 150 + abs(k) * 6} Q{CX + k * 34},{CY - 110} {CX + k * 36},{CY - 90}" stroke="#8A5C3C" stroke-width="3" fill="none"/>')
-    s.append(f'<path d="M{CX - 150},{CY - 98} Q{CX},{CY - 140} {CX + 150},{CY - 98}" fill="none" stroke="{INK}" stroke-width="9" stroke-linecap="round"/>')
+    s.append(f'<path d="M{CX - 138},{CY - 92} Q{CX},{CY - 140} {CX + 138},{CY - 92}" fill="none" stroke="#6E4A30" stroke-width="9" stroke-linecap="round"/>')
     for x in (-34, 34):
         s.append(circle(CX + x, CY - 118, 28, '#C9A27E'))
         s.append(circle(CX + x, CY - 118, 18, '#FFC233', SW - 1))
@@ -279,34 +264,34 @@ def pilot():
 
 
 def wizard():
-    """小魔法师：紫色的尖顶帽，上面有星星和月亮"""
-    s = [stroke(hood(), '#7B5BC9')]
-    s.append(stroke(f'M{CX - 120},{CY - 108} Q{CX - 30},{CY - 170} {CX + 20},{CY - 226} Q{CX + 40},{CY - 200} {CX + 60},{CY - 196} Q{CX + 50},{CY - 150} {CX + 120},{CY - 108} Q{CX},{CY - 140} {CX - 120},{CY - 108} Z', '#8E6FE0'))
+    """小魔法师：紫色尖顶帽和头盔连成一体，帽尖圆圆的，挂满星星"""
+    s = [stroke(f'M{CX - 132},{CY - 96} Q{CX - 60},{CY - 150} {CX - 14},{CY - 224} Q{CX},{CY - 240} {CX + 14},{CY - 224} Q{CX + 60},{CY - 150} {CX + 132},{CY - 96} Z', '#8E6FE0')]
+    s.append(stroke(hood(), '#7B5BC9'))
     s.append(stroke(f'M{CX - 150},{CY - 98} Q{CX},{CY - 150} {CX + 150},{CY - 98} Q{CX},{CY - 124} {CX - 150},{CY - 98} Z', '#6A48B8'))
-    s.append(stroke(star_path(CX - 20, CY - 168, 12, 5), '#FFD45C'))
-    s.append(stroke(star_path(CX + 30, CY - 140, 8, 3.5), '#FFD45C'))
-    s.append(stroke(star_path(CX + 20, CY - 226, 10, 4), '#FFD45C'))
+    s.append(stroke(star_path(CX, CY - 172, 13, 6), '#FFD45C'))
+    for x, y in ((-34, -140), (34, -140), (-100, -60), (100, -60)):
+        s.append(stroke(star_path(CX + x, CY + y, 8, 3.5), '#FFD45C'))
     return ''.join(s)
 
 
 def pirate():
-    """小海盗：红底白点的头巾，侧面打个结"""
+    """小海盗：红底白点的头巾和头盔一体，额头一个白色小骷髅"""
     s = [stroke(hood(), '#E8473D')]
-    for x, y in ((-90, -110), (-40, -138), (20, -140), (78, -118), (118, -70), (-122, -60), (-60, -96), (0, -110), (60, -92)):
+    for x, y in ((-90, -110), (-40, -138), (40, -138), (90, -110), (118, -60), (-118, -60), (-130, -10), (130, -10)):
         s.append(f'<circle cx="{CX + x}" cy="{CY + y}" r="7" fill="#FFF3E8"/>')
-    s.append(stroke(f'M{CX + 140},{CY - 40} q30,-6 40,14 q-22,6 -36,-2 Z', '#E8473D'))
-    s.append(stroke(f'M{CX + 140},{CY - 36} q22,20 18,44 q-18,-14 -24,-38 Z', '#E8473D'))
-    s.append(circle(CX + 142, CY - 38, 8, '#C93A31'))
+    s.append(circle(CX, CY - 124, 18, '#FFF3E8'))
+    s.append(f'<rect x="{CX - 10}" y="{CY - 110}" width="20" height="10" rx="3" fill="#FFF3E8" stroke="{INK}" stroke-width="{SW}"/>')
+    s.append(f'<circle cx="{CX - 7}" cy="{CY - 126}" r="4.5" fill="{INK}"/><circle cx="{CX + 7}" cy="{CY - 126}" r="4.5" fill="{INK}"/>')
     return ''.join(s)
 
 
 def detective():
     """小侦探：咖啡格子的猎鹿帽，前后都有小帽檐，顶上一个小扣子"""
     s = [stroke(hood(), '#B8875C')]
-    for k in range(-4, 5):
-        s.append(f'<path d="M{CX + k * 30},{CY - 150 + abs(k) * 5} L{CX + k * 36},{CY - 80}" stroke="#8A5C3C" stroke-width="3" opacity=".8"/>')
+    for k in range(-3, 4):
+        s.append(f'<path d="M{CX + k * 30},{CY - 150 + abs(k) * 5} L{CX + k * 34},{CY - 84}" stroke="#8A5C3C" stroke-width="3" opacity=".8"/>')
     for y in (-130, -104, -78):
-        s.append(f'<path d="M{CX - 145},{CY + y + 36} Q{CX},{CY + y - 20} {CX + 145},{CY + y + 36}" stroke="#8A5C3C" stroke-width="3" fill="none" opacity=".8"/>')
+        s.append(f'<path d="M{CX - 128},{CY + y + 36} Q{CX},{CY + y - 20} {CX + 128},{CY + y + 36}" stroke="#8A5C3C" stroke-width="3" fill="none" opacity=".8"/>')
     s.append(stroke(f'M{CX - 70},{CY - 86} Q{CX},{CY - 112} {CX + 70},{CY - 86} Q{CX},{CY - 66} {CX - 70},{CY - 86} Z', '#9C6E47'))
     s.append(circle(CX, CY - 154, 8, '#9C6E47'))
     return ''.join(s)
@@ -324,14 +309,12 @@ def farmer():
 
 
 def painter():
-    """小画家：歪戴的红色贝雷帽，插一支画笔"""
+    """小画家：正戴的红贝雷帽和头盔一体，顶上一个小揪揪，两边是颜料点点"""
     s = [stroke(hood(), '#FFF1DC')]
-    for x, y, c in ((-120, -40, '#FF8FA3'), (128, -20, '#7EC8F2'), (-100, -110, '#FFD45C'), (110, -100, '#8FD694')):
+    for x, y, c in ((-120, -40, '#FF8FA3'), (-100, -110, '#FFD45C'), (-130, 0, '#7EC8F2'), (-136, -80, '#8FD694')):
         s.append(f'<circle cx="{CX + x}" cy="{CY + y}" r="11" fill="{c}"/>')
-    s.append(ellipse(CX - 20, CY - 140, 112, 36, '#E8473D', -8))
-    s.append(circle(CX - 20, CY - 178, 9, '#E8473D'))
-    s.append(stroke(f'M{CX + 70},{CY - 150} L{CX + 120},{CY - 210}', 'none', 'stroke-width="7"'))
-    s.append(stroke(f'M{CX + 118},{CY - 208} q10,-14 18,-10 q-2,12 -14,16 Z', '#7B5BC9'))
+    s.append(ellipse(CX, CY - 136, 128, 34, '#E8473D'))
+    s.append(circle(CX, CY - 172, 10, '#E8473D'))
     return ''.join(s)
 
 
@@ -361,7 +344,7 @@ def panda():
 def dog():
     """小狗：奶油色帽子，两只耷拉下来的大耳朵，一块小斑点"""
     s = [stroke(hood(), '#F3D9B1')]
-    s.append(f'<ellipse cx="{CX + 50}" cy="{CY - 130}" rx="34" ry="22" fill="#C9A27E"/>')
+    s.append(f'<ellipse cx="{CX}" cy="{CY - 132}" rx="40" ry="20" fill="#C9A27E"/>')
     for x, r in ((-148, 18), (148, -18)):
         s.append(ellipse(CX + x, CY - 20, 26, 66, '#A9744F', r))
     s.append(f'<ellipse cx="{CX - 50}" cy="{CY - 70}" rx="10" ry="6" fill="#FFB3BA"/><ellipse cx="{CX + 50}" cy="{CY - 70}" rx="10" ry="6" fill="#FFB3BA"/>')
@@ -416,24 +399,25 @@ def penguin():
 
 
 def chick():
-    """小鸡：黄色帽子，头顶三根小呆毛，额头一个橙色小嘴"""
-    s = [stroke(hood(), '#FFE066')]
-    for dx, rot in ((-12, -20), (0, 0), (12, 20)):
-        s.append(f'<path d="M{CX + dx},{CY - 150} q{dx * 0.6},-30 {dx * 1.6 + 6},-36" stroke="{INK}" stroke-width="5" fill="none" stroke-linecap="round"/>')
+    """小鸡：黄色帽子，头顶一撮圆圆的呆毛（和头盔一体），额头一个橙色小嘴"""
+    s = []
+    for dx, r in ((-16, 13), (16, 13), (0, 17)):
+        s.append(circle(CX + dx, CY - 160 - (8 if dx == 0 else 0), r, '#FFE066'))
+    s.append(stroke(hood(), '#FFE066'))
     s.append(stroke(f'M{CX - 18},{CY - 104} L{CX + 18},{CY - 104} L{CX},{CY - 86} Z', '#FF9F45'))
     s.append(f'<ellipse cx="{CX - 112}" cy="{CY - 46}" rx="11" ry="6" fill="#FF9AA2"/><ellipse cx="{CX + 112}" cy="{CY - 46}" rx="11" ry="6" fill="#FF9AA2"/>')
     return ''.join(s)
 
 
 def unicorn():
-    """独角兽：白色帽子、金色螺旋角、一边垂下彩虹鬃毛"""
-    s = [stroke(hood(), '#FFFFFF')]
-    for k, c in enumerate(('#FF9AA2', '#FFDAC1', '#B5EAD7', '#C7CEEA')):
-        s.append(f'<path d="M{CX + 60 + k * 18},{CY - 146 + k * 8} Q{CX + 140 + k * 8},{CY - 120 + k * 14} {CX + 150 + k * 4},{CY - 20 + k * 10}" stroke="{c}" stroke-width="16" fill="none" stroke-linecap="round"/>')
-    s.append(stroke(f'M{CX - 18},{CY - 148} L{CX + 4},{CY - 230} L{CX + 22},{CY - 146} Z', '#FFD45C'))
+    """独角兽：白色帽子、金色角（都和头盔一体），两边各一道彩虹鬃毛"""
+    s = [stroke(f'M{CX - 20},{CY - 146} L{CX},{CY - 226} L{CX + 20},{CY - 146} Z', '#FFD45C')]
     for k in range(3):
-        y = CY - 165 - k * 20
-        s.append(f'<path d="M{CX - 12 + k * 5},{y + 6} L{CX + 16 - k * 5},{y - 6}" stroke="#E0A21A" stroke-width="4"/>')
+        y = CY - 166 - k * 20
+        s.append(f'<path d="M{CX - 13 + k * 4},{y} L{CX + 13 - k * 4},{y - 8}" stroke="#E0A21A" stroke-width="4"/>')
+    s.append(stroke(hood(), '#FFFFFF'))
+    for k, c in enumerate(('#FF9AA2', '#FFDAC1', '#B5EAD7', '#C7CEEA')):
+        s.append(f'<path d="M{CX - 60 - k * 18},{CY - 140 + k * 8} Q{CX - 120 - k * 6},{CY - 110 + k * 10} {CX - 134 - k * 3},{CY - 20 + k * 8}" stroke="{c}" stroke-width="15" fill="none" stroke-linecap="round"/>')
     return ''.join(s)
 
 
@@ -452,43 +436,55 @@ def fox():
 
 CONCEPTS = [
     ('职业', 'chef', '小厨师', '蓬蓬的厨师帽，做饭的时候戴', chef, 'happy'),
-    ('职业', 'astronaut', '小宇航员', '圆圆的头盔、面罩框、星星天线、粉色耳机', astronaut, 'happy'),
+    ('职业', 'astronaut', '小宇航员', '圆圆的头盔、面罩框、头顶一颗星星灯、两边粉色耳机', astronaut, 'happy'),
     ('职业', 'firefighter', '小消防员', '红色头盔，额头一块金色盾牌', firefighter, 'calm'),
     ('职业', 'police', '小警察', '藏青色帽子、帽檐、金色警徽', police, 'calm'),
     ('职业', 'nurse', '小护士', '白色帽子、粉色发带、红十字', nurse, 'happy'),
     ('职业', 'pilot', '小飞行员', '皮质飞行帽，额头一副大风镜', pilot, 'calm'),
-    ('职业', 'wizard', '小魔法师', '紫色尖顶帽，挂满星星', wizard, 'happy'),
-    ('职业', 'pirate', '小海盗', '红底白点头巾，侧面打个结', pirate, 'calm'),
+    ('职业', 'wizard', '小魔法师', '紫色尖顶帽，帽尖圆圆的，挂满星星', wizard, 'happy'),
+    ('职业', 'pirate', '小海盗', '红底白点头巾，额头一个小骷髅', pirate, 'calm'),
     ('职业', 'detective', '小侦探', '咖啡格子猎鹿帽', detective, 'calm'),
     ('职业', 'farmer', '小农夫', '大草帽、红帽带', farmer, 'happy'),
-    ('职业', 'painter', '小画家', '歪戴的红贝雷帽、一支画笔、颜料点点', painter, 'happy'),
+    ('职业', 'painter', '小画家', '正戴的红贝雷帽、两边颜料点点', painter, 'happy'),
     ('职业', 'builder', '小建筑工', '黄色安全帽、一盏小头灯', builder, 'calm'),
     ('动物', 'dino', '小恐龙', '绿色头盔，额头到后脑一排橙色背刺', dino, 'calm'),
-    ('动物', 'cat_nap', '小猫趴趴', '一只小猫趴在她头上睡觉，尾巴从一边垂下来', cat_nap, 'calm'),
+    ('动物', 'kitty', '小猫', '三角猫耳、粉鼻子、两边三根胡子', kitty, 'happy'),
     ('动物', 'panda', '熊猫', '黑耳朵、窗口两角是黑眼圈', panda, 'calm'),
     ('动物', 'dog', '小狗', '两只耷拉下来的大耳朵', dog, 'happy'),
     ('动物', 'bunny', '小兔', '两只竖起来的长耳朵', bunny, 'happy'),
     ('动物', 'tiger', '小老虎', '橙色条纹、圆耳朵、额头一个「王」', tiger, 'calm'),
     ('动物', 'piggy', '小猪', '折下来的三角耳朵、额头一个猪鼻子', piggy, 'happy'),
     ('动物', 'penguin', '企鹅', '深蓝色帽子、小黄嘴、两边小翅膀', penguin, 'calm'),
-    ('动物', 'chick', '小鸡', '头顶三根呆毛、橙色小嘴', chick, 'happy'),
+    ('动物', 'chick', '小鸡', '头顶一撮圆呆毛、橙色小嘴', chick, 'happy'),
     ('动物', 'fox', '小狐狸', '大尖耳朵、两边白绒毛', fox, 'calm'),
-    ('动物', 'unicorn', '独角兽', '金色螺旋角、彩虹鬃毛', unicorn, 'happy'),
+    ('动物', 'unicorn', '独角兽', '金色螺旋角、两边彩虹鬃毛', unicorn, 'happy'),
     ('动物', 'frog', '青蛙帽', '头顶两只大大的青蛙眼睛', frog, 'calm'),
     ('动物', 'bear', '小熊毛线帽', '奶茶色、圆耳朵、顶上一个小毛球', bear, 'calm'),
-    ('其他', 'cloud', '云朵帽', '软软的一团云，边上挂两颗小雨滴', cloud, 'happy'),
+    ('其他', 'cloud', '云朵帽', '软软的一团云，两边小脸蛋', cloud, 'happy'),
     ('其他', 'afro', '彩虹蓬蓬头', '一圈彩色小毛球，像 fuzzi 那种', afro, 'happy'),
 ]
 
 DEFS = f'''<defs>
 <radialGradient id="ballg" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#2a2d33"/><stop offset=".55" stop-color="#0b0c0e"/><stop offset="1" stop-color="#000"/></radialGradient>
+<filter id="outline" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="3" result="d"/><feFlood flood-color="#2B2320"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>'''
 
 
+_uid = [0]
+
+
 def svg(fn, eyes):
+    """头盔只画左半边，右半边是镜像（保证左右完全对称）；
+    头盔里面的分色线画细（一体打印、只是颜色不同），外面一整圈粗轮廓（看起来是一整块）"""
+    _uid[0] += 1
+    k = _uid[0]
+    helmet = re.sub(r'stroke="#2B2320" stroke-width="[45]"', 'stroke="#2B2320" stroke-width="2.2" stroke-opacity=".45"', fn())
+    helmet = helmet.replace(f'stroke-width="{SW}" stroke-linejoin', 'stroke-width="2.2" stroke-opacity=".45" stroke-linejoin')
     return (f'<svg viewBox="0 0 400 440" xmlns="http://www.w3.org/2000/svg" role="img">{DEFS}'
-            f'{ball(eyes)}{fn()}</svg>')
+            f'<defs><clipPath id="L{k}"><rect x="-10" y="-10" width="{CX + 11}" height="460"/></clipPath>'
+            f'<g id="H{k}" clip-path="url(#L{k})">{helmet}</g></defs>'
+            f'{ball(eyes)}<g filter="url(#outline)"><use href="#H{k}"/><use href="#H{k}" transform="translate({2 * CX} 0) scale(-1 1)"/></g></svg>')
 
 
 def main():
@@ -516,7 +512,7 @@ figcaption span {{ color: var(--sub); font-size: 14px; line-height: 1.5; }}
 h2 {{ margin: 30px 0 12px; font-size: 24px; }}
 </style></head><body><div class="wrap">
 <h1>伊芙的头盔 · 概念</h1>
-<p class="lead">参考 fuzzi 那种可爱风格：圆滚滚、粗描边、马卡龙色。每一款都把整个球包住，只露出正面脸这一块（眼睛、表情、「画给你看」、摄像头都在这块里）；下沿在碗沿上面一点，吸在球上跟着球一起转。要整球氛围灯就摘掉头盔。
+<p class="lead">参考 fuzzi 那种可爱风格：圆滚滚、粗描边、马卡龙色。每一款都是<b>一整块</b>（帽子、耳朵、角和头盔连在一起打印，没有细杆、没有挂着的小零件），而且<b>左右完全对称</b>；都把整个球包住，只露出正面脸这一块（眼睛、表情、「画给你看」、摄像头都在这块里）；下沿在碗沿上面一点，吸在球上跟着球一起转。要整球氛围灯就摘掉头盔。
 戴上以后，球顶的感应芯片认出来，被盖住的灯自动不点。挑几款喜欢的，再做成能打印的 3D 文件。</p>
 {cards}</div></body></html>
 '''
