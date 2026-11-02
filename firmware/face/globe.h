@@ -27,7 +27,6 @@
 #include <stdint.h>
 #include "face_engine.h"
 #include "globe_map.h"
-#include "pixel_scene.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -151,12 +150,8 @@ typedef struct {
     band_kind_t band;
     float band_left;                  /* 还剩多少 0–1 */
     float band_flash;                 /* 时间到了闪一下：1 → 0 */
-    /* 画给你看（pixel_scene.h）：盖在正前方眼睛那一块，眼睛先让开；放完自己淡出、回到眼睛 */
     globe_accessory_t accessory;      /* 现在戴着什么 */
     uint8_t covered[GLOBE_TOTAL];     /* 1 = 这颗灯被装扮盖住了，不点 */
-    pxs_t pic;
-    float pic_mix;                    /* 画面显示了多少 0–1（渐变） */
-    int pic_finished;                 /* 刚放完（调用的人看到后清零：要不要叮一声看 pic.flags） */
     /* 做饭：第几步 / 一共几步（0 = 不显示） */
     uint8_t step, steps;
     /* 睡前：整体亮度再乘这个（1 = 正常，慢慢降到 0） */
@@ -188,8 +183,6 @@ void globe_band_flash(globe_t *g);                                      /* 时�
 void globe_set_steps(globe_t *g, int step, int steps);                  /* 做饭第几步（从 1 开始），steps = 0 收起 */
 void globe_set_accessory(globe_t *g, globe_accessory_t a);             /* 戴上 / 摘下发箍、头盔：算好哪些灯被盖住 */
 int globe_helmet_lit(const globe_t *g, int k);                          /* 戴着头盔时这颗灯露在外面吗（窗口或裙边） */
-int globe_show_scene(globe_t *g, const uint8_t *data, int len);          /* 画给你看：描述不对返回 -1 */
-void globe_stop_scene(globe_t *g);                                      /* 收起（比如又叫她了） */
 
 #ifdef __cplusplus
 }

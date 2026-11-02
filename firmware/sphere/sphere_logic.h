@@ -131,7 +131,6 @@ void eve_steps(eve_t *e, int step, int steps);       /* 做饭第几步 / 一共
 #define EVE_MAG_OFF_MT 2.0f
 #define EVE_MAG_SAME 3
 void eve_magnet(eve_t *e, float z_mt);
-int eve_scene(eve_t *e, const uint8_t *data, int len); /* 画给你看（大脑给的画面描述）：不对返回 -1 */
 int eve_pop_event(eve_t *e, char out[EVE_EVENT_LEN]);   /* 有要告诉大脑的事就拷出来、返回 1 */
 int eve_pop_tx(eve_t *e, uint8_t frame[LINK_MAX_FRAME]);   /* 有要发给底座的帧就返回长度，没有返回 0 */
 void eve_tick(eve_t *e, uint32_t now_ms);

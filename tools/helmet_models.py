@@ -604,7 +604,7 @@ def main(keys=None):
         (WEB / f'{key}.json').write_text(json.dumps({'parts': [{'c': c, **web_mesh(m)} for c, m in parts]}), encoding='utf-8')
         print(f'{name:6s} 实体 {n_bodies} 块  约 {grams:.0f} g  外形 {bb[3] - bb[0]:.0f}×{bb[4] - bb[1]:.0f}×{bb[5] - bb[2]:.0f} mm  三角形 {whole.num_tri()}')
         index.append({'group': grp, 'key': key, 'name': name, 'grams': round(grams), 'bodies': n_bodies,
-                      'size': [round(bb[3] - bb[0]), round(bb[4] - bb[1]), round(bb[5] - bb[2])]})
+                      'size': [round(bb[3] - bb[0]), round(bb[4] - bb[1]), round(bb[5] - bb[2])], 'top': round(bb[4]), 'half_w': round(max(-bb[0], bb[3]))})
     if not keys:
         (WEB / 'index.json').write_text(json.dumps(index, ensure_ascii=False), encoding='utf-8')
     return index

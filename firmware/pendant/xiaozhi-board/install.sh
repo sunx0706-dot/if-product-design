@@ -12,7 +12,6 @@ DST="$XZ/main/boards/eve/eve-pendant"
 mkdir -p "$DST"
 cp "$HERE"/eve-pendant/* "$DST"/
 cp "$FW"/pendant/pendant_logic.c "$FW"/pendant/pendant_logic.h "$FW"/pendant/pendant_data.h "$DST"/
-cp "$FW"/face/pixel_scene.c "$FW"/face/pixel_scene.h "$DST"/
 cp "$FW"/link/eve_cloud.cc "$FW"/link/eve_cloud.h "$DST"/
 
 K="$XZ/main/Kconfig.projbuild"

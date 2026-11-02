@@ -320,30 +320,6 @@ int main(void) {
     run(GLOBE_BOOT_MS + 200);
     assert(!E.globe.booting && lit() > 50);
 
-    /* 14. 画给你看：一个 6 秒的红色「倒计时」方块（到点叮一声）。眼睛让开、正前方变红；睡觉时间到了也不睡；放完淡出、叮一声 */
-    {
-        static const uint8_t SC[] = {'P', 1, 1, 0, 0, 0, 6, 0, 1,
-                                     6, 255, 0, 0, 0, 100, 0, 0, 0, 7, 25, 25, 200, 200, 0, 250, 250};
-        uint8_t bad[] = {'P', 2, 0};
-        assert(eve_scene(&E, bad, sizeof(bad)) == -1 && !E.globe.pic.active);
-        assert(eve_scene(&E, SC, sizeof(SC)) == 0);
-        run(1000);
-        eve_render(&E, px);
-        int red = 0, other = 0;
-        for (int k = 0; k < GLOBE_TOTAL; k++) {
-            if (px[k * 3] > 100 && px[k * 3 + 1] < 30 && px[k * 3 + 2] < 30) red++;
-            else if (px[k * 3 + 1] > 60 || px[k * 3 + 2] > 60) other++;
-        }
-        assert(red > 150 && other < 20);                       /* 眼睛（蓝）让开了，前面是红的 */
-        int chimes = E.chimes;
-        eve_app_state(&E, EVE_APP_LISTENING);                  /* 中途叫她：计时画面不收 */
-        run(500);
-        assert(E.globe.pic.active);
-        eve_app_state(&E, EVE_APP_IDLE);
-        run(6000);
-        assert(!E.globe.pic.active && E.globe.pic_mix == 0 && E.chimes == chimes + 1 && lit() > 50);   /* 放完：叮一声，眼睛回来 */
-    }
-
     /* 15. 头盔：磁场芯片读到负的（头盔的磁铁 S 极朝里），连着 3 次才算戴上；戴上后只有脸的窗口和下面一圈裙边亮，
      *     放歌时窗口里是 8 根跳动的柱子；摘下来整球又能亮。中间值（3 mT）不来回跳 */
     {

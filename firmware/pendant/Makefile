@@ -4,8 +4,8 @@ CFLAGS ?= -std=c99 -O2 -Wall -Wextra -Werror -I../face
 test: test_pendant
 	./test_pendant
 
-test_pendant: test_pendant.c pendant_logic.c pendant_logic.h pendant_data.h ../face/pixel_scene.c ../face/pixel_scene.h
-	$(CC) $(CFLAGS) -o $@ test_pendant.c pendant_logic.c ../face/pixel_scene.c -lm
+test_pendant: test_pendant.c pendant_logic.c pendant_logic.h pendant_data.h
+	$(CC) $(CFLAGS) -o $@ test_pendant.c pendant_logic.c -lm
 
 clean:
 	rm -f test_pendant

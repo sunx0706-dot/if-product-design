@@ -114,7 +114,7 @@ def test_family_cannot_pay_and_guest_can_only_play_music(env):
     assert tool_result['is_error']                      # 就算模型硬调用，代码也会拒绝
     llm2 = FakeLLM([text('[happy] 你好呀')])
     Agent(store, settings, llm2).handle(uid, '你好', role=tools.GUEST)
-    assert sorted(llm2.calls[0]['tools']) == ['music_control', 'music_play', 'show_picture']     # 客人只能聊天、点歌、看画
+    assert sorted(llm2.calls[0]['tools']) == ['music_control', 'music_play']     # 客人只能聊天、点歌
     assert '【说话人：访客】' in llm2.calls[0]['messages'][-1]['content'][-1]['text']
 
 
@@ -687,15 +687,13 @@ def test_app_status_and_inbox(tmp_path, monkeypatch):
     assert st['sphere']['online'] is False
     assert st['pending'][0]['amount_fen'] == 46800
     assert st['live'] == {'timers': [], 'nav': None, 'music': None, 'face': 'calm'}
-    # 正在进行的事（给手机灵动岛、锁屏小组件）：计时器、沙漏画面、她此刻的表情
+    # 正在进行的事（给手机灵动岛、锁屏小组件）：计时器、她此刻的表情
     tools.execute(store, uid, tools.OWNER, 'timer_start', {'seconds': 600, 'label': '煮面'})
-    tools.execute(store, uid, tools.OWNER, 'show_picture', {'what': '3 分钟沙漏', 'preset': 'hourglass', 'seconds': 180})
-    tools.execute(store, uid, tools.OWNER, 'show_picture', {'what': '下雨', 'preset': 'rain'})       # 不是计时：不算
     store.set_kv(uid, 'face', {'name': 'happy', 'at': __import__('time').time()})
     live = c.get(f'/v1/users/{uid}/status', headers=a).json()['live']
-    assert [t['label'] for t in live['timers']] == ['3 分钟沙漏', '煮面'] and live['face'] == 'happy'
+    assert [t['label'] for t in live['timers']] == ['煮面'] and live['face'] == 'happy'
     tools.execute(store, uid, tools.OWNER, 'timer_cancel', {})
-    assert [t['label'] for t in c.get(f'/v1/users/{uid}/status', headers=a).json()['live']['timers']] == ['3 分钟沙漏']
+    assert c.get(f'/v1/users/{uid}/status', headers=a).json()['live']['timers'] == []
     # 安卓 App 转通知：App 钥匙可以，挂坠的设备钥匙也可以
     assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': '妈妈', 'text': '吃了吗'}, headers=a).status_code == 200
     assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': '妈妈', 'text': '吃了吗'}, headers=k).status_code == 200
@@ -1109,46 +1107,13 @@ def test_family_cannot_touch_owners_real_calendar(tmp_path):
             tools.execute(store, uid, tools.FAMILY, name, inp)
 
 
-def test_show_picture_preset_and_custom(env):
-    """画给你看：现成的沙漏按真实时间走、到点叮一声；自己拼的也能画；格式不对时告诉模型哪里不对"""
-    import base64
-    from eve import pixels
-    settings, store, uid = env
-    llm = FakeLLM([use('show_picture', {'what': '3 分钟沙漏', 'preset': 'hourglass', 'seconds': 180})], [text('[happy] 好，3 分钟。')])
-    out = Agent(store, settings, llm).handle(uid, '给我一个 3 分钟的沙漏')
-    assert out['reply'] == '好，3 分钟。'
-    assert '3 分' in llm.calls[1]['messages'][-1]['content'][0]['content']
-    cmd = store.take_device_cmds(uid, 'any')[0]
-    assert cmd['type'] == 'scene' and cmd['seconds'] == 180
-    sc = pixels.decode(base64.b64decode(cmd['data']))
-    assert sc['seconds'] == 180 and sc['flags'] & 1                                  # 到点叮一声
-    top = lambda t: sum(pixels.render(sc, t, 17)[(r * 17 + 8) * 3 + 1] for r in range(2, 8))
-    assert top(1000) > top(170000)                                                   # 上半杯的沙在漏
-    assert store.pictures(uid)[0]['what'] == '3 分钟沙漏'
-    assert any('画给你看' in a['text'] for a in store.actions(uid))
-    # 自己拼：一个红圆 + 一行字，放到挂坠上
-    r = tools.execute(store, uid, tools.GUEST, 'show_picture', {'what': '红太阳', 'device': 'pendant', 'items': [
-        {'kind': 'circle', 'x': .5, 'y': .5, 'r': .3, 'color': '#FF0000', 'anim': 'pulse'}, {'kind': 'text', 'text': 'hi'}]})
-    assert '30 秒' in r
-    cmd = store.take_device_cmds(uid, 'pendant')[0]
-    px = pixels.render(pixels.decode(base64.b64decode(cmd['data'])), 250, 17)
-    assert px[(8 * 17 + 8) * 3] > 150 and px[(8 * 17 + 8) * 3 + 2] < 30              # 中间是红的
-    for bad in ({'what': 'x'}, {'what': 'x', 'items': [{'kind': 'blob'}]}, {'what': 'x', 'items': [{'kind': 'rect', 'color': 'red'}]},
-                {'what': 'x', 'preset': 'nope'}):
-        with pytest.raises(tools.ToolError):
-            tools.execute(store, uid, tools.OWNER, 'show_picture', bad)
-    assert len(pixels.gif(pixels.build({'preset': 'rain'})[0], n=17, seconds=1)) > 100    # 预览动图
-
-
-def test_diary_and_picture_album(tmp_path, monkeypatch):
-    """相册 / 日记：按天整理做过的事和画过的画；画能看预览、能再放一次"""
-    import base64
+def test_diary(tmp_path, monkeypatch):
+    """相册 / 日记：按天整理做过的事"""
     monkeypatch.setenv('EVE_TOKEN', 'secret')
     store = Store(str(tmp_path / 'd.db'))
     c = TestClient(create_app(Settings(db_path=str(tmp_path / 'd.db')), llm=FakeLLM(), store=store))
     h = {'Authorization': 'Bearer secret'}
     uid = c.post('/v1/users', json={'name': '小林'}, headers=h).json()['id']
-    tools.execute(store, uid, tools.OWNER, 'show_picture', {'what': '3 分钟沙漏', 'preset': 'hourglass', 'seconds': 180})
     tools.execute(store, uid, tools.OWNER, 'home_control', {'device_id': 'living_light', 'action': 'set', 'value': 60})
     tools.execute(store, uid, tools.OWNER, 'note_add', {'text': '买牛奶'})
     store.take_device_cmds(uid)
@@ -1156,19 +1121,10 @@ def test_diary_and_picture_album(tmp_path, monkeypatch):
     days = c.get(f'/v1/users/{uid}/diary', headers=h).json()
     today = days[0]
     assert today['title'] == '今天' and len(days) == 1
-    assert '画了「3 分钟沙漏」' in today['note'] and '开关了 1 次' in today['note']
+    assert '开关了 1 次' in today['note'] and '记了 1 件小事' in today['note']
     assert any(it['text'] == '客厅吸顶灯开了，亮度 60%' for it in today['items'])          # 设备那条翻成人话
     assert diary.pretty('加了日程：2026-11-02T15:00 牙医', 'calendar') == '加了日程：11月2日 15:00 牙医'
-    assert not any('画给你看' in it['text'] for it in today['items'])
-    pic = today['pictures'][0]
-    gif = c.get(f'/v1/users/{uid}/pictures/{pic["id"]}/preview.gif', headers=h)
-    assert gif.status_code == 200 and gif.content[:6] == b'GIF89a'
-    assert c.post(f'/v1/users/{uid}/pictures/{pic["id"]}/show', json={'device': 'pendant'}, headers=h).json() == {'ok': True}
-    cmd = store.take_device_cmds(uid, 'pendant')[0]
-    assert cmd['type'] == 'scene' and cmd['seconds'] == 180 and base64.b64decode(cmd['data'])[0] == ord('P')
-    assert c.post(f'/v1/users/{uid}/pictures/nope/show', json={}, headers=h).status_code == 404
     other = c.post('/v1/users', json={'name': '别人'}, headers=h).json()['id']
-    assert c.get(f'/v1/users/{other}/pictures/{pic["id"]}/preview.gif', headers=h).status_code == 404   # 别人的看不到
     # 空的一天
     from eve import diary
     assert diary.days(store, other)[0]['note'] == '今天很安静，我在家等你。'

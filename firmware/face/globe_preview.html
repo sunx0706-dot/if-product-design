@@ -91,34 +91,18 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 .card .live button { padding: 5px 10px; font-size: 0.9rem; }
 .card button:disabled { opacity: 0.4; cursor: default; }
 .say { min-height: 3.2em; }
-/* 灯珠加密对比（tools/build_density.py）：嵌在这页里时不要自己的外边距 */
-/*DENSITY_CSS*/
-.density .dc-wrap { padding: 0; max-width: none; }
-.density .dc-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-.density .dc-cell { padding: 10px; }
-
-/* 头盔 3D（tools/helmet_models.py 出的打印文件，数据在 helmets3d/） */
-.helmets .hm-main { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
-@media (max-width: 760px) { .helmets .hm-main { grid-template-columns: minmax(0, 1fr); } }
-.hm-stage { position: relative; aspect-ratio: 1; width: 100%; max-width: 100%; max-height: 76vh; background: radial-gradient(circle at 50% 40%, #1b2028, var(--bg) 70%); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; touch-action: none; cursor: grab; }
-.hm-stage canvas { display: block; width: 100%; height: 100%; }
-.hm-hud { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: end; pointer-events: none; }
-.hm-hud b { font-size: 1.15rem; display: block; }
-.hm-hud span { color: var(--muted); font-size: 0.8rem; }
-.hm-tools { display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
-.hm-tools button, .hm-list button { font-size: 0.85rem; padding: 5px 10px; }
-.hm-list { display: grid; gap: 10px; }
-.hm-list .vlabel { display: block; margin-bottom: 4px; }
-.hm-list .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.hm-list button[aria-pressed="true"], .hm-tools button[aria-pressed="true"] { border-color: var(--eye); color: var(--eye); }
-.hm-load { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 0.85rem; pointer-events: none; }
-.hm-load[hidden] { display: none; }
+/* 头盔：大球下面一排，按类分组 */
+.helm { display: grid; gap: 6px; }
+.helm .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.helm .row .vlabel { min-width: 2.6em; }
+.helm button { font-size: 0.85rem; padding: 4px 10px; }
+.helm button[aria-pressed="true"] { border-color: var(--eye); color: var(--eye); }
 </style>
 
 <div class="wrap">
   <header>
     <h1>伊芙球面预览</h1>
-    <p>整球 1830 颗灯珠，每一帧的颜色都由真正的固件代码（globe.c）算出来。拖动可以换角度看。表情只在正前方那一面；摄像头藏在球壳里、两只眼睛中间，外面看不见。底座右前方的深色小圆是指纹区，正面下方嵌着挂坠。</p>
+    <p>整球 1830 颗灯珠，每一帧的颜色都由真正的固件代码（globe.c）算出来。拖动大球换角度看；大球下面能给它<b>戴头盔</b>（27 款，都是能直接 3D 打印的模型）。往下翻：和它互动、放一首你自己的歌、表情库，点了都在大球上看。</p>
   </header>
   <div class="main">
     <section class="stage">
@@ -132,24 +116,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         <button type="button" id="v-dots" aria-pressed="false">显示灯珠位置</button>
         <button type="button" id="v-cam" aria-pressed="false">显示摄像头位置</button>
       </div>
-      <div class="views" role="group" aria-label="灯珠密度" id="dens">
-        <span class="vlabel">灯珠密度</span>
-        <button type="button" data-plan="A" aria-pressed="true">A 现在（5 mm）</button>
-        <button type="button" data-plan="B" aria-pressed="false">B 正面 3.3 mm</button>
-        <button type="button" data-plan="C" aria-pressed="false">C 正面 2.5 mm</button>
-        <button type="button" data-plan="D" aria-pressed="false">D 整球 3.5 mm</button>
-      </div>
-      <div class="views" role="group" aria-label="画给你看" id="pics">
-        <span class="vlabel">画给你看</span>
-        <button type="button" data-scene="hourglass">沙漏</button>
-        <button type="button" data-scene="countdown">倒计时</button>
-        <button type="button" data-scene="rain">下雨</button>
-        <button type="button" data-scene="fireworks">烟花</button>
-        <button type="button" data-scene="heart">爱心</button>
-        <button type="button" data-scene="aquarium">鱼缸</button>
-        <button type="button" data-scene="">收起</button>
-      </div>
-      <p class="note" id="dens-note">灯珠密度：B、C、D 是讨论中的加密方案（下面「灯珠加密对比」有四个并排的）。选了以后大球按那个间距重新铺灯，表情和画面都按新的密度画。</p>
+      <div class="helm" role="group" aria-label="头盔" id="helm"></div>
+      <p class="note" id="helm-note">戴上头盔：整个球包住，正面只露眼睛这一条，被盖住的灯自动不点（球顶的感应芯片认出头盔）。27 款都是能直接 3D 打印的一整块、左右对称。</p>
       <div class="readout">
         <div><span>灯珠亮着</span><b id="r-lit">0</b></div>
         <div><span>发光功耗</span><b id="r-w">0 W</b></div>
@@ -258,29 +226,6 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       </div>
     </div>
   </section>
-  <section class="play helmets" aria-labelledby="hm-h">
-    <div class="lib-head">
-      <h2 id="hm-h">头盔（27 款，3D 打印文件）</h2>
-      <p>每款都是<b>一整块</b>、<b>左右对称</b>，按 Ø160 球的真实尺寸做。整个球包住，正面只露<b>眼睛这一条</b>；戴上后球顶的感应芯片认出来，被盖住的灯自动不点。拖动转着看，滚轮 / 双指放大。颜色是上色建议，花纹是凸起 0.6 mm 的浮雕。打印文件在仓库 model/helmets/。</p>
-    </div>
-    <div class="hm-main">
-      <div class="hm-stage" id="hm-stage">
-        <div class="hm-load" id="hm-load">载入中…</div>
-        <div class="hm-hud">
-          <div><b id="hm-name"></b><span id="hm-meta"></span></div>
-          <div class="hm-tools">
-            <button type="button" id="hm-spin" aria-pressed="true">跟着球转</button>
-            <button type="button" id="hm-ball" aria-pressed="true">显示球和底座</button>
-            <button type="button" id="hm-front">正面</button>
-          </div>
-        </div>
-      </div>
-      <div class="hm-list" id="hm-list"></div>
-    </div>
-  </section>
-  <section class="play density" aria-label="灯珠加密对比">
-<!--DENSITY_HTML-->
-  </section>
   <section class="library" aria-labelledby="lib-h">
     <div class="lib-head">
       <h2 id="lib-h">表情库</h2>
@@ -303,6 +248,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 <script>window.FACE_DATA = /*FACE_DATA*/;</script>
 <script>window.MINI = /*MINI_DATA*/; window.FACE_EMOJI = /*FACE_EMOJI*/;</script>
 <script>/*GLOBE_DATA*/</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (() => {
   // 「渲染核心」从这里到「主画面」之前：宣传视频（video/promo）也直接用这一段，两边画出来一模一样
@@ -566,7 +512,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   function drawBall(c, glowC, W, src, full, view, opts) {
     const ctx = c.getContext('2d'), gx = glowC.getContext('2d');
     const zoom = opts.zoom || 1;                    // 表情库的小图：放大并对准眼睛
-    const R = W * 0.4 * zoom, cx = W / 2, cy = W * 0.45 + (zoom - 1) * W * 0.12;
+    const fit = opts.fit || 1;                      // 戴着高帽子的头盔：球缩小一点、往下挪，帽子不出画面
+    const R = W * 0.4 * zoom * fit, cx = W / 2, cy = W * 0.45 + (zoom - 1) * W * 0.12 + (1 - fit) * W * 0.45;
     const yaw = view.yaw, pitch = view.pitch;
     const rot = (x, y, z) => {
       const cY = Math.cos(yaw * Math.PI / 180), sY = Math.sin(yaw * Math.PI / 180);
@@ -672,8 +619,10 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     ctx.fillStyle = hl;
     ctx.fillRect(-R * 0.07, -R * 0.045, R * 0.14, R * 0.09);
     ctx.restore();
-    // 底座：白陶瓷的碗（外形和 3D 模型一样，逐像素算光影）+ 正面的挂坠
+    // 头盔（演示页：盖在球上、跟着球转；在底座之前画，碗沿挡住的地方自然挡住）
     ctx.globalCompositeOperation = 'source-over';
+    if (opts.overlay) opts.overlay(ctx, W, R, cx, cy, yaw, pitch, opts.spin || 0);
+    // 底座：白陶瓷的碗（外形和 3D 模型一样，逐像素算光影）+ 正面的挂坠
     const bimg = baseImage(W, R, cx, cy, pitch, opts.fast ? 0.5 : 1);
     ctx.drawImage(bimg, 0, 0, W, W);
     if (zoom === 1) {                                           // 表情库的小图只看眼睛，底座上的东西在画面外
@@ -732,6 +681,109 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   window.addEventListener('resize', () => { size(); draw(); });
 
   const view = { yaw: 0, pitch: -8 };
+
+  // ---------- 头盔：大球上直接戴（tools/helmet_models.py 出的 3D 打印模型，数据在 helmets3d/） ----------
+  // 用 three.js 在一块看不见的画布上画头盔（正交相机，和上面的球同一个投影：球心在 cx, cy、半径 R），再贴到大球上
+  const HELM = { key: '', list: [], cache: {}, mask: new Float32Array(N), out: new Float32Array(N * 3), draw: null, gl: null };
+  for (let k = 0; k < N; k++) {                                         // 戴头盔时哪些灯露着：脸的窗口 + 下沿下面一圈（globe.h 的 GLOBE_HELMET_*）
+    const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2];
+    const pol = Math.acos(Math.max(-1, Math.min(1, y))) * 180 / Math.PI, az = Math.atan2(x, z) * 180 / Math.PI;
+    HELM.mask[k] = pol >= 97.5 + 1.5 || (Math.abs(az) <= 50 - 1.5 && pol >= 58 + 1.5) ? 1 : 0;
+  }
+  function helmGL() {
+    if (HELM.gl || !window.THREE) return HELM.gl;
+    const T = window.THREE;
+    const scene = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
+    cam.position.set(0, 0, 10);
+    scene.add(new T.HemisphereLight(0xffffff, 0x8a8f99, 0.8));
+    const key = new T.DirectionalLight(0xffffff, 0.7); key.position.set(-0.4, 0.8, 1); scene.add(key);
+    const viewX = new T.Group(), viewY = new T.Group(), spinG = new T.Group(), model = new T.Group();
+    scene.add(viewX); viewX.add(viewY); viewY.add(spinG); spinG.add(model);
+    model.scale.setScalar(1 / 80);                                      // 模型按毫米（球半径 80），这里球半径 = 1
+    const occl = new T.Mesh(new T.SphereGeometry(0.999, 64, 48), new T.MeshBasicMaterial({ colorWrite: false }));
+    occl.renderOrder = -1; spinG.add(occl);                             // 球挡住头盔背面那半边
+    return (HELM.gl = { T, renderers: {}, scene, cam, viewX, viewY, spinG, model });
+  }
+  HELM.draw = (ctx, W, R, cx, cy, yaw, pitch, spin) => {
+    const g = helmGL(), data = HELM.cache[HELM.key];
+    if (!g || !data) return;
+    const cam = g.cam;
+    let renderer = g.renderers[W];                                      // 大球、右下角小球各用一个（不用每帧改大小）
+    if (!renderer) {
+      if (Object.keys(g.renderers).length > 3) { Object.values(g.renderers).forEach(r => r.dispose()); g.renderers = {}; }
+      renderer = g.renderers[W] = new g.T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setSize(W, W, false);
+    }
+    cam.left = -cx / R; cam.right = (W - cx) / R; cam.top = cy / R; cam.bottom = -(W - cy) / R; cam.updateProjectionMatrix();
+    const D = Math.PI / 180;
+    g.viewX.rotation.x = -pitch * D; g.viewY.rotation.y = -yaw * D; g.spinG.rotation.y = spin * D;
+    renderer.render(g.scene, cam);
+    ctx.drawImage(renderer.domElement, 0, 0, W, W);
+  };
+  function helmGeom(T, part) {                                          // 顶点 int16（×0.02 mm）、三角形 uint32；法线按 35° 折角
+    const dec = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
+    const v = dec(part.v, Int16Array), t = dec(part.t, Uint32Array), nv = v.length / 3, nt = t.length / 3;
+    const fn = new Float32Array(nt * 3), P = new Float32Array(nt * 9), Nn = new Float32Array(nt * 9), adj = Array.from({ length: nv }, () => []);
+    for (let f = 0; f < nt; f++) {
+      const a = t[f * 3] * 3, b = t[f * 3 + 1] * 3, c = t[f * 3 + 2] * 3;
+      const ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2], wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];
+      fn[f * 3] = uy * wz - uz * wy; fn[f * 3 + 1] = uz * wx - ux * wz; fn[f * 3 + 2] = ux * wy - uy * wx;
+      adj[t[f * 3]].push(f); adj[t[f * 3 + 1]].push(f); adj[t[f * 3 + 2]].push(f);
+    }
+    const cosT = Math.cos(35 * Math.PI / 180);
+    for (let f = 0; f < nt; f++) {
+      const fx = fn[f * 3], fy = fn[f * 3 + 1], fz = fn[f * 3 + 2], fl = Math.hypot(fx, fy, fz) || 1;
+      for (let k = 0; k < 3; k++) {
+        const vi = t[f * 3 + k]; let sx = 0, sy = 0, sz = 0;
+        for (const h of adj[vi]) { const gx = fn[h * 3], gy = fn[h * 3 + 1], gz = fn[h * 3 + 2]; if ((fx * gx + fy * gy + fz * gz) / (fl * (Math.hypot(gx, gy, gz) || 1)) > cosT) { sx += gx; sy += gy; sz += gz; } }
+        const l = Math.hypot(sx, sy, sz) || 1, o = f * 9 + k * 3;
+        P[o] = v[vi * 3] * .02; P[o + 1] = v[vi * 3 + 1] * .02; P[o + 2] = v[vi * 3 + 2] * .02;
+        Nn[o] = sx / l; Nn[o + 1] = sy / l; Nn[o + 2] = sz / l;
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(Nn, 3));
+    return geo;
+  }
+  const helmBox = document.getElementById('helm'), helmNote = document.getElementById('helm-note');
+  const HELM_NOTE = helmNote.textContent;
+  function helmMark() { helmBox.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.helm === HELM.key))); }
+  async function helmPick(key) {
+    HELM.key = '';
+    helmMark();
+    if (key) {
+      const info = HELM.list.find(x => x.key === key);
+      try {
+        if (!HELM.cache[key]) { helmNote.textContent = `${info.name}：载入中…`; HELM.cache[key] = await (await fetch(`helmets3d/${key}.json`)).json(); }
+      } catch (e) { helmNote.textContent = '头盔模型没载入成功（helmets3d/）'; return; }
+      const g = helmGL();
+      if (!g) { helmNote.textContent = '这个浏览器画不了 3D（没有 WebGL）'; return; }
+      g.model.clear();
+      for (const part of HELM.cache[key].parts) {
+        part.geo = part.geo || helmGeom(g.T, part);
+        g.model.add(new g.T.Mesh(part.geo, new g.T.MeshStandardMaterial({ color: new g.T.Color(part.c), roughness: 0.62 })));
+      }
+      HELM.key = key;
+      HELM.fit = Math.min(1, 0.87 / (0.45 + 0.4 * info.top / 80), 0.48 / (0.4 * info.half_w / 80));   // 按这一款最高、最宽处（毫米）缩放，不出画面
+      helmNote.textContent = `${info.name}：约 ${info.grams} g（光固化树脂），${info.size[0]}×${info.size[1]}×${info.size[2]} mm。拖动大球转着看；颜色是上色建议，花纹是凸起的浮雕。`;
+    } else {
+      helmNote.textContent = HELM_NOTE;
+    }
+    helmMark();
+    draw();
+  }
+  fetch('helmets3d/index.json').then(r => r.json()).then(list => {
+    HELM.list = list;
+    const row = (label, items) => {
+      const d = document.createElement('div'); d.className = 'row';
+      d.innerHTML = `<span class="vlabel">${label}</span>`;
+      items.forEach(([k, name]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.helm = k; b.textContent = name; b.onclick = () => helmPick(k); d.append(b); });
+      helmBox.append(d);
+    };
+    row('头盔', [['', '不戴']]);
+    for (const g of [...new Set(list.map(x => x.group))]) row(g, list.filter(x => x.group === g).map(x => [x.key, x.name]));
+    helmMark();
+  }).catch(() => { helmNote.textContent = '头盔模型没找到（helmets3d/）'; });
   let dragging = false;                               // 正在拖动转视角
   let showDots = false, showCam = false, playing = true, f = 0, acc = 0, last = performance.now();
   let live = false;                                   // true：表情库里点了表情，球由网页里的表情引擎实时算
@@ -756,88 +808,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     return b;
   });
 
-  // ---------- 灯珠密度（讨论中的加密方案）和「画给你看」 ----------
-  // A：现在这 1830 颗。B / C：正面那一块（极角 18°–102°、左右 ±62°，表情和画面都在这块里）按 3.3 / 2.5 mm 重新铺，别处不变。
-  // D：整球按 3.5 mm 铺。每颗灯的表情网格坐标和固件一样（列 = 方位角 / 3.75°，行 = 极角 / 3.77° − 9），表情用 renderAt 按新密度重新画；
-  // 画面放在露出来的正面正中（极角 58° ± 40°，和专辑封面同一块），这块里有几颗灯就画几格。
-  const DENS = { plan: 'A', scene: null, t0: 0, cache: {} };
-  const PITCH = { A: 5, B: 3.33, C: 2.5, D: 3.5 }, LED_R_MM = 76.4, DEGR = Math.PI / 180;
-  function densLayout(plan) {
-    if (DENS.cache[plan]) return DENS.cache[plan];
-    const pitch = PITCH[plan], d = pitch / LED_R_MM, pts = [];
-    const dense = (pol, az) => plan === 'D' ? pol <= 102 : plan !== 'A' && pol >= 18 && pol <= 102 && Math.abs(az) <= 62;
-    for (let k = 0; k < N; k++) {                                     // 原来的灯：不在加密那块里的留着
-      const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2];
-      const pol = Math.acos(Math.max(-1, Math.min(1, y))) / DEGR, az = Math.atan2(x, z) / DEGR;
-      if (!dense(pol, az)) pts.push(x, y, z);
-    }
-    if (plan !== 'A') {
-      const top = plan === 'D' ? d / 2 : 18 * DEGR;
-      for (let th = top + d / 2; th <= 102 * DEGR; th += d) {
-        const s = Math.sin(th);
-        if (plan === 'D') {
-          const cnt = Math.max(1, Math.round(2 * Math.PI * s / d));
-          for (let j = 0; j < cnt; j++) { const a = 2 * Math.PI * (j + 0.5) / cnt; pts.push(s * Math.sin(a), Math.cos(th), s * Math.cos(a)); }
-        } else {
-          const span = 124 * DEGR * s, cnt = Math.floor(span / d);      // 这一圈在 ±62° 里放得下几颗
-          for (let j = 0; j < cnt; j++) { const a = (j + 0.5 - cnt / 2) * d / s; pts.push(s * Math.sin(a), Math.cos(th), s * Math.cos(a)); }
-        }
-      }
-    }
-    const n = pts.length / 3, P = new Float32Array(pts), gu = new Float32Array(n), gv = new Float32Array(n), su = new Float32Array(n), sv = new Float32Array(n);
-    for (let k = 0; k < n; k++) {
-      const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2];
-      const pol = Math.acos(Math.max(-1, Math.min(1, y))) / DEGR, az = Math.atan2(x, z) / DEGR, sn = Math.sin(pol * DEGR);
-      gu[k] = 15.5 + az / 3.75; gv[k] = pol / 3.769459 - 9;
-      su[k] = 0.5 + az * Math.max(sn, 0.2) / Math.max(Math.sin(58 * DEGR), 0.2) / 80; sv[k] = 0.5 + (pol - 58) / 80;
-    }
-    const L = { n, pos: P, gu, gv, su, sv, h: 0.027 * pitch / 5, nf: Math.round(32 * 5 / pitch), ns: Math.round(80 * DEGR * LED_R_MM / pitch), out: new Float32Array(n * 3) };
-    return (DENS.cache[plan] = L);
-  }
-  function densColors(L) {
-    const out = L.out;
-    out.fill(0);
-    if (DENS.scene && window.EveDensity) {
-      const sc = window.EveDensity.scenes[DENS.scene], t = performance.now() - DENS.t0;
-      const timer = DENS.scene === 'hourglass' || DENS.scene === 'countdown';
-      const px = window.EveDensity.renderScene(sc, (timer ? t * 6 : t) % (sc.seconds * 1000), L.ns);   // 计时的快进看
-      for (let k = 0; k < L.n; k++) {
-        if (L.su[k] < 0 || L.su[k] >= 1 || L.sv[k] < 0 || L.sv[k] >= 1 || L.pos[k * 3 + 2] <= 0) continue;
-        const o = (Math.floor(L.sv[k] * L.ns) * L.ns + Math.floor(L.su[k] * L.ns)) * 3;
-        out[k * 3] = px[o]; out[k * 3 + 1] = px[o + 1]; out[k * 3 + 2] = px[o + 2];
-      }
-      return out;
-    }
-    const grid = engine.renderAt(L.nf), q = L.nf / 32;
-    for (let k = 0; k < L.n; k++) {
-      if (L.pos[k * 3 + 2] <= 0) continue;
-      const c = Math.floor((L.gu[k] + 0.5) * q), r = Math.floor((L.gv[k] + 0.5) * q);
-      if (c < 0 || r < 0 || c >= L.nf || r >= L.nf) continue;
-      const o = (r * L.nf + c) * 3;
-      for (let i = 0; i < 3; i++) out[k * 3 + i] = grid[o + i] * SIM.eyes;
-    }
-    return out;
-  }
-  const densBtns = [...document.querySelectorAll('#dens button')], picBtns = [...document.querySelectorAll('#pics button')];
-  function densMark() {
-    densBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.plan === DENS.plan));
-    picBtns.forEach(b => b.setAttribute('aria-pressed', !!DENS.scene && b.dataset.scene === DENS.scene));
-    const L = densLayout(DENS.plan);
-    document.getElementById('dens-note').textContent = DENS.plan === 'A' && !DENS.scene
-      ? '灯珠密度：B、C、D 是讨论中的加密方案（下面「灯珠加密对比」有四个并排的）。选了以后大球按那个间距重新铺灯，表情和画面都按新的密度画。'
-      : `现在：${DENS.plan} 方案，整球 ${L.n} 颗灯；表情网格 ${L.nf}×${L.nf}，画面那一块 ${L.ns}×${L.ns} 颗。拖动大球可以换角度看。`;
-  }
-  densBtns.forEach(b => b.addEventListener('click', () => { if (MUS.on) musicStop(); startLive(); DENS.plan = b.dataset.plan; densMark(); draw(); }));
-  picBtns.forEach(b => b.addEventListener('click', () => { if (MUS.on) musicStop(); startLive(); DENS.scene = b.dataset.scene || null; DENS.t0 = performance.now(); densMark(); draw(); }));
-
   function draw() {
     let src = bytes.subarray(f * FRAME, (f + 1) * FRAME), full = G.full;
-    let dopt = {};
-    if (live && !MUS.on && (DENS.plan !== 'A' || DENS.scene)) {
-      const L = densLayout(DENS.plan);
-      src = densColors(L); full = 255;
-      dopt = { pos: L.pos, n: L.n, h: L.h };
-    } else if (MUS.on) {
+    if (MUS.on) {
       src = musicLeds(); full = G.full;                                 // 和固件算的画面同一个曝光
       if (MUS.win > 0) {
         const eyes = gridToLeds(engine.render(), liveLeds), out = MUS.out;
@@ -856,8 +829,15 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       if (SIM.eyes < 0.999) for (let i = 0; i < src.length; i++) src[i] *= SIM.eyes;     // 睡着：眼睛慢慢灭
     }
     const extra = { spin: live ? SIM.ball : 0, rim: rimState(), pend: pendFace === 'charging' ? 'charge' : pendFace === 'charged' ? 'charged' : 'away' };
-    const res = drawBall(cv, glowMain, W, src, full, view, { dots: showDots, cam: showCam, fast: dragging, ...extra, ...dopt });
-    if (!mini.hidden) drawBall(miniCv, glowMini, WM, src, full, view, { ...extra, ...dopt });
+    if (HELM.key) {                                                     // 戴着头盔：被盖住的灯不点（和固件 helmet_where 一样）
+      const out = HELM.out;
+      for (let i = 0; i < N * 3; i++) out[i] = src[i] * HELM.mask[(i / 3) | 0];
+      src = out;
+      extra.overlay = HELM.draw;
+      extra.fit = HELM.fit;
+    }
+    const res = drawBall(cv, glowMain, W, src, full, view, { dots: showDots, cam: showCam, fast: dragging, ...extra });
+    if (!mini.hidden) drawBall(miniCv, glowMini, WM, src, full, view, extra);
     // 读数（实时模式下按 3 W 上限折算）
     const mw = live ? Math.min(3000, res.sum * 12 * 5 / 255) : res.sum * 12 * 5 / 255;
     document.getElementById('r-lit').textContent = res.lit;
@@ -1374,7 +1354,6 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     if (MUS.on) musicStop();
     live = false; talkOn = false; tour = false;
     engine.talk(0);
-    DENS.plan = 'A'; DENS.scene = null; densMark();                 // 时间线是现在这 1830 颗灯算好的：回到 A
     Object.assign(SIM, { ball: 0, target: 0, ref: 0, vel: 0, ov: 0, turning: false, eyes: 1, asleep: false, confirm: false, app: 'idle', script: [], picked: '' });
     engine.gazeTo(0, 0);
     stateBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
@@ -1890,124 +1869,6 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { playing = false; playBtn.textContent = '播放'; }
   draw();
   requestAnimationFrame(loop);
-})();
-</script>
-<script>/*DENSITY_JS*/</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-// 头盔 3D：helmets3d/index.json + 每款一个 json（tools/helmet_models.py 生成；顶点 int16 ×0.02 mm，三角形 uint32）
-(() => {
-  const stage = document.getElementById('hm-stage');
-  if (!stage || !window.THREE) return;
-  const load = document.getElementById('hm-load');
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  stage.prepend(renderer.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 10, 3000);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x404650, 0.8));
-  const key = new THREE.DirectionalLight(0xffffff, 0.75); key.position.set(160, 260, 300); scene.add(key);
-  const back = new THREE.DirectionalLight(0x9fdcff, 0.3); back.position.set(-250, 80, -200); scene.add(back);
-  const spin = new THREE.Group(), base = new THREE.Group(); scene.add(spin, base);
-  // 底座：和上面大球同一条外形（tools/blender_template.py 的尺寸，球半径 = 80 mm）
-  const bz = (t, a, b, c, d) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; };
-  const prof = [[0, -1.025], [0.625, -1.025], [0.625, -0.9375]];
-  for (let i = 20; i >= 0; i--) { const t = i / 20; prof.push([bz(t, 1.0375, 1.09375, 0.9625, 0.75), bz(t, -0.25, -0.4875, -0.825, -0.9375)]); }
-  prof.push([0.987, -0.25], [0.987, -0.34], [0, -0.34]);
-  base.add(new THREE.Mesh(new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0] * 80, p[1] * 80)), 96), new THREE.MeshStandardMaterial({ color: 0xF4F4F2, roughness: 0.45 })));
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(80, 96, 64), new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.18, metalness: 0.1 }));
-  spin.add(ball);
-  const D = Math.PI / 180, eyeGeo = new THREE.PlaneGeometry(3.2, 3.2), eyeMat = new THREE.MeshBasicMaterial({ color: 0x56DEFF });
-  const eyes = new THREE.Group(); spin.add(eyes);
-  for (const side of [-1, 1]) for (let i = 0; i < 7; i++) for (let j = 0; j < 6; j++) {
-    if ((i === 0 || i === 6) && (j === 0 || j === 5)) continue;
-    const az = side * 19 + (i - 3) * 3.75, pol = 79 + (j - 2.5) * 3.76, r = 80.3;
-    const p = new THREE.Vector3(r * Math.sin(pol * D) * Math.sin(az * D), r * Math.cos(pol * D), r * Math.sin(pol * D) * Math.cos(az * D));
-    const m = new THREE.Mesh(eyeGeo, eyeMat); m.position.copy(p); m.lookAt(p.clone().multiplyScalar(2)); eyes.add(m);
-  }
-  const helmet = new THREE.Group(); spin.add(helmet);
-  const dec = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
-  function geom(part) {                                   // 法线按 35° 折角：圆的地方平滑，棱角分开
-    const v = dec(part.v, Int16Array), t = dec(part.t, Uint32Array), nv = v.length / 3, nt = t.length / 3;
-    const fn = new Float32Array(nt * 3), pos = new Float32Array(nt * 9), nor = new Float32Array(nt * 9), adj = Array.from({ length: nv }, () => []);
-    for (let f = 0; f < nt; f++) {
-      const a = t[f * 3] * 3, b = t[f * 3 + 1] * 3, c = t[f * 3 + 2] * 3;
-      const ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2], wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];
-      fn[f * 3] = uy * wz - uz * wy; fn[f * 3 + 1] = uz * wx - ux * wz; fn[f * 3 + 2] = ux * wy - uy * wx;
-      adj[t[f * 3]].push(f); adj[t[f * 3 + 1]].push(f); adj[t[f * 3 + 2]].push(f);
-    }
-    const cosT = Math.cos(35 * D);
-    for (let f = 0; f < nt; f++) {
-      const fx = fn[f * 3], fy = fn[f * 3 + 1], fz = fn[f * 3 + 2], fl = Math.hypot(fx, fy, fz) || 1;
-      for (let k = 0; k < 3; k++) {
-        const vi = t[f * 3 + k]; let sx = 0, sy = 0, sz = 0;
-        for (const g of adj[vi]) { const gx = fn[g * 3], gy = fn[g * 3 + 1], gz = fn[g * 3 + 2]; if ((fx * gx + fy * gy + fz * gz) / (fl * (Math.hypot(gx, gy, gz) || 1)) > cosT) { sx += gx; sy += gy; sz += gz; } }
-        const l = Math.hypot(sx, sy, sz) || 1, o = f * 9 + k * 3;
-        pos[o] = v[vi * 3] * .02; pos[o + 1] = v[vi * 3 + 1] * .02; pos[o + 2] = v[vi * 3 + 2] * .02;
-        nor[o] = sx / l; nor[o + 1] = sy / l; nor[o + 2] = sz / l;
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    return g;
-  }
-  const cache = {}; let index = [], token = 0, started = false;
-  async function show(k) {
-    const my = ++token, info = index.find(x => x.key === k);
-    document.querySelectorAll('#hm-list button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === k)));
-    document.getElementById('hm-name').textContent = info.name;
-    document.getElementById('hm-meta').textContent = `约 ${info.grams} g（光固化树脂）· ${info.size[0]}×${info.size[1]}×${info.size[2]} mm`;
-    load.hidden = false;
-    try { if (!cache[k]) cache[k] = await (await fetch(`helmets3d/${k}.json`)).json(); } catch (e) { load.textContent = '载入失败'; return; }
-    if (my !== token) return;
-    helmet.clear();
-    for (const p of cache[k].parts) { p.geo = p.geo || geom(p); helmet.add(new THREE.Mesh(p.geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(p.c), roughness: 0.62 }))); }
-    load.hidden = true;
-  }
-  let yaw = 0.5, pitch = 0.22, dist = 640, spinOn = true, ang = 0, pinch = 0;
-  const ptrs = new Map(), el = renderer.domElement;
-  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); });
-  el.addEventListener('pointermove', e => {
-    if (!ptrs.has(e.pointerId)) return;
-    const [px, py] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-    if (ptrs.size === 1) { yaw -= (e.clientX - px) * 0.008; pitch = Math.max(-0.6, Math.min(1.3, pitch + (e.clientY - py) * 0.006)); }
-    else { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) dist = Math.max(300, Math.min(1200, dist * pinch / d)); pinch = d; }
-  });
-  const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  el.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(300, Math.min(1200, dist * (1 + e.deltaY * 0.001))); }, { passive: false });
-  const bS = document.getElementById('hm-spin'), bB = document.getElementById('hm-ball');
-  bS.onclick = () => { spinOn = !spinOn; bS.setAttribute('aria-pressed', String(spinOn)); };
-  bB.onclick = () => { const on = !ball.visible; ball.visible = base.visible = eyes.visible = on; bB.setAttribute('aria-pressed', String(on)); };
-  document.getElementById('hm-front').onclick = () => { yaw = 0; pitch = 0.18; ang = 0; spinOn = false; bS.setAttribute('aria-pressed', 'false'); };
-  const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
-  new ResizeObserver(resize).observe(stage);
-  let last = performance.now(), visible = false;
-  new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(stage);   // 看不见时不画（省电，不拖慢上面的大球）
-  function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (visible) {
-      if (spinOn) ang += dt * 0.6 * Math.sin(now / 2600);                  // 像伊芙一样左右转头
-      spin.rotation.y = ang;
-      camera.position.set(dist * Math.sin(yaw) * Math.cos(pitch), 10 + dist * Math.sin(pitch), dist * Math.cos(yaw) * Math.cos(pitch));
-      camera.lookAt(0, 8, 0);
-      renderer.render(scene, camera);
-    }
-    requestAnimationFrame(frame);
-  }
-  fetch('helmets3d/index.json').then(r => r.json()).then(list => {
-    index = list;
-    const box = document.getElementById('hm-list');
-    for (const g of [...new Set(list.map(x => x.group))]) {
-      const d = document.createElement('div');
-      d.innerHTML = `<span class="vlabel">${g}</span><div class="chips"></div>`;
-      for (const x of list.filter(y => y.group === g)) {
-        const b = document.createElement('button'); b.type = 'button'; b.textContent = x.name; b.dataset.key = x.key; b.onclick = () => show(x.key);
-        d.querySelector('.chips').append(b);
-      }
-      box.append(d);
-    }
-    show('chef'); resize(); requestAnimationFrame(frame);
-  }).catch(() => { load.textContent = '头盔数据没找到（helmets3d/）'; });
 })();
 </script>
 

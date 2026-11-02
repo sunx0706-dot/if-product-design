@@ -484,17 +484,6 @@ void globe_tick(globe_t *g, uint32_t dt_ms) {
     g->clock_mix = approach(g->clock_mix, show_clock ? 1.0f : 0.0f, (float)dt_ms / 1500.0f);
     g->band_flash = approach(g->band_flash, 0, (float)dt_ms / 2500.0f);
     face_tick(&g->face, dt_ms);
-    if (g->pic.active) {
-        pxs_tick(&g->pic, dt_ms);
-        int done = pxs_done(&g->pic);
-        g->pic_mix = approach(g->pic_mix, done ? 0.0f : 1.0f, (float)dt_ms / PXS_FADE_MS);
-        if (done && g->pic_mix <= 0) {
-            pxs_stop(&g->pic);
-            g->pic_finished = 1;
-        }
-    } else {
-        g->pic_mix = approach(g->pic_mix, 0, (float)dt_ms / PXS_FADE_MS);
-    }
     g->t_ms += dt_ms;
     g->mode_fade_ms = dt_ms >= g->mode_fade_ms ? 0 : g->mode_fade_ms - dt_ms;
     g->beat *= expf(-(float)dt_ms / 180.0f);
@@ -716,64 +705,8 @@ void globe_set_accessory(globe_t *g, globe_accessory_t a) {
     }
 }
 
-int globe_show_scene(globe_t *g, const uint8_t *data, int len) {
-    if (pxs_load(&g->pic, data, len) != 0) return -1;
-    g->pic_finished = 0;
-    return 0;
-}
-
-void globe_stop_scene(globe_t *g) {
-    if (g->pic.active) g->pic.t_ms = g->pic.seconds * 1000u;      /* 当作放完了：淡出 */
-}
-
-static float pic_sample_uv(const uint8_t *pic, float uu, float vv, float rgb[3]) {
-    float u = uu * FACE_GRID - 0.5f, v = vv * FACE_GRID - 0.5f;
-    rgb[0] = rgb[1] = rgb[2] = 0;
-    int u0 = (int)floorf(u), v0 = (int)floorf(v);
-    float fu = u - u0, fv = v - v0;
-    for (int j = 0; j < 2; j++)
-        for (int i = 0; i < 2; i++) {
-            int cu = u0 + i, cv = v0 + j;
-            float w = (i ? fu : 1 - fu) * (j ? fv : 1 - fv);
-            if (cu < 0 || cv < 0 || cu >= FACE_GRID || cv >= FACE_GRID || w <= 0) continue;
-            const uint8_t *q = &pic[(cv * FACE_GRID + cu) * 3];
-            for (int c = 0; c < 3; c++) rgb[c] += w * q[c] / 255.0f;
-        }
-    return 1;
-}
-
-/* 画面（FACE_GRID × FACE_GRID，已经是占空比）在球面一点（方位角、极角，度）上的颜色；返回这一点「在画面上」的程度（边上半格软过渡），不在返回 0 */
-static float pic_sample(const uint8_t *pic, float az, float polar, float rgb[3]) {
-    float s = sinf(polar * DEG);
-    float dx = wrap180(az) * fmaxf(s, 0.2f) / fmaxf(sinf(GLOBE_COVER_POLAR_DEG * DEG), 0.2f);
-    float u = (0.5f + dx / (2 * GLOBE_COVER_HALF_DEG)) * FACE_GRID - 0.5f;
-    float v = (0.5f + (polar - GLOBE_COVER_POLAR_DEG) / (2 * GLOBE_COVER_HALF_DEG)) * FACE_GRID - 0.5f;
-    rgb[0] = rgb[1] = rgb[2] = 0;
-    float k = clampf(fminf(fminf(u + 1.0f, FACE_GRID - u), fminf(v + 1.0f, FACE_GRID - v)), 0, 1);
-    if (k <= 0) return 0;
-    int u0 = (int)floorf(u), v0 = (int)floorf(v);
-    float fu = u - u0, fv = v - v0;
-    for (int j = 0; j < 2; j++)
-        for (int i = 0; i < 2; i++) {
-            int cu = u0 + i, cv = v0 + j;
-            float w = (i ? fu : 1 - fu) * (j ? fv : 1 - fv);
-            if (cu < 0 || cv < 0 || cu >= FACE_GRID || cv >= FACE_GRID || w <= 0) continue;
-            const uint8_t *q = &pic[(cv * FACE_GRID + cu) * 3];
-            for (int c = 0; c < 3; c++) rgb[c] += w * q[c] / 255.0f;
-        }
-    return k;
-}
-
 void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
-    static uint8_t grid[FACE_GRID * FACE_GRID * 3], pic[FACE_GRID * FACE_GRID * 3];
-    float pm = g->pic.active ? g->pic_mix : 0;
-    if (pm > 0) {
-        pxs_render(&g->pic, FACE_GRID, pic);
-        for (int i = 0; i < FACE_GRID * FACE_GRID * 3; i++) {   /* 人眼亮度 → 灯珠占空比（≈ ^2.5，和底层一样） */
-            float s = pic[i] / 255.0f;
-            pic[i] = (uint8_t)(s * s * sqrtf(s) * 255.0f + 0.5f);
-        }
-    }
+    static uint8_t grid[FACE_GRID * FACE_GRID * 3];
     g->face.brightness = 255;
     g->face.power_cap = 0;
     face_render(&g->face, grid);
@@ -806,17 +739,6 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
             for (int i = 0; i < 3; i++) a[i] = a[i] * (1 - mix) + b[i] * mix;
         }
         float hole = clampf((L->front - radius) / 8.0f, 0, 1) * duck;
-        /* 画给你看：画面放在露出底座的正面那一块正中（和专辑封面一样的位置、大小），不放在表情网格上（表情网格下半截在碗沿下面） */
-        float pc[3] = {0, 0, 0}, pk = 0;
-        if (pm > 0) {
-            if (g->accessory == GLOBE_ACC_HELMET) {                         /* 戴着头盔：画面放进脸那个窗口 */
-                float u, v;
-                pk = helmet_where(L, &u, &v) == 1 ? pic_sample_uv(pic, u, v, pc) : 0;
-            } else {
-                pk = pic_sample(pic, atan2f(L->x, L->z) / DEG, L->polar, pc);
-            }
-            hole *= 1 - pm * pk;                                             /* 画面那一块，底下的灯效让开 */
-        }
         /* 叠在上面的：日出、待机的天气、进度光带、做饭步骤（人眼亮度，和底层一起做 gamma） */
         float extra[3] = {0, 0, 0}, tmp[3];
         if (g->sunrise > 0) {
@@ -858,17 +780,15 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
                 for (int i = 0; i < 3; i++) face[i] = face[i] * (1 - tint_w) + lum * tint[i] * tint_w;
             }
         }
-        if (pk > 0)
-            for (int i = 0; i < 3; i++) extra[i] *= 1 - pm * pk;             /* 时钟、天气、光带也让开 */
         for (int i = 0; i < 3; i++) {
             float s = clampf(a[i] * hole + extra[i], 0, 1);
-            c[i] = s * s * sqrtf(s) /* ≈ s^2.5：人眼亮度 → 灯珠占空比 */ + face[i] * g->eyes * rest_k * (1 - g->clock_mix) * (1 - pm) + pc[i] * pm * pk;
+            c[i] = s * s * sqrtf(s) /* ≈ s^2.5：人眼亮度 → 灯珠占空比 */ + face[i] * g->eyes * rest_k * (1 - g->clock_mix);
             out[k * 3 + i] = (uint8_t)(clampf(c[i] * scale * g->night_dim, 0, 1) * 255.0f + 0.5f);
         }
         if (g->covered[k]) out[k * 3] = out[k * 3 + 1] = out[k * 3 + 2] = 0;          /* 被发箍 / 头盔盖住的灯不点 */
     }
     /* 功耗上限：超了就整体按比例调暗 */
-    int scene = g->mode != GLOBE_FACE || mix > 0 || g->sunrise > 0 || g->clock_mix > 0 || pm > 0;
+    int scene = g->mode != GLOBE_FACE || mix > 0 || g->sunrise > 0 || g->clock_mix > 0;
     uint32_t cap = scene ? GLOBE_CAP_SCENE_MW : GLOBE_CAP_FACE_MW;
     if (g->clock_mix > 0 && g->mode == GLOBE_FACE && mix == 0 && g->sunrise <= 0) cap = GLOBE_CAP_STANDBY_MW;   /* 待机一直亮着，要省电 */
     if (g->budget_mw && g->budget_mw < cap) cap = g->budget_mw;      /* 电不够（挂坠在充电、电机在转）时灯让路 */
