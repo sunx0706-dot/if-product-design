@@ -196,6 +196,7 @@ const WHAT = [
 let mode = WHAT[0];
 const eng = EveFace.create(window.FACE_DATA);
 const scenes = Object.fromEntries(Object.entries(SCENES).map(([k, h]) => [k, decode(h)]));
+window.EveDensity = { renderScene, scenes };          // 演示页上面的大球也用（切灯珠密度、画给你看）
 
 const whatEl = document.getElementById('dc-what');
 WHAT.forEach((w, i) => {
