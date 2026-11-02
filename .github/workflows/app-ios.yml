@@ -31,7 +31,15 @@ jobs:
         run: npx expo prebuild --platform ios
       - name: 编译
         working-directory: app/ios
+        shell: bash
         run: |
-          set -o pipefail
           xcodebuild -workspace *.xcworkspace -scheme "$(basename *.xcworkspace .xcworkspace)" -configuration Debug \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -200
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+          rc=$?
+          # 只把出错的地方挑出来（整份日志太长）
+          grep -E "error:|\*\* BUILD" build.log | sort -u | head -80
+          if [ $rc -ne 0 ]; then
+            grep -B3 -A6 -E "^/.*\.swift:[0-9]+:[0-9]+: error:" build.log | head -200
+            grep -E "error:" build.log | sed 's/%/%25/g' | sort -u | head -30 | sed 's/^/::error::/'
+          fi
+          exit $rc
