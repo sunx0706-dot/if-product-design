@@ -86,7 +86,7 @@ class SVG:
 
     def text(self, x, y, s, size=4.2, anchor='middle', color=INK, weight=400):
         self.add(f'<text x="{x:.2f}" y="{y:.2f}" font-size="{size}" text-anchor="{anchor}" fill="{color}" font-weight="{weight}" '
-                 f'font-family="Noto Sans SC, PingFang SC, sans-serif">{s}</text>')
+                 f'font-family="WenQuanYi Zen Hei, Noto Sans SC, PingFang SC, sans-serif">{s}</text>')
 
     def dim(self, x0, y0, x1, y1, off=8, label=None):
         """尺寸线：两端点，往左手边偏 off 画"""
@@ -103,15 +103,15 @@ class SVG:
             ang += 180
         lab = label or f'{L:.1f}'
         tx, ty = mx + nx / off * 3.2, my + ny / off * 3.2
-        self.add(f'<text x="{tx:.2f}" y="{ty:.2f}" font-size="3.6" text-anchor="middle" dominant-baseline="middle" fill="{DIM}" '
-                 f'transform="rotate({ang:.1f} {tx:.2f} {ty:.2f})" font-family="Noto Sans SC, sans-serif">{lab}</text>')
+        self.add(f'<text x="{tx:.2f}" y="{ty:.2f}" font-size="4.6" text-anchor="middle" dominant-baseline="middle" fill="{DIM}" '
+                 f'transform="rotate({ang:.1f} {tx:.2f} {ty:.2f})" font-family="WenQuanYi Zen Hei, Noto Sans SC, PingFang SC, sans-serif">{lab}</text>')
 
     def svg(self, legend=True):
         W, H = self.w + 2 * self.pad, self.h + 2 * self.pad + (22 if legend else 0)
         leg = ''
         if legend:
             y = self.h + 2 * self.pad + 6
-            leg = (f'<g transform="translate({self.pad} {y})" font-family="Noto Sans SC, sans-serif" font-size="4">'
+            leg = (f'<g transform="translate({self.pad} {y})" font-family="WenQuanYi Zen Hei, Noto Sans SC, PingFang SC, sans-serif" font-size="4">'
                    f'<line x1="0" y1="2" x2="14" y2="2" stroke="{CUT}" stroke-width="0.6"/><text x="17" y="3.5" fill="{INK}">切</text>'
                    f'<line x1="32" y1="2" x2="46" y2="2" stroke="{FOLD}" stroke-width="0.6" stroke-dasharray="4 2"/><text x="49" y="3.5" fill="{INK}">折（压痕）</text>'
                    f'<line x1="82" y1="2" x2="96" y2="2" stroke="{BLD}" stroke-width="0.5" stroke-dasharray="1 1.5"/><text x="99" y="3.5" fill="{INK}">出血 3 mm</text>'
@@ -214,7 +214,7 @@ def lid_art(cx, cy, w, d, h, t, H2):
     """盖子面纸的画面：白底；顶面正中一双眼睛；正面墙上「伊芙」小字"""
     bg = f'<rect x="{cx - H2 - 18}" y="{cy - H2 - 3}" width="{w + 2 * H2 + 36}" height="{d + 2 * H2 + 6}" fill="#F7F6F3"/>'
     word = (f'<text x="{cx + w / 2}" y="{cy + d + h * 0.55}" font-size="{min(14, h * 0.08):.1f}" text-anchor="middle" fill="#2B2B2E" '
-            f'font-family="Noto Sans SC, sans-serif" letter-spacing="2">伊芙 · Eve</text>')
+            f'font-family="WenQuanYi Zen Hei, Noto Sans SC, PingFang SC, sans-serif" letter-spacing="2">伊芙 · Eve</text>')
     return bg + eyes_art(cx, cy, w, d, scale=w / 190) + word
 
 
@@ -233,9 +233,9 @@ def sleeve_dieline(box, sku, lines):
     x = 0.0
     for i, (name, pw) in enumerate(panels):
         s.add(f'<rect x="{x:.2f}" y="0" width="{pw:.2f}" height="{h:.2f}" fill="{"#F7F6F3" if i % 2 == 0 else "#EFEDE8"}"/>')
-        s.text(x + pw / 2, 12, name, 4.5, color='#6b6b70')
+        s.text(x + pw / 2, 20, name, 4.5, color='#6b6b70')
         for k, ln in enumerate(lines.get(name, [])):
-            s.text(x + pw / 2, 24 + k * 7.5, ln, 4.6 if k else 7, weight=700 if k == 0 else 400)
+            s.text(x + pw / 2, 34 + k * 7.5, ln, 4.6 if k else 7, weight=700 if k == 0 else 400)
         if i:
             s.line(x, 0, x, h, 'fold')
         x += pw
@@ -244,8 +244,8 @@ def sleeve_dieline(box, sku, lines):
     s.text(x + glue / 2, h / 2, '粘口', 3.6)
     s.poly([(0, 0), (x, 0), (x, h), (0, h)], 'cut') if False else None
     s.line(0, 0, x, 0); s.line(0, h, x, h); s.line(0, 0, 0, h)
-    s.dim(0, 0, w, 0, 8, f'{w:.1f}')
-    s.dim(w, 0, w + d, 0, 8, f'{d:.1f}')
+    s.dim(0, 0, w, 0, -8, f'{w:.1f}')
+    s.dim(w, 0, w + d, 0, -8, f'{d:.1f}')
     s.dim(2 * w + 2 * d + glue, 0, 2 * w + 2 * d + glue, h, 8, f'{h:.0f}')
     return s
 
@@ -391,5 +391,127 @@ def main():
     return files
 
 
+
+# ---------- 插图：等轴测（合上的盒子、开箱分解图） ----------
+C30, S30 = math.cos(math.radians(30)), math.sin(math.radians(30))
+
+
+def iso(x, y, z):
+    return (C30 * (x - y), S30 * (x + y) - z)
+
+
+def cuboid(x, y, z, w, d, h, top, left, right, stroke='#2b2b2e'):
+    P = lambda a, b, c: '%.1f,%.1f' % iso(x + a, y + b, z + c)
+    return ((f'<polygon points="{P(0, 0, h)} {P(w, 0, h)} {P(w, d, h)} {P(0, d, h)}" fill="{top}" stroke="{stroke}" stroke-width="0.6"/>' if top else '') +
+            f'<polygon points="{P(0, d, 0)} {P(w, d, 0)} {P(w, d, h)} {P(0, d, h)}" fill="{left}" stroke="{stroke}" stroke-width="0.6"/>'
+            f'<polygon points="{P(w, 0, 0)} {P(w, d, 0)} {P(w, d, h)} {P(w, 0, h)}" fill="{right}" stroke="{stroke}" stroke-width="0.6"/>')
+
+
+def iso_eyes(x, y, z, w, d, color='#56DEFF', s=1.0):
+    g = []
+    cell = 4.2 * s
+    for side in (-1, 1):
+        for i in range(7):
+            for j in range(6):
+                if (i in (0, 6)) and (j in (0, 5)):
+                    continue
+                cx = x + w / 2 + side * 22 * s + (i - 3) * cell * 1.12
+                cy = y + d / 2 + (j - 2.5) * cell * 1.12
+                pts = [iso(cx - cell / 2, cy - cell / 2, z), iso(cx + cell / 2, cy - cell / 2, z), iso(cx + cell / 2, cy + cell / 2, z), iso(cx - cell / 2, cy + cell / 2, z)]
+                g.append('<polygon points="%s" fill="%s"/>' % (' '.join('%.1f,%.1f' % p for p in pts), color))
+    return ''.join(g)
+
+
+def iso_ball(cx, cy, cz, r, fill='#0d0e10'):
+    X, Y = iso(cx, cy, cz)
+    return (f'<circle cx="{X:.1f}" cy="{Y:.1f}" r="{r:.1f}" fill="{fill}" stroke="#2b2b2e" stroke-width="0.6"/>'
+            f'<ellipse cx="{X - r * 0.35:.1f}" cy="{Y - r * 0.42:.1f}" rx="{r * 0.18:.1f}" ry="{r * 0.09:.1f}" transform="rotate(-35 {X - r * 0.35:.1f} {Y - r * 0.42:.1f})" fill="#ffffff" opacity="0.55"/>')
+
+
+def iso_cyl(cx, cy, z, r, h, fill='#f4f3f0', top='#ffffff'):
+    X0, Y0 = iso(cx, cy, z)
+    X1, Y1 = iso(cx, cy, z + h)
+    rx, ry = r * C30 * 1.414 * 0.71 * 1.41, r * S30 * 1.414 * 0.71 * 1.41
+    return (f'<path d="M{X0 - rx:.1f},{Y0:.1f} A{rx:.1f},{ry:.1f} 0 0 0 {X0 + rx:.1f},{Y0:.1f} L{X1 + rx:.1f},{Y1:.1f} A{rx:.1f},{ry:.1f} 0 0 1 {X1 - rx:.1f},{Y1:.1f} Z" fill="{fill}" stroke="#2b2b2e" stroke-width="0.6"/>'
+            f'<ellipse cx="{X1:.1f}" cy="{Y1:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="{top}" stroke="#2b2b2e" stroke-width="0.6"/>')
+
+
+def iso_svg(body, x0, y0, x1, y1):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0} {y0} {x1 - x0} {y1 - y0}" role="img">{body}</svg>'
+
+
+def label(x, y, tx, ty, num, text, sub=''):
+    return (f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{tx - 4:.1f}" y2="{ty:.1f}" stroke="#8a8a90" stroke-width="0.6"/>'
+            f'<circle cx="{tx + 6:.1f}" cy="{ty:.1f}" r="7" fill="#1d1d1f"/><text x="{tx + 6:.1f}" y="{ty + 3.4:.1f}" font-size="9" text-anchor="middle" fill="#ffffff" '
+            f'font-family="WenQuanYi Zen Hei, Noto Sans SC, sans-serif" font-weight="700">{num}</text>'
+            f'<text x="{tx + 18:.1f}" y="{ty + 1:.1f}" font-size="10.5" fill="#1d1d1f" font-family="WenQuanYi Zen Hei, Noto Sans SC, sans-serif" font-weight="700">{text}</text>'
+            f'<text x="{tx + 18:.1f}" y="{ty + 13:.1f}" font-size="8.5" fill="#6b6b70" font-family="WenQuanYi Zen Hei, Noto Sans SC, sans-serif">{sub}</text>')
+
+
+def iso_closed(box, sleeve=True, title=''):
+    w, d = box.low, box.lod
+    body = cuboid(0, 0, 0, box.ow, box.od, box.reveal, '#151618', '#0f1012', '#1b1c1f')            # 底盒露出来的黑边
+    body += cuboid(-(w - box.ow) / 2, -(d - box.od) / 2, box.reveal, w, d, box.lid_h, '#f7f6f3', '#e9e7e2', '#f1efea')
+    if sleeve:
+        sh = box.lid_h * 0.62
+        z0 = box.reveal + (box.lid_h - sh) / 2
+        body += cuboid(-(w - box.ow) / 2 - 0.3, -(d - box.od) / 2 - 0.3, z0, w + 0.6, d + 0.6, sh, None, '#ffffff', '#f4f3ef')
+        X, Y = iso(-(w - box.ow) / 2, -(d - box.od) / 2 + d, z0 + sh * 0.62)
+        body += (f'<text x="{X + 40:.1f}" y="{Y + 22:.1f}" font-size="{w * 0.075:.1f}" fill="#1d1d1f" font-family="WenQuanYi Zen Hei, Noto Sans SC, sans-serif" '
+                 f'font-weight="700" transform="skewY(30) translate(0 {-(X + 40) * 0.577:.1f})">{title}</text>')
+    body += iso_eyes(-(w - box.ow) / 2, -(d - box.od) / 2, box.reveal + box.lid_h, w, d, s=w / 200)
+    x0, y0 = iso(-10 + -(w - box.ow) / 2, d + 10, 0)[0] - 10, iso(0, 0, box.reveal + box.lid_h + 10)[1] - 20
+    x1, y1 = iso(w + 10, -10, 0)[0] + 10, iso(w + 10, d + 10, -10)[1] + 10
+    return iso_svg(body, x0, y0, x1, y1)
+
+
+def iso_exploded_set():
+    b = SET
+    gap = 46
+    z = 0
+    out = []
+    W, D = b.w, b.d
+    # 底盒（黑）
+    out.append(cuboid(-2.2, -2.2, z, b.ow, b.od, 34, '#151618', '#0f1012', '#1b1c1f'))
+    zt = z + 6
+    out.append(cuboid(0, 0, zt, W, D, 26, '#ece6d8', '#e0d8c5', '#e6dfcd'))                       # 配件托
+    marks = [('配件托', '电源线 · USB-C 线 · 挂绳 · 磁吸夹片 · 说明', iso(W, 0, zt + 20))]
+    z2 = zt + 26 + gap
+    out.append(cuboid(0, 0, z2, W, D, BASE_H * 0.55, '#ece6d8', '#e0d8c5', '#e6dfcd'))            # 底座托
+    out.append(iso_cyl(W / 2, D / 2, z2 + BASE_H * 0.35, BASE_D / 2 * 0.98, BASE_H * 0.55, '#f4f3f0', '#fbfbfa'))
+    marks.append(('底座 + 挂坠', '挂坠坐在充电槽里；拉带一提整层出来', iso(W, 0, z2 + BASE_H * 0.5)))
+    z3 = z2 + BASE_H + gap
+    out.append(cuboid(0, 0, z3, W, D, BALL_D * 0.5, '#ece6d8', '#e0d8c5', '#e6dfcd'))             # 球下半托
+    out.append(iso_ball(W / 2, D / 2, z3 + BALL_D * 0.5 + 6, BALL_D / 2 * 1.06))
+    marks.append(('球', '装在超细纤维袋里，脸朝上；袋子印着她闭着的眼睛', iso(W, 0, z3 + BALL_D * 0.45)))
+    z4 = z3 + BALL_D + gap * 0.9
+    out.append(cuboid(0, 0, z4, W, D, 3, '#ffffff', '#f0f0ee', '#f6f6f4'))                        # 欢迎卡
+    X, Y = iso(W / 2, D / 2, z4 + 3)
+    out.append(f'<text x="{X:.1f}" y="{Y + 4:.1f}" font-size="11" text-anchor="middle" fill="#1d1d1f" font-family="WenQuanYi Zen Hei, Noto Sans SC, sans-serif" '
+               f'transform="matrix(0.866 0.5 -0.866 0.5 {X - 0.866 * X + 0.866 * (Y + 4):.1f} {Y + 4 - 0.5 * X - 0.5 * (Y + 4):.1f})">嘘，她还在睡</text>')
+    marks.append(('欢迎卡', '「嘘，她还在睡」——先读这张', iso(W, 0, z4 + 2)))
+    z5 = z4 + 3 + gap
+    out.append(cuboid(-(b.low - b.ow) / 2 - 2.2, -(b.lod - b.od) / 2 - 2.2, z5, b.low, b.lod, 70, '#f7f6f3', '#e9e7e2', '#f1efea'))   # 盖子（截短画）
+    out.append(iso_eyes(-(b.low - b.ow) / 2 - 2.2, -(b.lod - b.od) / 2 - 2.2, z5 + 70, b.low, b.lod, s=1.0))
+    marks.append(('盖子', '慢慢往上提（盖子和底盒之间留了空气阻尼）', iso(b.low, 0, z5 + 50)))
+    body = ''.join(out)
+    marks.reverse()
+    lx = iso(W + 60, -20, 0)[0] + 30
+    for i, (t, sub, (mx, my)) in enumerate(marks):
+        body += label(mx, my, lx, my, i + 1, t, sub)
+    x0 = iso(0, D + 10, 0)[0] - 20
+    y0 = iso(0, 0, z5 + 80)[1] - 30
+    return iso_svg(body, x0, y0, lx + 300, iso(W, D, 0)[1] + 20)
+
+
+def illustrations():
+    ill = OUT / '插图'
+    ill.mkdir(parents=True, exist_ok=True)
+    (ill / '套装-合上.svg').write_text(iso_closed(SET, True, '伊芙'), encoding='utf-8')
+    (ill / '挂坠-合上.svg').write_text(iso_closed(PEND, True, '伊芙'), encoding='utf-8')
+    (ill / '套装-开箱分解.svg').write_text(iso_exploded_set(), encoding='utf-8')
+
+
 if __name__ == '__main__':
     main()
+    illustrations()

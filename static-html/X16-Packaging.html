@@ -1,0 +1,326 @@
+<title>伊芙包装方案</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 版式：一份给印厂和团队看的包装方案。纸面白（像盒子的触感纸）+ 黑（底盒、球）+ 伊芙眼睛的青色只做点缀；尺寸一律等宽数字 */
+:root {
+  --paper: #F7F6F3;
+  --card: #FFFFFF;
+  --ink: #1D1D1F;
+  --sub: #66666C;
+  --line: #E2DFD8;
+  --black: #111214;
+  --eye: #1BA9D6;
+  --eye-soft: #E3F5FB;
+  --pulp: #ECE6D8;
+  --warn: #B45309;
+  --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #141416; --card: #1C1C1F; --ink: #EDEDEA; --sub: #A3A3A8; --line: #2E2E33; --black: #000000; --eye: #56DEFF; --eye-soft: #0E2A33; --pulp: #2A2721; --warn: #F59E0B; color-scheme: dark } }
+:root[data-theme="dark"] { --paper: #141416; --card: #1C1C1F; --ink: #EDEDEA; --sub: #A3A3A8; --line: #2E2E33; --black: #000000; --eye: #56DEFF; --eye-soft: #0E2A33; --pulp: #2A2721; --warn: #F59E0B; color-scheme: dark }
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); line-height: 1.7; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 56px; }
+h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.15; margin: 0; font-weight: 900; letter-spacing: 0.02em; text-wrap: balance; }
+h2 { font-size: 24px; margin: 0 0 6px; font-weight: 700; text-wrap: balance; }
+h3 { font-size: 17px; margin: 0 0 4px; font-weight: 700; }
+p { margin: 0; max-width: 68ch; }
+.lead { color: var(--sub); font-size: 16px; }
+.eyebrow { font-size: 12px; letter-spacing: 0.14em; color: var(--eye); font-weight: 700; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+section { display: grid; gap: 16px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+@media (max-width: 760px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+.hero figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: grid; place-items: center; }
+.hero figure img { max-height: 420px; width: auto; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.facts div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.facts b { display: block; font-size: 20px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.facts span { font-size: 13px; color: var(--sub); }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 640px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--sub); letter-spacing: 0.06em; font-weight: 700; background: var(--paper); }
+tr:last-child td { border-bottom: 0; }
+td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 760px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 10px; min-width: 0; }
+.panel img { background: #ffffff; border-radius: 8px; border: 1px solid var(--line); width: 100%; height: auto; }
+ol.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: s; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; align-items: start; }
+ol.steps li::before { content: counter(s); width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-weight: 700; font-size: 14px; font-family: var(--mono); }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.card-copy { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; display: grid; gap: 8px; }
+.card-copy .big { font-size: 22px; font-weight: 900; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.sw { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.sw i { display: block; height: 64px; }
+.sw div { padding: 10px 12px; font-size: 13px; }
+.sw b { display: block; font-size: 14px; }
+.note { border-left: 3px solid var(--warn); padding: 8px 12px; background: var(--card); border-radius: 0 10px 10px 0; font-size: 14px; color: var(--sub); }
+.files { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.files figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 6px; }
+.files img { width: 100%; height: 150px; object-fit: contain; background: #ffffff; border-radius: 6px; }
+.files figcaption { font-size: 13px; }
+.files figcaption span { display: block; color: var(--sub); font-family: var(--mono); font-size: 11.5px; word-break: break-all; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 8px; }
+nav.toc a { font-size: 13px; color: var(--ink); text-decoration: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 12px; }
+nav.toc a:hover, nav.toc a:focus-visible { border-color: var(--eye); outline: none; }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <div style="display:grid; gap:14px">
+      <span class="eyebrow">伊芙 · 包装方案 v1</span>
+      <h1>打开盒子的时候，她在睡觉</h1>
+      <p class="lead">套装、家庭版、挂坠、装扮盒四种包装，一套语言：白色触感纸的盖子（像底座的陶瓷），盖上以后底下露出一道黑边（像熏黑的球），盖子正中一双伊芙的眼睛。全部纸做，不用一片塑料。下面每个尺寸都是从产品尺寸算出来的，刀版图可以直接发给印厂打白样。</p>
+      <nav class="toc" aria-label="目录">
+        <a href="#lineup">四种包装</a><a href="#unbox">开箱顺序</a><a href="#struct">结构和尺寸</a><a href="#print">印刷和工艺</a>
+        <a href="#copy">盒子上的字</a><a href="#cards">卡片</a><a href="#label">标识和合规</a><a href="#ship">外箱和物流</a>
+        <a href="#test">打样和测试</a><a href="#cost">成本和工期</a><a href="#files">刀版文件</a><a href="#todo">待确认</a>
+      </nav>
+    </div>
+    <figure><img src="pk/set-closed.svg" alt="套装硬盒合上的样子：白色盖子，中间一圈腰封，底下露出一道黑边，盖子顶上一双青色的像素眼睛"></figure>
+  </header>
+
+  <section id="lineup">
+    <span class="eyebrow">一览</span>
+    <h2>四种包装</h2>
+    <p class="lead">套装和家庭版用同一个硬盒（模具、刀版只开一套），靠外面的腰封区分；挂坠单独一个小硬盒；头盔和配套的挂坠外壳装在一个瓦楞飞机盒里，能直接邮寄。</p>
+    <div class="tbl"><table>
+      <thead><tr><th>包装</th><th>装什么</th><th>盒型</th><th>外尺寸（宽 × 深 × 高，mm）</th><th>装好毛重（估）</th></tr></thead>
+      <tbody>
+        <tr><td><b>套装</b></td><td>球、底座、挂坠（坐在底座的充电槽里）、电源线、USB-C 线、挂绳、磁吸夹片、卡片</td><td>天地盖硬盒 + 腰封</td><td class="n">201.6 × 201.6 × 302.2</td><td class="n">约 2.6 kg</td></tr>
+        <tr><td><b>家庭版</b></td><td>同上，没有挂坠和挂坠的配件；充电槽里放一张「挂坠可以单独加购」小卡</td><td>同一个硬盒 + 家庭版腰封</td><td class="n">201.6 × 201.6 × 302.2</td><td class="n">约 2.5 kg</td></tr>
+        <tr><td><b>挂坠</b></td><td>挂坠、USB-C 线、挂绳、磁吸夹片、卡片</td><td>小天地盖硬盒 + 腰封</td><td class="n">99.6 × 99.6 × 42.2</td><td class="n">约 0.16 kg</td></tr>
+        <tr><td><b>装扮盒</b></td><td>一顶头盔 + 配套的挂坠外壳（同一个角色，23 款共用一个盒子）</td><td>E 坑瓦楞飞机盒（FEFCO 0427）</td><td class="n">约 187 × 187 × 175</td><td class="n">约 0.25 kg</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note">重量是按零件估的（球约 0.6 kg、底座约 0.9 kg、包装约 0.7 kg），第一台整机做出来以后称一下再改。</div>
+  </section>
+
+  <section id="unbox">
+    <span class="eyebrow">开箱</span>
+    <h2>开箱顺序</h2>
+    <div class="split">
+      <div class="panel"><img src="pk/set-exploded.svg" alt="套装硬盒开箱分解图：从上到下依次是盖子、欢迎卡、装在纸浆托里的球、底座和挂坠、配件托"></div>
+      <ol class="steps">
+        <li><div><h3>撕开封口贴，抽掉腰封</h3><p>腰封上下开口，往一边一推就下来。封口贴是两张小圆贴，贴在盖子和底盒的接缝上，撕开过就能看出来。</p></div></li>
+        <li><div><h3>慢慢提起盖子</h3><p>盖子和底盒之间单边只留 0.5 mm 的缝，提起来有空气阻尼，盖子会慢慢往下滑。露出底下那道黑边。</p></div></li>
+        <li><div><h3>读欢迎卡</h3><p>第一眼看到的是一张白卡：「嘘，她还在睡。」告诉你先把底座放好、插上电，再把她放进去，她就会醒。</p></div></li>
+        <li><div><h3>拿出球</h3><p>球装在超细纤维袋里、脸朝上，袋子上印着她闭着的眼睛（像素的 ^ ^）。纸浆托上下两半包住球，上半有一条拉带，一提连托一起出来。袋子以后当擦拭布用。</p></div></li>
+        <li><div><h3>拿出底座和挂坠</h3><p>底座碗口朝上，挂坠已经坐在正面的充电槽里（槽口压一片纸浆小舌头，路上掉不出来）。家庭版这里是一张「挂坠可以单独加购」小卡。</p></div></li>
+        <li><div><h3>配件托</h3><p>最下面一层：电源线、USB-C 线、挂绳、磁吸夹片各一个格子，快速上手卡、安全须知、保修卡平放。线用纸扎带，没有塑料袋。</p></div></li>
+        <li><div><h3>插电，她醒来</h3><p>底座插上电，把球放进碗里：碗沿一圈光点绕一圈，光从底下流进球里，眼睛慢慢睁开，左右看看。这一段就是开箱视频的结尾。</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="struct">
+    <span class="eyebrow">结构</span>
+    <h2>结构和尺寸</h2>
+    <p class="lead">硬盒都是「天地盖」：灰板做骨架，外面包一层印好的面纸。内托全部用白色甘蔗渣纸浆湿压（壁厚 1.2 mm），比 EVA、EPE 泡棉环保，也比瓦楞内卡好看。</p>
+    <div class="tbl"><table>
+      <thead><tr><th>套装 / 家庭版硬盒</th><th>尺寸（mm）</th><th>怎么来的</th></tr></thead>
+      <tbody>
+        <tr><td>底盒内尺寸</td><td class="n">192 × 192 × 300</td><td>宽：球 Ø160 + 两边各 16（纸浆 12 + 余量）。高：欢迎卡 2 + 球那层 184 + 底座那层 84 + 配件托 30</td></tr>
+        <tr><td>底盒外尺寸</td><td class="n">196.3 × 196.3 × 302.2</td><td>1200 g 双灰板 2.0 mm + 面纸 0.15 mm</td></tr>
+        <tr><td>盖子外尺寸</td><td class="n">201.6 × 201.6 × 290.2</td><td>盖子内比底盒外大 1.0（单边 0.5，提起来有阻尼）；盖上以后底盒露出 12 mm 黑边</td></tr>
+        <tr><td>球那层（纸浆上下两半）</td><td class="n">高 184</td><td>球 Ø160 + 上下各 12；半球窝 Ø161，留 0.5 mm 放超细纤维袋</td></tr>
+        <tr><td>底座那层</td><td class="n">高 84</td><td>底座高 62 + 上下各 11；圆窝 Ø167；挂坠在充电槽里，槽口压纸浆舌头</td></tr>
+        <tr><td>配件托</td><td class="n">高 30</td><td>电源线 84 × 84 格、USB-C 线 84 × 40、挂绳 40 × 40、夹片 40 × 40、卡片 176 × 84</td></tr>
+        <tr><td>腰封</td><td class="n">高 180，周长 813.2 + 粘口 12</td><td>350 g 白卡，只包盖子中间一段，盖子顶上的眼睛露在外面</td></tr>
+      </tbody>
+    </table></div>
+    <div class="tbl"><table>
+      <thead><tr><th>挂坠硬盒 · 装扮盒</th><th>尺寸（mm）</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>挂坠硬盒 底盒内</td><td class="n">90 × 90 × 40</td><td>上层纸浆托：挂坠脸朝上，圆窝 Ø43（挂坠套着外壳 Ø41.8），深 14；下层放线、挂绳、夹片、卡片</td></tr>
+        <tr><td>挂坠硬盒 外</td><td class="n">99.6 × 99.6 × 42.2</td><td>盖上露出 6 mm 黑边；腰封高 22</td></tr>
+        <tr><td>装扮盒 内</td><td class="n">184 × 184 × 172</td><td>按最大的头盔（小魔法师，166 × 160 × 160）+ 四周 9、顶上 12 留空；纸浆做一个半球「假头」撑住头盔内壁，不压变形</td></tr>
+        <tr><td>装扮盒 挂坠外壳</td><td class="n">—</td><td>在盒盖内侧贴一张卡纸，挖一个 Ø42 的圆孔，外壳卡在里面；卡纸上印这个角色的名字</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="print">
+    <span class="eyebrow">印刷</span>
+    <h2>印刷和工艺</h2>
+    <div class="swatches">
+      <div class="sw"><i style="background:#F7F6F3"></i><div><b>盖子 · 白</b>157 g 白色触感纸（类似「雪绒」），不印底色，纸本身的白</div></div>
+      <div class="sw"><i style="background:#111214"></i><div><b>底盒 · 黑</b>157 g 黑色触感纸，不印；露出来那一道像熏黑的球</div></div>
+      <div class="sw"><i style="background:#56DEFF"></i><div><b>眼睛 · 青</b>专色，参考 #56DEFF（伊芙眼睛的颜色），打样对色；上面局部 UV，摸起来是凸的</div></div>
+      <div class="sw"><i style="background:#ECE6D8"></i><div><b>纸浆托</b>白色甘蔗渣纸浆，不漂白也行（米色，更环保），表面压出格子名字</div></div>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr><th>部位</th><th>材料</th><th>印刷</th><th>工艺</th></tr></thead>
+      <tbody>
+        <tr><td>盖子面纸</td><td>157 g 白色触感纸</td><td>眼睛 1 专色；正面墙「伊芙 · Eve」黑色 1 色</td><td>眼睛局部 UV + 轻微击凸；文字不烫金（保持安静）</td></tr>
+        <tr><td>底盒面纸</td><td>157 g 黑色触感纸</td><td>不印</td><td>无</td></tr>
+        <tr><td>盖子里面</td><td>同面纸翻进来的 15 mm</td><td>盖子顶内侧贴一张 180 × 180 小卡：「欢迎回家」</td><td>—</td></tr>
+        <tr><td>腰封</td><td>350 g 白卡（FSC）</td><td>四色 + 专色眼睛</td><td>哑膜（水性），不用亮膜</td></tr>
+        <tr><td>装扮盒</td><td>E 坑微瓦楞，外层白牛卡</td><td>外面四色（角色插画），里面单色</td><td>无膜，可回收</td></tr>
+        <tr><td>超细纤维袋</td><td>超细纤维布，黑色</td><td>丝印青色闭眼 ^ ^</td><td>抽绳用棉绳</td></tr>
+        <tr><td>卡片</td><td>300 g 白卡</td><td>双面四色</td><td>哑膜</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note">油墨用大豆油墨；所有纸张选 FSC 认证。整套包装不用塑料袋、不用 EVA、不用亮膜，拆完以后全部可以放进可回收垃圾（超细纤维袋留着当擦拭布）。</div>
+  </section>
+
+  <section id="copy">
+    <span class="eyebrow">文字</span>
+    <h2>盒子上的字</h2>
+    <div class="split">
+      <div class="panel">
+        <h3>套装腰封</h3>
+        <ul class="plain">
+          <li><b>正面</b>：伊芙 · 套装 ／ 家里一颗会转身的球 + 随身挂坠 ／ 产品照片（球在底座上，眼睛睁着，挂坠在充电槽里）</li>
+          <li><b>右侧</b>：盒子里有：球 · 底座 · 挂坠 · 电源线 · USB-C 线 · 挂绳 · 磁吸夹片（每样一个线稿小图）</li>
+          <li><b>背面</b>：她会转过来看你 ／ 记得你 · 替你办事 · 付款先问你 ／ 画面只在本地，不上传 ／ 三个场景小图 ／ 条码、型号、厂家、合规标识（见下面「标识和合规」）</li>
+          <li><b>左侧</b>：规格：球 Ø160 mm · 整机高 162 mm ／ 挂坠 Ø40 × 13 mm ／ 需要：Wi-Fi、手机（iPhone 或安卓）</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>家庭版腰封 · 挂坠腰封</h3>
+        <ul class="plain">
+          <li><b>家庭版</b>：同套装，正面写「伊芙 · 家庭版」「家里一颗会转身的球」，盒内物品去掉挂坠那几样，加一句「挂坠可以单独加购」，左侧写「插电使用（内置电源）」</li>
+          <li><b>挂坠正面</b>：伊芙 · 挂坠 ／ 把她带出门</li>
+          <li><b>挂坠背面</b>：长按 10 秒报警 ／ 导航 · 来消息 · 等你确认 ／ 条码、合规标识、「内含锂电池」</li>
+          <li><b>装扮盒</b>：盖子正面是这个角色的头盔和挂坠外壳插画；侧面一个小方框，打勾选是哪一款（23 款共用一个盒子，贴角色贴纸）</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="cards">
+    <span class="eyebrow">卡片</span>
+    <h2>卡片</h2>
+    <div class="split">
+      <div class="card-copy">
+        <span class="eyebrow">欢迎卡 · 正面</span>
+        <span class="big">嘘，她还在睡。</span>
+        <p>先把底座放在桌上，插上电。再把她放进碗里，轻轻的。<br>她会醒来，看看你。</p>
+        <span class="eyebrow" style="margin-top:8px">欢迎卡 · 背面</span>
+        <p>手机扫码下载伊芙 App，跟着说三句话，她就记住你的声音了。<br>（二维码 25 × 25 mm）</p>
+      </div>
+      <div class="card-copy">
+        <span class="eyebrow">快速上手卡（三步）</span>
+        <ol class="plain" style="padding-left:1.3em">
+          <li>插电：底座背面的电源口，插上随盒的电源线。</li>
+          <li>配网：手机打开伊芙 App，按提示连 Wi-Fi，跟着念三句话录声音。</li>
+          <li>叫她：说「伊芙」，她会转过来看你。</li>
+        </ol>
+        <span class="eyebrow" style="margin-top:8px">挂坠（套装、挂坠盒里多一面）</span>
+        <ul class="plain">
+          <li>按一下圆顶说话；按两下停。</li>
+          <li>按住 3 秒松手 = 关机。</li>
+          <li><b>按住 10 秒 = 报警</b>：把你的位置发给紧急联系人（先在 App 里设好）。30 秒内按两下取消。</li>
+          <li>回家放回底座的充电槽，自动充电。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note">安全须知、保修卡按法规要求单独印（中文），内容等认证测试时由实验室给的模板定。</div>
+  </section>
+
+  <section id="label">
+    <span class="eyebrow">合规</span>
+    <h2>标识和合规</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>放在哪</th><th>要有什么</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td>腰封背面（中国大陆）</td><td>产品名称、型号、生产者名称和地址、产地、执行标准号、生产日期 / 批号（喷码）、CCC 标志、CMIIT ID、回收标志（GB/T 18455）、条码</td><td>家庭版内置电源：CCC 按「音视频设备」认证；Wi-Fi / 蓝牙要做型号核准（SRRC），标 CMIIT ID</td></tr>
+        <tr><td>挂坠盒 / 套装</td><td>挂坠锂电池：GB 31241（便携设备锂电池）、「内含锂电池」字样</td><td>电池约 150 mAh、0.56 Wh，装在设备里（UN3481）；要 UN38.3 测试报告和 MSDS</td></tr>
+        <tr><td>出口版另印一版腰封</td><td>FCC ID、CE、UKCA、WEEE（打叉垃圾桶）、法国 Triman + Info-tri、RoHS 说明、多语言</td><td>出口时再定；版面背面留一块 80 × 40 的「标识区」，换版只换这一块</td></tr>
+        <tr><td>条码</td><td>EAN-13（每个 SKU 一个）</td><td>要先在中国物品编码中心申请厂商识别代码（GS1）</td></tr>
+        <tr><td>序列号贴</td><td>盒子底部一张 50 × 20 的贴：型号、序列号（条码 + 文字）、MAC 地址</td><td>出厂扫码绑定，售后用</td></tr>
+        <tr><td>外箱</td><td>唛头、箱号、毛重 / 净重、尺寸、向上 / 怕湿 / 小心轻放、锂电池标记（UN3481）</td><td>每箱 4 套 = 4 颗电池，超过「每件 2 颗」要贴锂电池标记</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note">合规这一块要以认证机构的意见为准；这里列的是要提前在版面上留位置的东西。包装是否过度：按 GB/T 31268 自查空隙率和层数（硬盒 + 内托两层，空隙主要在球的四个角）。</div>
+  </section>
+
+  <section id="ship">
+    <span class="eyebrow">物流</span>
+    <h2>外箱和物流</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>外箱</th><th>装几个</th><th>内尺寸（mm）</th><th>材料</th><th>毛重（估）</th></tr></thead>
+      <tbody>
+        <tr><td>套装 / 家庭版外箱</td><td class="n">4（2 × 2 × 1）</td><td class="n">409 × 409 × 310</td><td>五层 BC 坑 K=K，FEFCO 0201</td><td class="n">约 11 kg</td></tr>
+        <tr><td>挂坠外箱</td><td class="n">24（4 × 3 × 2）</td><td class="n">404 × 305 × 90</td><td>五层 BC 坑，FEFCO 0201，层间一张隔板</td><td class="n">约 4.4 kg</td></tr>
+        <tr><td>装扮盒外箱</td><td class="n">4（2 × 2 × 1）</td><td class="n">380 × 380 × 180</td><td>五层 BC 坑，FEFCO 0201</td><td class="n">约 1.6 kg</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="plain">
+      <li>托盘（1200 × 1000 国标托盘）：套装外箱一层 2 × 2 = 4 箱，码 4 层，总高约 1.44 m，一托 16 箱 = 64 套。</li>
+      <li>单个硬盒直接发快递时，外面再套一个牛皮纸飞机盒（内尺寸 210 × 210 × 312），中间塞纸蜂窝，不用气泡膜。</li>
+      <li>空运：每件外箱贴锂电池标记；挂坠单独发货时按 UN3481（设备内含锂离子电池）。</li>
+    </ul>
+  </section>
+
+  <section id="test">
+    <span class="eyebrow">验证</span>
+    <h2>打样和测试</h2>
+    <ol class="steps">
+      <li><div><h3>白样（7–10 天）</h3><p>按刀版做不印刷的白盒和纸浆托（纸浆先用手工样 / 3D 打印的托代替），把样机装进去，看松紧、开合手感、盖子下滑速度。</p></div></li>
+      <li><div><h3>跌落和运输测试</h3><p>ISTA 3A（快递件）：单个硬盒 + 快递飞机盒，从 76 cm 高度按规定的面、棱、角摔 17 次，再做随机振动；拆开看球壳有没有划痕、底座和挂坠有没有掉出来、电机能不能正常转。外箱按 ISTA 1A 或 2A 做。</p></div></li>
+      <li><div><h3>纸浆开模（约 25 天）</h3><p>白样通过后开纸浆模具（球托上下两半、底座托、配件托、挂坠托共 5 套模）。</p></div></li>
+      <li><div><h3>彩样（10 天）</h3><p>正式纸张和印刷，重点对眼睛的专色和局部 UV 的位置；腰封试套松紧。</p></div></li>
+      <li><div><h3>量产（20–25 天）</h3><p>首批建议 1,000 套；每批抽 2 箱再摔一次。</p></div></li>
+    </ol>
+  </section>
+
+  <section id="cost">
+    <span class="eyebrow">成本</span>
+    <h2>成本和工期（5,000 套估算）</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>项目</th><th>单价（元）</th><th>一次性费用</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>套装硬盒（天地盖 + 黑白两种触感纸 + 局部 UV）</td><td class="n">22–32</td><td>刀版约 800</td><td>触感纸比普通铜版纸贵一些</td></tr>
+        <tr><td>腰封（350 g 白卡，四色 + 专色 + 哑膜）</td><td class="n">1.5–2.5</td><td>—</td><td>三种腰封共用一副刀版</td></tr>
+        <tr><td>纸浆内托（3 层）</td><td class="n">6–9</td><td>模具 2–3 万</td><td>不漂白的米色更便宜一点</td></tr>
+        <tr><td>超细纤维袋（丝印）</td><td class="n">2–3</td><td>网版约 200</td><td>—</td></tr>
+        <tr><td>卡片 3 张 + 纸扎带 + 封口贴</td><td class="n">1.5–2</td><td>—</td><td>—</td></tr>
+        <tr><td>外箱（分摊到每套）</td><td class="n">3–4</td><td>—</td><td>4 套一箱</td></tr>
+        <tr><td><b>套装包装合计</b></td><td class="n"><b>36–52</b></td><td class="n"><b>约 3–4 万</b></td><td>占建议售价 ¥2,499 的 1.5–2%</td></tr>
+        <tr><td>挂坠硬盒（含托、腰封、卡片）</td><td class="n">8–12</td><td>模具约 6,000</td><td>—</td></tr>
+        <tr><td>装扮盒（E 坑飞机盒 + 纸浆假头 + 卡纸）</td><td class="n">7–10</td><td>模具约 8,000</td><td>23 款共用</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note">价格是行业常见区间，要拿刀版找 2–3 家包装厂报价确认（东莞、深圳的精品盒厂，纸浆托找有甘蔗渣湿压线的厂）。</div>
+  </section>
+
+  <section id="files">
+    <span class="eyebrow">文件</span>
+    <h2>刀版和内托图</h2>
+    <p class="lead">仓库里的 <span class="num">packaging/</span> 文件夹，每张都有 SVG 和 PDF（1:1，单位毫米），可以直接发给印厂。重新生成：<span class="num">python3 tools/packaging.py</span>。红线切，蓝虚线折，灰点线出血 3 mm。</p>
+    <div class="files">
+      <figure><img src="pk/die-set-board.svg" alt="套装硬盒灰板刀版"><figcaption>套装硬盒 · 灰板<span>刀版/套装硬盒-灰板</span></figcaption></figure>
+      <figure><img src="pk/die-set-lid.svg" alt="套装硬盒盖子面纸刀版，中间印着一双眼睛"><figcaption>套装硬盒 · 盖子面纸<span>刀版/套装硬盒-盖子面纸</span></figcaption></figure>
+      <figure><img src="pk/die-set-base.svg" alt="套装硬盒底盒面纸刀版，黑色"><figcaption>套装硬盒 · 底盒面纸<span>刀版/套装硬盒-底盒面纸</span></figcaption></figure>
+      <figure><img src="pk/die-set-sleeve.svg" alt="套装腰封刀版，四面加粘口"><figcaption>套装腰封<span>刀版/套装腰封（家庭版腰封同尺寸）</span></figcaption></figure>
+      <figure><img src="pk/die-pend-lid.svg" alt="挂坠硬盒盖子面纸刀版"><figcaption>挂坠硬盒 · 盖子面纸<span>刀版/挂坠硬盒-*（灰板、底盒、腰封）</span></figcaption></figure>
+      <figure><img src="pk/die-mailer.svg" alt="装扮盒飞机盒刀版"><figcaption>装扮盒（飞机盒 0427）<span>刀版/装扮盒-头盔加挂坠外壳</span></figcaption></figure>
+      <figure><img src="pk/die-carton.svg" alt="套装外箱刀版"><figcaption>外箱 · 套装 4 台<span>刀版/外箱-套装4台（挂坠 24 个另一张）</span></figcaption></figure>
+      <figure><img src="pk/tray-ball.svg" alt="球的纸浆内托图"><figcaption>内托 · 球（上下两半）<span>内托/内托-球</span></figcaption></figure>
+      <figure><img src="pk/tray-base.svg" alt="底座的纸浆内托图"><figcaption>内托 · 底座<span>内托/内托-底座</span></figcaption></figure>
+      <figure><img src="pk/tray-acc.svg" alt="配件托图"><figcaption>内托 · 配件<span>内托/内托-配件</span></figcaption></figure>
+      <figure><img src="pk/tray-pend.svg" alt="挂坠内托图"><figcaption>内托 · 挂坠<span>内托/内托-挂坠</span></figcaption></figure>
+      <figure><img src="pk/pend-closed.svg" alt="挂坠硬盒合上的样子"><figcaption>挂坠硬盒合上<span>插图/挂坠-合上</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section id="todo">
+    <span class="eyebrow">下一步</span>
+    <h2>待确认</h2>
+    <ul class="plain">
+      <li>整机实际重量和底座的确切外形（有没有凸出来的地方），定下来以后内托的窝再改。</li>
+      <li>电源线是哪种插头（国标 / 美标 / 欧标 / 英标）、多长；底座背面的电源口型号（C7 八字口或别的）。</li>
+      <li>产品照片：腰封正面要一张正式渲染或实拍（球在底座上、眼睛睁着、挂坠在槽里）。</li>
+      <li>品牌字：「伊芙 · Eve」现在用的是普通黑体，要不要专门设计一个字标。</li>
+      <li>装扮盒的 23 张角色插画（可以直接用 3D 模型渲染出来）。</li>
+      <li>商标、条码、认证号：注册和认证下来以后填进版面上留好的位置。</li>
+    </ul>
+  </section>
+</div>
