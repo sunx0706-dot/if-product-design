@@ -653,6 +653,28 @@ void globe_stop_scene(globe_t *g) {
     if (g->pic.active) g->pic.t_ms = g->pic.seconds * 1000u;      /* 当作放完了：淡出 */
 }
 
+/* 画面（FACE_GRID × FACE_GRID，已经是占空比）在球面一点（方位角、极角，度）上的颜色；返回这一点「在画面上」的程度（边上半格软过渡），不在返回 0 */
+static float pic_sample(const uint8_t *pic, float az, float polar, float rgb[3]) {
+    float s = sinf(polar * DEG);
+    float dx = wrap180(az) * fmaxf(s, 0.2f) / fmaxf(sinf(GLOBE_COVER_POLAR_DEG * DEG), 0.2f);
+    float u = (0.5f + dx / (2 * GLOBE_COVER_HALF_DEG)) * FACE_GRID - 0.5f;
+    float v = (0.5f + (polar - GLOBE_COVER_POLAR_DEG) / (2 * GLOBE_COVER_HALF_DEG)) * FACE_GRID - 0.5f;
+    rgb[0] = rgb[1] = rgb[2] = 0;
+    float k = clampf(fminf(fminf(u + 1.0f, FACE_GRID - u), fminf(v + 1.0f, FACE_GRID - v)), 0, 1);
+    if (k <= 0) return 0;
+    int u0 = (int)floorf(u), v0 = (int)floorf(v);
+    float fu = u - u0, fv = v - v0;
+    for (int j = 0; j < 2; j++)
+        for (int i = 0; i < 2; i++) {
+            int cu = u0 + i, cv = v0 + j;
+            float w = (i ? fu : 1 - fu) * (j ? fv : 1 - fv);
+            if (cu < 0 || cv < 0 || cu >= FACE_GRID || cv >= FACE_GRID || w <= 0) continue;
+            const uint8_t *q = &pic[(cv * FACE_GRID + cu) * 3];
+            for (int c = 0; c < 3; c++) rgb[c] += w * q[c] / 255.0f;
+        }
+    return k;
+}
+
 void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
     static uint8_t grid[FACE_GRID * FACE_GRID * 3], pic[FACE_GRID * FACE_GRID * 3];
     float pm = g->pic.active ? g->pic_mix : 0;
@@ -695,7 +717,12 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
             for (int i = 0; i < 3; i++) a[i] = a[i] * (1 - mix) + b[i] * mix;
         }
         float hole = clampf((L->front - radius) / 8.0f, 0, 1) * duck;
-        if (pm > 0 && L->front < GLOBE_FACE_HALF_DEG) hole *= 1 - pm;      /* 画面那一块，底下的灯效让开 */
+        /* 画给你看：画面放在露出底座的正面那一块正中（和专辑封面一样的位置、大小），不放在表情网格上（表情网格下半截在碗沿下面） */
+        float pc[3] = {0, 0, 0}, pk = 0;
+        if (pm > 0) {
+            pk = pic_sample(pic, atan2f(L->x, L->z) / DEG, L->polar, pc);
+            hole *= 1 - pm * pk;                                             /* 画面那一块，底下的灯效让开 */
+        }
         /* 叠在上面的：日出、待机的天气、进度光带、做饭步骤（人眼亮度，和底层一起做 gamma） */
         float extra[3] = {0, 0, 0}, tmp[3];
         if (g->sunrise > 0) {
@@ -737,14 +764,11 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
                 for (int i = 0; i < 3; i++) face[i] = face[i] * (1 - tint_w) + lum * tint[i] * tint_w;
             }
         }
-        float pc[3] = {0, 0, 0};
-        if (pm > 0 && L->front < GLOBE_FACE_HALF_DEG) {
-            sample_face(pic, L->gu, L->gv, pc);
-            for (int i = 0; i < 3; i++) extra[i] *= 1 - pm;                  /* 时钟、天气、光带也让开 */
-        }
+        if (pk > 0)
+            for (int i = 0; i < 3; i++) extra[i] *= 1 - pm * pk;             /* 时钟、天气、光带也让开 */
         for (int i = 0; i < 3; i++) {
             float s = clampf(a[i] * hole + extra[i], 0, 1);
-            c[i] = s * s * sqrtf(s) /* ≈ s^2.5：人眼亮度 → 灯珠占空比 */ + face[i] * g->eyes * rest_k * (1 - g->clock_mix) * (1 - pm) + pc[i] * pm;
+            c[i] = s * s * sqrtf(s) /* ≈ s^2.5：人眼亮度 → 灯珠占空比 */ + face[i] * g->eyes * rest_k * (1 - g->clock_mix) * (1 - pm) + pc[i] * pm * pk;
             out[k * 3 + i] = (uint8_t)(clampf(c[i] * scale * g->night_dim, 0, 1) * 255.0f + 0.5f);
         }
     }

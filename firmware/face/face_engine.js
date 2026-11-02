@@ -168,8 +168,44 @@
       return out;
     }
 
+    // 按别的密度画（网页上比较「灯珠加密」用）：同一张脸画到 N×N（N = 32 就是现在的球）。
+    // 眼睛、嘴按形状重新采样；爱心、星星这些小符号是 32×32 的像素图，按最近的格子放大
+    function renderAt(N) {
+      const k = N / G, S = 3, out = new Uint8Array(N * N * 3), acc = new Float32Array(N * N * 3);
+      const p = pose();
+      const rot = [p.l, p.r].map(e => { const a = e[E.rot] * Math.PI / 180; return [Math.cos(a), Math.sin(a)]; });
+      const glow = Math.max(p.l[E.glow], p.r[E.glow]), m = p.m;
+      for (let r = 0; r < N; r++)
+        for (let c = 0; c < N; c++) {
+          let hit = 0, ghit = 0;
+          for (let j = 0; j < S; j++)
+            for (let i = 0; i < S; i++) {
+              const x = (c + (i + 0.5) / S) / k - 0.5, y = (r + (j + 0.5) / S) / k - 0.5;
+              if (eyeInside(p.l, x, y, rot[0][0], rot[0][1]) || eyeInside(p.r, x, y, rot[1][0], rot[1][1]) || mouthInside(m, x, y)) hit++;
+              if (glowInside(p.l, x, y) || glowInside(p.r, x, y)) ghit++;
+            }
+          const v = hit / (S * S) + glow * ghit / (S * S), o = (r * N + c) * 3;
+          acc[o] += v * p.rgb[0]; acc[o + 1] += v * p.rgb[1]; acc[o + 2] += v * p.rgb[2];
+        }
+      const t = morphT(), sprite = new Float32Array(G * G * 3);
+      const addPx = (id, alpha) => {
+        for (const [c, r, lv, R, Gg, B] of faces[id].px) {
+          const kk = alpha * lv / 255, o = (r * G + c) * 3;
+          sprite[o] += kk * R; sprite[o + 1] += kk * Gg; sprite[o + 2] += kk * B;
+        }
+      };
+      if (st.morphLeft) addPx(st.previous, 1 - t);
+      addPx(st.current, t);
+      for (let r = 0; r < N; r++)
+        for (let c = 0; c < N; c++) {
+          const o = (r * N + c) * 3, so = (Math.min(G - 1, Math.floor((r + 0.5) / k)) * G + Math.min(G - 1, Math.floor((c + 0.5) / k))) * 3;
+          for (let q = 0; q < 3; q++) out[o + q] = Math.min(255, Math.floor(acc[o + q] + sprite[so + q] + 0.5));
+        }
+      return out;
+    }
+
     return {
-      state: st, faces, set, tick, render, pose,
+      state: st, faces, set, tick, render, renderAt, pose,
       talk: lv => { st.talkLevel = lv; },
       gazeTo: (dx, dy) => { st.gaze = [Math.max(-GAZE_MAX, Math.min(GAZE_MAX, dx)), Math.max(-GAZE_MAX, Math.min(GAZE_MAX, dy))]; },
       blink: () => { if (blinkable() && !st.morphLeft) st.blinkLeft = BLINK_MS; },
