@@ -1175,7 +1175,7 @@ def test_diary_and_picture_album(tmp_path, monkeypatch):
 
 
 def test_cover_order_and_lyrics(library, env):
-    """封面：先专辑封面，没有就用单曲封面；歌词：同名 .lrc（带时间 / 不带时间都行），画成 9 行高的点阵跟着放歌命令一起给球"""
+    """封面：先专辑封面，没有就用单曲封面；歌词：同名 .lrc（带时间 / 不带时间都行），画成 8 行高的点阵跟着放歌命令一起给球"""
     import base64
     from PIL import Image
     settings, store, uid = env
@@ -1195,7 +1195,7 @@ def test_cover_order_and_lyrics(library, env):
         (12500, '故事的小黄花'), (16000, '从出生那年就飘着'), (80000, '从出生那年就飘着')]
     assert [t for t, _ in _music.parse_lrc('第一句\n第二句', 100)] == [8000, 50000]          # 没时间：平均分
     cols = _music.lyric_bitmap('晴天')
-    assert cols and len(cols) % 2 == 0 and any(cols) and max(int.from_bytes(cols[i:i + 2], 'little') for i in range(0, len(cols), 2)) < 512
+    assert cols and len(cols) % 2 == 0 and any(cols) and max(int.from_bytes(cols[i:i + 2], 'little') for i in range(0, len(cols), 2)) < 256
     (library / '叶惠美' / '周杰伦 - 晴天.lrc').write_text('[00:01.00]故事的小黄花\n[00:05.00]从出生那年就飘着\n', encoding='utf-8')
     tools.execute(store, uid, tools.OWNER, 'music_play', {'query': '晴天'})
     cmd = store.take_device_cmds(uid)[0]

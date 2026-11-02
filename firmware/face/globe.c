@@ -570,8 +570,8 @@ static float shutdown_light(const globe_t *g, const globe_led_info_t *L, float *
 
 /* 底层灯效：某个模式下某颗灯的颜色（0–1，按人眼亮度，后面再做 gamma） */
 /* 戴着头盔放歌：只有正面的窗口和下面一圈裙边露着。窗口分上下两块：
- *   上面（第 8–16 圈）：封面，大大的一块放在正中，两边淡进封面颜色的海；跟着节拍一亮。
- *   下面 9 行（第 17–25 圈）：歌词，暖白色，一句一句跟着歌走；这首没有歌词就是 8 根跳动的柱子。
+ *   上面（第 8–17 圈）：封面，大大的一块放在正中，两边淡进封面颜色的海；跟着节拍一亮。
+ *   下面 8 行（第 18–25 圈）：歌词，暖白色，一句一句跟着歌走；这首没有歌词就是 8 根跳动的柱子。
  *   裙边：封面颜色的海（没封面就是音乐的颜色），跟着节拍闪。 */
 static int helmet_music(const globe_t *g, globe_mode_t m, const globe_led_info_t *L, float rgb[3]) {
     float u = 0, v = 0, az = atan2f(L->x, L->z) / DEG;

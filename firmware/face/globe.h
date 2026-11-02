@@ -67,10 +67,10 @@ extern "C" {
 #define GLOBE_HELMET_WIN_TOP 30.0f    /* 窗口上沿（极角，度）：表情网格从 34° 开始 */
 #define GLOBE_HELMET_EDGE 97.5f       /* 头盔下沿（极角，度）：第 25 圈（歌词最下面一行）还在窗口里 */
 #define GLOBE_ACC_MARGIN 1.5f         /* 边上被盖住一半的灯也算盖住 */
-/* 戴着头盔放歌时，脸的窗口分上下两块：上面是封面（第 8–16 圈），下面 9 行是歌词（第 17–25 圈，一列一列对齐）。
- * 歌词由大脑画好（brain/eve/music.py 的 lyric_bitmap：每句一张 9 点高的点阵，每列 2 字节）；没有歌词时下面是跳动的柱子。 */
-#define GLOBE_LYRIC_ROW0 17           /* 歌词最上面一行在第几圈 */
-#define GLOBE_LYRIC_H 9
+/* 戴着头盔放歌时，脸的窗口分上下两块：上面是封面（第 8–17 圈），下面 8 行是歌词（第 18–25 圈，一列一列对齐）。
+ * 歌词由大脑画好（brain/eve/music.py 的 lyric_bitmap：每句一张 8 点高的点阵（缝合像素 8 px），每列 2 字节）；没有歌词时下面是跳动的柱子。 */
+#define GLOBE_LYRIC_ROW0 18           /* 歌词最上面一行在第几圈 */
+#define GLOBE_LYRIC_H 8
 #define GLOBE_LYRIC_LINES 96
 #define GLOBE_LYRIC_COLS 4000
 #define GLOBE_COVER_WIN_BOTTOM ((GLOBE_LYRIC_ROW0 - 0.5f) * GLOBE_ROW_DEG)   /* 封面那块的下沿（极角） */

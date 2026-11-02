@@ -261,13 +261,15 @@ def spread(lines, duration_s):
     return [(int(total * 0.08 + i * step), x.strip()) for i, x in enumerate(lines)]
 
 
-LYRIC_H = 9                       # 球上歌词那一条有 9 行灯（第 17–25 圈，一列一列对齐）
-LYRIC_FONT = ('/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc', 9, 1)   # 文泉驿点阵正黑 9 px（GPL + 字体例外，只在服务器上画）
+LYRIC_H = 8                       # 球上歌词那一条有 8 行灯（第 18–25 圈，一列一列对齐）
+# 缝合像素 8 px（Fusion Pixel，OFL 开源可商用，字体和许可在 brain/eve/fonts/）：汉字 7 点高，逗号句号往下多 1 行
+LYRIC_FONT = (str(pathlib.Path(__file__).resolve().parent / 'fonts' / 'fusion-pixel-8px-sc.otf'), 8, 0)
+LYRIC_TOP = 3                     # 这款字在 8 px 时，字顶离画的起点 3 行
 MAX_LYRIC_LINES, MAX_LYRIC_COLS = 96, 4000
 
 
 def lyric_bitmap(text):
-    """一句歌词 → 一列一列的点阵（每列 9 个点，用 2 字节存，低位是最上面那行）。没装字体 / Pillow 返回 None"""
+    """一句歌词 → 一列一列的点阵（每列 8 个点，用 2 字节存，低位是最上面那行）。没装字体 / Pillow 返回 None"""
     try:
         from PIL import Image, ImageDraw, ImageFont
         font = ImageFont.truetype(LYRIC_FONT[0], LYRIC_FONT[1], index=LYRIC_FONT[2])
@@ -275,7 +277,7 @@ def lyric_bitmap(text):
         return None
     w = max(1, int(font.getlength(text)) + 1)
     im = Image.new('1', (w, LYRIC_H), 0)
-    ImageDraw.Draw(im).text((0, -1), text, font=font, fill=1)
+    ImageDraw.Draw(im).text((0, -LYRIC_TOP), text, font=font, fill=1)
     px = im.load()
     cols = bytearray()
     for x in range(w):
