@@ -42,6 +42,19 @@ def cap(r_out=152, side_deg=200, front_top=None, lift=0):
     return path(outer + inner)
 
 
+def hood(r_out=152, bottom=None, win_w=108, win_top=None, rc=34):
+    """包裹式头盔（2026-11 定）：整个球包住，只在正面开一个脸的窗口（下面通到头盔下沿），下沿在碗沿上面一点"""
+    bottom = CY + 50 if bottom is None else bottom
+    win_top = CY - 82 if win_top is None else win_top
+    a = math.degrees(math.asin((bottom - CY) / r_out))          # 下沿和外圈相交的角度
+    outer = arc_pts(CX, CY, r_out, -a, 180 + a, 72)              # 右下 → 顶 → 左下
+    win = [(CX - win_w, bottom)]
+    win += arc_pts(CX - win_w + rc, win_top + rc, rc, 180, 90, 10)
+    win += arc_pts(CX + win_w - rc, win_top + rc, rc, 90, 0, 10)
+    win += [(CX + win_w, bottom)]
+    return path(outer + win)
+
+
 def ball(eyes='calm'):
     """熏黑亮面球 + 像素眼睛 + 白色底座"""
     out = []
@@ -62,7 +75,7 @@ def ball(eyes='calm'):
                 if (i in (0, 6)) and (j in (0, 5)):
                     continue
                 x = CX + ex + (i - 3) * 9
-                y = CY + 15 + (j - 2.5) * 9
+                y = CY + 8 + (j - 2.5) * 9
                 if eyes == 'happy' and j > 3 - abs(i - 3) * 0.4 + 1.2:
                     continue
                 px.append(f'<rect x="{x - 3.6:.1f}" y="{y - 3.6:.1f}" width="7.2" height="7.2" rx="1.6" fill="#56DEFF"/>')
@@ -87,7 +100,7 @@ def circle(x, y, r, fill, sw=SW):
 # ---------- 8 款 ----------
 def cat_nap():
     """小猫趴在头顶睡觉（尾巴从一边垂下来，两只前爪搭在额头上）"""
-    s = []
+    s = [stroke(hood(), '#FCE3CF')]
     s.append(stroke(f'M{CX + 120},{CY - 70} C{CX + 175},{CY - 40} {CX + 168},{CY + 20} {CX + 150},{CY + 40} C{CX + 140},{CY + 52} {CX + 128},{CY + 40} {CX + 138},{CY + 28} '
                     f'C{CX + 150},{CY + 10} {CX + 150},{CY - 30} {CX + 112},{CY - 52} Z', '#F4B183'))                                   # 尾巴
     body = f'M{CX - 128},{CY - 40} C{CX - 140},{CY - 150} {CX + 140},{CY - 150} {CX + 128},{CY - 40} C{CX + 90},{CY - 70} {CX - 90},{CY - 70} {CX - 128},{CY - 40} Z'
@@ -110,7 +123,7 @@ def cat_nap():
 
 def cloud():
     """云朵帽：一团软软的云，边上挂两颗小雨滴"""
-    s = []
+    s = [stroke(hood(), '#DDF0FB')]
     blobs = [(-118, -42, 40), (-86, -96, 48), (-30, -126, 54), (34, -128, 54), (90, -98, 48), (122, -44, 40)]
     d = ''
     for x, y, r in blobs:
@@ -128,7 +141,7 @@ def cloud():
 
 def dino():
     """小恐龙：绿色头盔，从额头到后面一排橙色背刺"""
-    s = [stroke(cap(150, 200, CY - 88), '#9ED98A')]
+    s = [stroke(hood(), '#9ED98A')]
     for k, a in enumerate((118, 100, 82, 64)):
         x, y = CX + 154 * math.cos(math.radians(a)), CY - 154 * math.sin(math.radians(a))
         n = (math.cos(math.radians(a)), -math.sin(math.radians(a)))
@@ -143,7 +156,7 @@ def dino():
 
 def afro():
     """彩虹蓬蓬头：一圈彩色的小毛球"""
-    s = []
+    s = [stroke(hood(), '#F6E7FF')]
     cols = ['#FF9AA2', '#FFB7B2', '#FFDAC1', '#E2F0CB', '#B5EAD7', '#C7CEEA', '#D5B8F5']
     pts = []
     for row, (rr, n, a0, a1) in enumerate(((156, 9, 172, 8), (126, 6, 150, 30))):            # 最低的毛球也在碗沿上面（转身不碰）
@@ -158,7 +171,7 @@ def afro():
 
 def frog():
     """青蛙帽：绿色小帽 + 头顶两只大眼睛"""
-    s = [stroke(cap(150, 196, CY - 92), '#8FD694')]
+    s = [stroke(hood(), '#8FD694')]
     for x in (-58, 58):
         s.append(circle(CX + x, CY - 142, 36, '#8FD694'))
         s.append(circle(CX + x, CY - 146, 24, '#FFFFFF', SW - 1))
@@ -169,8 +182,8 @@ def frog():
 
 def astronaut():
     """宇航员：圆圆的白头盔，脸那圈是一个粗粗的面罩框，顶上一根带星星的天线"""
-    s = [stroke(cap(156, 204, CY - 100), '#F4F6FA')]
-    s.append(f'<path d="{cap(156, 204, CY - 100)}" fill="none" stroke="#9AD7F5" stroke-width="10" opacity=".55"/>')
+    s = [stroke(hood(156), '#F4F6FA')]
+    s.append(f'<path d="{hood(156)}" fill="none" stroke="#9AD7F5" stroke-width="10" opacity=".55"/>')
     for x in (-150, 150):                                                                                                                # 两边的耳机
         s.append(f'<rect x="{CX + x - 18}" y="{CY - 12}" width="36" height="54" rx="16" fill="#FF8FA3" stroke="{INK}" stroke-width="{SW}"/>')
     s.append(stroke(f'M{CX + 70},{CY - 132} L{CX + 96},{CY - 186}', 'none'))
@@ -190,7 +203,7 @@ def bear():
     for x in (-108, 108):
         s.append(circle(CX + x, CY - 128, 36, '#C9A27E'))
         s.append(f'<circle cx="{CX + x}" cy="{CY - 128}" r="18" fill="#F3C9C2"/>')
-    s.append(stroke(cap(152, 198, CY - 90), '#C9A27E'))
+    s.append(stroke(hood(), '#C9A27E'))
     for k in range(-5, 6):                                                                                                               # 毛线的竖纹
         x = CX + k * 22
         s.append(f'<path d="M{x},{CY - 140 + abs(k) * 6} Q{x + 2},{CY - 110 + abs(k) * 4} {x},{CY - 95 + abs(k) * 6}" stroke="#A9825F" stroke-width="3" fill="none" opacity=".7"/>')
@@ -200,7 +213,7 @@ def bear():
 
 def chef():
     """小厨师帽：白白的蓬蓬帽（做饭模式的时候戴，正好配「一步一步教做饭」）"""
-    s = [stroke(cap(150, 192, CY - 86), '#FFFFFF')]
+    s = [stroke(hood(), '#FFFFFF')]
     for x, y, r in ((-62, -160, 42), (0, -182, 48), (62, -160, 42)):
         s.append(circle(CX + x, CY + y, r, '#FFFFFF'))
     for x, y, r in ((-62, -160, 42), (0, -182, 48), (62, -160, 42)):
@@ -253,7 +266,7 @@ figcaption b {{ font-size: 20px; }}
 figcaption span {{ color: var(--sub); font-size: 14px; line-height: 1.5; }}
 </style></head><body><div class="wrap">
 <h1>伊芙的头盔 · 概念</h1>
-<p class="lead">参考 fuzzi 那种可爱风格：圆滚滚、粗描边、马卡龙色。每一款前面都开着口，眼睛、表情、「画给你看」、摄像头都露在外面；下沿离碗沿远，吸在球上跟着球一起转。
+<p class="lead">参考 fuzzi 那种可爱风格：圆滚滚、粗描边、马卡龙色。每一款都把整个球包住，只露出正面脸这一块（眼睛、表情、「画给你看」、摄像头都在这块里）；下沿在碗沿上面一点，吸在球上跟着球一起转。要整球氛围灯就摘掉头盔。
 戴上以后，球顶的感应芯片认出来，被盖住的灯自动不点。挑几款喜欢的，再做成能打印的 3D 文件。</p>
 <div class="grid">{cards}</div></div></body></html>
 '''
