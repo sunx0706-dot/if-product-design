@@ -10,7 +10,7 @@ import { backgroundLocationOn, setBackgroundLocation } from '../background';
 import { C, yuan } from '../theme';
 import { Glass, Hint, Page, Row, Toggle } from '../ui';
 
-export type Sub = 'actions' | 'memories' | 'devices' | 'phones' | 'voices' | 'home_assistant' | 'caldav' | 'imap';
+export type Sub = 'diary' | 'actions' | 'memories' | 'devices' | 'phones' | 'voices' | 'home_assistant' | 'caldav' | 'imap';
 
 export default function Settings({ status, open, logout, session }: {
   status: Status | null; open: (p: Sub) => void; logout: () => void; session: Session;
@@ -80,6 +80,7 @@ export default function Settings({ status, open, logout, session }: {
       ) : null}
 
       <Glass>
+        <Row title="相册 · 日记" onPress={() => open('diary')} />
         <Row title="她做过的事" onPress={() => open('actions')} />
         <Row title="她记得的事" onPress={() => open('memories')} />
         <Row title="声纹" onPress={() => open('voices')} />

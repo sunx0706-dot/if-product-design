@@ -11,12 +11,12 @@ import time
 import traceback
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from . import faces as _faces
 from . import integrations as integ
-from . import music, outdoor, voiceprint
+from . import diary, music, outdoor, pixels, voiceprint
 from . import tools
 from .agent import Agent, split_face
 from .config import Settings
@@ -409,6 +409,40 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
     def actions(uid: str):
         user_or_404(uid)
         return store.actions(uid)
+
+    # ---------- 相册 / 日记：每天一页「今天和你做了什么」，画过的画能再看、再放 ----------
+    @app.get('/v1/users/{uid}/diary', dependencies=[Depends(user_auth)])
+    def diary_days(uid: str, days: int = 14):
+        user_or_404(uid)
+        return diary.days(store, uid, settings.timezone, max(1, min(days, 90)))
+
+    gifs = {}
+
+    @app.get('/v1/users/{uid}/pictures/{pid}/preview.gif', dependencies=[Depends(user_auth)])
+    def picture_gif(uid: str, pid: str):
+        p = store.picture(uid, pid)
+        if not p:
+            raise HTTPException(404, '没有这张画')
+        if pid not in gifs:
+            if len(gifs) > 200:
+                gifs.clear()
+            gifs[pid] = pixels.gif(bytes.fromhex(p['data']), n=32, cell=6, seconds=3, fps=8)
+        if not gifs[pid]:
+            raise HTTPException(501, '服务器没装 Pillow，出不了预览图')
+        return Response(gifs[pid], media_type='image/gif', headers={'Cache-Control': 'private, max-age=86400'})
+
+    class ShowBody(BaseModel):
+        device: str = 'sphere'
+
+    @app.post('/v1/users/{uid}/pictures/{pid}/show', dependencies=[Depends(user_auth)])
+    def picture_show(uid: str, pid: str, body: ShowBody):
+        p = store.picture(uid, pid)
+        if not p:
+            raise HTTPException(404, '没有这张画')
+        if body.device not in ('sphere', 'pendant'):
+            raise HTTPException(400, 'device 是 sphere 或 pendant')
+        store.add_device_cmd(uid, pixels.device_cmd(bytes.fromhex(p['data']), p['seconds'], p['what']), body.device)
+        return {'ok': True}
 
     @app.post('/v1/users/{uid}/actions/{aid}/undo', dependencies=[Depends(user_auth)])
     def undo(uid: str, aid: str):

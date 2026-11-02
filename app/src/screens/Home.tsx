@@ -21,8 +21,8 @@ function pendantText(st: Status | null) {
   };
 }
 
-export default function Home({ api, status, tasks, onTaskDone, refresh, openActions }: {
-  api: Api; status: Status | null; tasks: PhoneTask[]; onTaskDone: (id: string) => void; refresh: () => void; openActions: () => void;
+export default function Home({ api, status, tasks, onTaskDone, refresh, openActions, openDiary }: {
+  api: Api; status: Status | null; tasks: PhoneTask[]; onTaskDone: (id: string) => void; refresh: () => void; openActions: () => void; openDiary: () => void;
 }) {
   const inset = useSafeAreaInsets();
   const [open, setOpen] = useState<Pending | null>(null);
@@ -61,6 +61,7 @@ export default function Home({ api, status, tasks, onTaskDone, refresh, openActi
         </View>
 
         <Glass>
+          <Row title="相册 · 日记" onPress={openDiary} />
           <Row title="她做过的事" onPress={openActions} last />
         </Glass>
         <Hint>日常的事直接跟伊芙说。这里只放要你点头的事。</Hint>

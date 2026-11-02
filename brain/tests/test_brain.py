@@ -1138,3 +1138,37 @@ def test_show_picture_preset_and_custom(env):
         with pytest.raises(tools.ToolError):
             tools.execute(store, uid, tools.OWNER, 'show_picture', bad)
     assert len(pixels.gif(pixels.build({'preset': 'rain'})[0], n=17, seconds=1)) > 100    # 预览动图
+
+
+def test_diary_and_picture_album(tmp_path, monkeypatch):
+    """相册 / 日记：按天整理做过的事和画过的画；画能看预览、能再放一次"""
+    import base64
+    monkeypatch.setenv('EVE_TOKEN', 'secret')
+    store = Store(str(tmp_path / 'd.db'))
+    c = TestClient(create_app(Settings(db_path=str(tmp_path / 'd.db')), llm=FakeLLM(), store=store))
+    h = {'Authorization': 'Bearer secret'}
+    uid = c.post('/v1/users', json={'name': '小林'}, headers=h).json()['id']
+    tools.execute(store, uid, tools.OWNER, 'show_picture', {'what': '3 分钟沙漏', 'preset': 'hourglass', 'seconds': 180})
+    tools.execute(store, uid, tools.OWNER, 'home_control', {'device_id': 'living_light', 'action': 'set', 'value': 60})
+    tools.execute(store, uid, tools.OWNER, 'note_add', {'text': '买牛奶'})
+    store.take_device_cmds(uid)
+    from eve import diary
+    days = c.get(f'/v1/users/{uid}/diary', headers=h).json()
+    today = days[0]
+    assert today['title'] == '今天' and len(days) == 1
+    assert '画了「3 分钟沙漏」' in today['note'] and '开关了 1 次' in today['note']
+    assert any(it['text'] == '客厅吸顶灯开了，亮度 60%' for it in today['items'])          # 设备那条翻成人话
+    assert diary.pretty('加了日程：2026-11-02T15:00 牙医', 'calendar') == '加了日程：11月2日 15:00 牙医'
+    assert not any('画给你看' in it['text'] for it in today['items'])
+    pic = today['pictures'][0]
+    gif = c.get(f'/v1/users/{uid}/pictures/{pic["id"]}/preview.gif', headers=h)
+    assert gif.status_code == 200 and gif.content[:6] == b'GIF89a'
+    assert c.post(f'/v1/users/{uid}/pictures/{pic["id"]}/show', json={'device': 'pendant'}, headers=h).json() == {'ok': True}
+    cmd = store.take_device_cmds(uid, 'pendant')[0]
+    assert cmd['type'] == 'scene' and cmd['seconds'] == 180 and base64.b64decode(cmd['data'])[0] == ord('P')
+    assert c.post(f'/v1/users/{uid}/pictures/nope/show', json={}, headers=h).status_code == 404
+    other = c.post('/v1/users', json={'name': '别人'}, headers=h).json()['id']
+    assert c.get(f'/v1/users/{other}/pictures/{pic["id"]}/preview.gif', headers=h).status_code == 404   # 别人的看不到
+    # 空的一天
+    from eve import diary
+    assert diary.days(store, other)[0]['note'] == '今天很安静，我在家等你。'

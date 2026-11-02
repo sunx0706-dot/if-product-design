@@ -15,6 +15,7 @@ import Connect from './src/screens/Connect';
 import Home from './src/screens/Home';
 import { Actions, Devices, Memories, Phones, Voices } from './src/screens/Lists';
 import Pair from './src/screens/Pair';
+import Diary from './src/screens/Diary';
 import Settings, { type Sub } from './src/screens/Settings';
 import Wallet from './src/screens/Wallet';
 import { loadSession, saveSession, type Session } from './src/session';
@@ -85,7 +86,8 @@ function Main({ session, logout }: { session: Session; logout: () => void }) {
   }, [refresh]);
 
   let page;
-  if (sub === 'actions') page = <Actions api={api} onBack={() => setSub(null)} />;
+  if (sub === 'diary') page = <Diary api={api} onBack={() => setSub(null)} />;
+  else if (sub === 'actions') page = <Actions api={api} onBack={() => setSub(null)} />;
   else if (sub === 'memories') page = <Memories api={api} onBack={() => setSub(null)} />;
   else if (sub === 'devices') page = <Devices api={api} onBack={() => setSub(null)} />;
   else if (sub === 'phones') page = <Phones api={api} onBack={() => setSub(null)} />;
@@ -94,7 +96,7 @@ function Main({ session, logout }: { session: Session; logout: () => void }) {
   else if (tab === 'wallet') page = <Wallet api={api} onChanged={refresh} />;
   else if (tab === 'settings') page = <Settings status={status} open={setSub} logout={logout} session={session} />;
   else page = <Home api={api} status={status} tasks={tasks} refresh={refresh}
-    onTaskDone={(id) => setTasks((t) => t.filter((x) => x.id !== id))} openActions={() => { setTab('settings'); setSub('actions'); }} />;
+    onTaskDone={(id) => setTasks((t) => t.filter((x) => x.id !== id))} openActions={() => { setTab('settings'); setSub('actions'); }} openDiary={() => { setTab('settings'); setSub('diary'); }} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>

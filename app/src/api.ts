@@ -31,6 +31,9 @@ export type DeviceKey = { device: string; created: number; tail: string };
 export type Voiceprint = { id: string; name: string; role: 'owner' | 'family'; role_name: string; created: number };
 export type Integration = { kind: 'home_assistant' | 'caldav' | 'imap'; created: number };
 export type AppToken = { id: string; name: string; created: number; last_used: number | null };
+export type DiaryItem = { time: string; text: string; kind: 'pay' | 'message' | 'calendar' | 'note' | 'home' | 'failed' | 'other' };
+export type DiaryPicture = { id: string; what: string; seconds: number; time: string };
+export type DiaryDay = { date: string; title: string; weekday: string; note: string; items: DiaryItem[]; pictures: DiaryPicture[] };
 export type PhoneTask = { id: string; kind: string; payload: { to: string; channel: string; text: string } };
 
 export class ApiError extends Error {
@@ -80,6 +83,20 @@ export function api(s: Session) {
     confirm: (pid: string, method: 'fingerprint' | 'face_id') => send<{ ok: boolean; summary: string }>('POST', `/pending/${pid}/confirm`, { method }),
     cancel: (pid: string) => send('POST', `/pending/${pid}/cancel`),
     actions: () => get<Action[]>('/actions'),
+    diary: () => get<DiaryDay[]>('/diary?days=30'),
+    // 预览动图要带钥匙：先取回来变成 data: 地址再给 <Image>（网页版的图片不能带请求头）
+    pictureData: async (pid: string) => {
+      const r = await fetch(`${s.base}${u}/pictures/${pid}/preview.gif`, { headers: { Authorization: `Bearer ${s.token}` } });
+      if (!r.ok) throw new ApiError(r.status, '预览图没取到');
+      const blob = await r.blob();
+      return await new Promise<string>((ok, bad) => {
+        const fr = new FileReader();
+        fr.onload = () => ok(fr.result as string);
+        fr.onerror = () => bad(new Error('预览图读不出来'));
+        fr.readAsDataURL(blob);
+      });
+    },
+    showPicture: (pid: string, device: 'sphere' | 'pendant') => send('POST', `/pictures/${pid}/show`, { device }),
     undo: (aid: string) => send('POST', `/actions/${aid}/undo`),
     memories: () => get<Memory[]>('/memories'),
     forget: (mid: string) => send('DELETE', `/memories/${mid}`),
