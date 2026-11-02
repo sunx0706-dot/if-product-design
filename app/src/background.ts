@@ -7,6 +7,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { api } from './api';
+import { syncGlance } from './glance';
 import { loadSession } from './session';
 
 export const LOCATION_TASK = 'eve-location';
@@ -32,7 +33,9 @@ if (Platform.OS !== 'web') {
     const a = api(s);
     try {
       await a.location(last.coords.latitude, last.coords.longitude);
-      await notifyNewPending((await a.status()).pending);
+      const st = await a.status();
+      await notifyNewPending(st.pending);
+      await syncGlance(st);                       // App 关着时也更新小组件、灵动岛
     } catch {
       // 没网就等下一次
     }

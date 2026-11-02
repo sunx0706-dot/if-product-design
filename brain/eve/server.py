@@ -299,6 +299,25 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
             'sphere': {'online': bool(seen['sphere']) and now - seen['sphere'] < 60},
             'pendant': {'online': bool(seen['pendant']) and now - seen['pendant'] < 120, 'docked': pend.get('docked', False),
                         'earphone': pend.get('earphone', False), 'battery': pend.get('battery')},
+            'live': live(uid, now),
+        }
+
+    def live(uid, now):
+        """正在进行的事：手机的灵动岛、锁屏、桌面小组件显示（计时、导航、放歌、她此刻的表情）"""
+        timers = [t for t in store.kv(uid, 'timers', []) if t['ends_at'] > now]
+        for p in store.pictures(uid, limit=5, since=now - 3600):
+            if bytes.fromhex(p['data'][:6])[2:3] == b'\x01' and p['created'] + p['seconds'] > now:   # 沙漏、倒计时画面
+                timers.append({'label': p['what'], 'ends_at': p['created'] + p['seconds']})
+        nav = store.kv(uid, 'nav')
+        m = store.music(uid)
+        face = store.kv(uid, 'face') or {}
+        return {
+            'timers': sorted(timers, key=lambda t: t['ends_at']),
+            'nav': {'dest': nav['dest'], 'next': nav['steps'][min(nav['i'], len(nav['steps']) - 1)]['text'] if nav['steps'] else '',
+                    'step': nav['i'], 'steps': len(nav['steps'])} if nav else None,
+            'music': {'title': m['track'].get('title', ''), 'artist': m['track'].get('artist', ''), 'status': m['status']}
+                     if m['track'] and m['status'] != 'stopped' else None,
+            'face': face.get('name', 'calm') if now - face.get('at', 0) < 600 else 'calm',
         }
 
     # ---------- 声纹 ----------

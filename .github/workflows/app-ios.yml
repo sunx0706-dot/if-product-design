@@ -1,0 +1,37 @@
+# iPhone：小组件、灵动岛和 App 自己的原生代码能不能编译（不签名，编给模拟器）。只在这些原生代码改了时跑（苹果电脑的机器比较贵）
+name: 手机 App（iPhone 编译）
+
+on:
+  push:
+    paths:
+      - 'app/targets/**'
+      - 'app/modules/**/ios/**'
+      - 'app/app.json'
+      - 'app/package.json'
+      - '.github/workflows/app-ios.yml'
+  workflow_dispatch:
+
+jobs:
+  ios:
+    name: iPhone（模拟器，不签名）
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: 生成 Xcode 工程（含小组件扩展）
+        run: npx expo prebuild --platform ios
+      - name: 编译
+        working-directory: app/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace *.xcworkspace -scheme "$(basename *.xcworkspace .xcworkspace)" -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -200

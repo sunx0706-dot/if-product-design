@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "main": "index.ts",
   "dependencies": {
+    "@bacons/apple-targets": "~5.0.0",
     "@expo/metro-runtime": "~57.0.17",
     "expo": "~57.0.31",
     "expo-blur": "~57.0.3",

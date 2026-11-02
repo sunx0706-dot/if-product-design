@@ -128,6 +128,7 @@ class Agent:
         new_pending = [p for p in self._pending(uid) if p['id'] not in pending_before]
         if new_pending:
             face = 'confirm'     # 有事等确认：固定的琥珀色确认样子，不受性格影响
+        self.store.set_kv(uid, 'face', {'name': face, 'at': time.time()})        # 手机桌面小组件显示她此刻的表情
         return {'reply': said, 'face': face, 'pending': self._pending(uid), 'new_pending': new_pending, 'cost_fen': spent}
 
     def _pending(self, uid):

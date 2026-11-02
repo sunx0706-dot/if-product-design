@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- 桌面小组件：她现在的表情 + 一句话 + 余额、挂坠电量；在计时就显示倒计时 -->
+    <receiver
+      android:name="expo.modules.eveglance.EveWidgetProvider"
+      android:label="伊芙"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/eve_widget_info" />
+    </receiver>
+  </application>
+</manifest>

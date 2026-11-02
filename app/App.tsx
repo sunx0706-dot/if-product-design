@@ -9,6 +9,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 
 import { api as makeApi, ApiError, type PhoneTask, type Status } from './src/api';
 import * as Forward from './modules/eve-notifications';
+import { syncGlance } from './src/glance';
 import { notifyNewPending } from './src/background';
 import Connect from './src/screens/Connect';
 import Home from './src/screens/Home';
@@ -68,6 +69,7 @@ function Main({ session, logout }: { session: Session; logout: () => void }) {
       notifyNewPending(st.pending);
       const got = await api.phoneTasks();      // 大脑交出来就算「正在发」：这里记住，发完再回报
       if (got.length) setTasks((old) => [...old, ...got.filter((t) => !old.some((o) => o.id === t.id))]);
+      syncGlance(st).catch(() => {});        // 桌面小组件、灵动岛
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return logout();   // 这台手机被退出了
       setOffline((e as Error).message);

@@ -22,6 +22,12 @@
       "infoPlist": {
         "LSApplicationQueriesSchemes": [
           "weixin"
+        ],
+        "NSSupportsLiveActivities": true
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.ai.eve.app"
         ]
       }
     },
@@ -65,7 +71,8 @@
         }
       ],
       "expo-notifications",
-      "expo-secure-store"
+      "expo-secure-store",
+      "@bacons/apple-targets"
     ]
   }
 }

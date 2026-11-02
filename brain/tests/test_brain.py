@@ -686,6 +686,16 @@ def test_app_status_and_inbox(tmp_path, monkeypatch):
     assert st['pendant'] == {'online': True, 'docked': False, 'earphone': True, 'battery': 64}
     assert st['sphere']['online'] is False
     assert st['pending'][0]['amount_fen'] == 46800
+    assert st['live'] == {'timers': [], 'nav': None, 'music': None, 'face': 'calm'}
+    # 正在进行的事（给手机灵动岛、锁屏小组件）：计时器、沙漏画面、她此刻的表情
+    tools.execute(store, uid, tools.OWNER, 'timer_start', {'seconds': 600, 'label': '煮面'})
+    tools.execute(store, uid, tools.OWNER, 'show_picture', {'what': '3 分钟沙漏', 'preset': 'hourglass', 'seconds': 180})
+    tools.execute(store, uid, tools.OWNER, 'show_picture', {'what': '下雨', 'preset': 'rain'})       # 不是计时：不算
+    store.set_kv(uid, 'face', {'name': 'happy', 'at': __import__('time').time()})
+    live = c.get(f'/v1/users/{uid}/status', headers=a).json()['live']
+    assert [t['label'] for t in live['timers']] == ['3 分钟沙漏', '煮面'] and live['face'] == 'happy'
+    tools.execute(store, uid, tools.OWNER, 'timer_cancel', {})
+    assert [t['label'] for t in c.get(f'/v1/users/{uid}/status', headers=a).json()['live']['timers']] == ['3 分钟沙漏']
     # 安卓 App 转通知：App 钥匙可以，挂坠的设备钥匙也可以
     assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': '妈妈', 'text': '吃了吗'}, headers=a).status_code == 200
     assert c.post(f'/v1/users/{uid}/inbox', json={'app': '微信', 'sender': '妈妈', 'text': '吃了吗'}, headers=k).status_code == 200

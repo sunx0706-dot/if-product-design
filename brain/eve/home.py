@@ -218,10 +218,15 @@ def execute(store, uid, name, inp, ToolError):
         if not 1 <= s <= 24 * 3600:
             raise ToolError('计时要在 1 秒到 24 小时之间')
         dev({'type': 'timer_start', 'seconds': s, 'label': inp.get('label', '')})
+        now = time.time()                                          # 记一份给手机（灵动岛、锁屏倒计时）
+        store.set_kv(uid, 'timers', [t for t in store.kv(uid, 'timers', []) if t['ends_at'] > now] +
+                     [{'label': inp.get('label', '') or '计时', 'ends_at': now + s}])
         m, sec = divmod(s, 60)
         return f'开始计时 {m} 分 {sec} 秒' if m and sec else f'开始计时 {m} 分钟' if m else f'开始计时 {sec} 秒'
     if name == 'timer_cancel':
         dev({'type': 'timer_cancel', 'label': inp.get('label', '')})
+        lab = inp.get('label', '')
+        store.set_kv(uid, 'timers', [t for t in store.kv(uid, 'timers', []) if lab and t['label'] != lab])
         return '取消了'
     if name == 'focus':
         if inp['action'] == 'stop':

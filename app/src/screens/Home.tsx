@@ -8,16 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Api, Pending, PhoneTask, Status } from '../api';
 import { verifyOwner } from '../confirm';
+import { headline } from '../glance';
 import { C, yuan } from '../theme';
 import { Ambient, Button, Glass, Hint, Row, s } from '../ui';
-
-function headline(st: Status | null, tasks: PhoneTask[]) {
-  if (!st) return { title: '正在连接…', sub: '' };
-  const n = st.pending.length + tasks.length;
-  if (n) return { title: n === 1 ? '有一件事' : `有 ${n} 件事`, sub: '等你点一下' };
-  if (!st.sphere.online) return { title: '伊芙不在线', sub: '球没连上网：看看家里的 Wi-Fi 和电源' };
-  return { title: '一切正常', sub: '伊芙在家 · 没有需要你做的事' };
-}
 
 function pendantText(st: Status | null) {
   const p = st?.pendant;
@@ -34,7 +27,7 @@ export default function Home({ api, status, tasks, onTaskDone, refresh, openActi
   const inset = useSafeAreaInsets();
   const [open, setOpen] = useState<Pending | null>(null);
   const [task, setTask] = useState<PhoneTask | null>(null);
-  const h = headline(status, tasks);
+  const h = headline(status, tasks.length);
   const busy = !!status && status.pending.length + tasks.length > 0;
   const pd = pendantText(status);
 

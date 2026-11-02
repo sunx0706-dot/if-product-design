@@ -1,0 +1,9 @@
+{
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["EveGlanceModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.eveglance.EveGlanceModule"]
+  }
+}

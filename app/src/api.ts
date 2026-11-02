@@ -11,6 +11,14 @@ export type Status = {
   pending: Pending[];
   sphere: { online: boolean };
   pendant: { online: boolean; docked: boolean; earphone: boolean; battery: number | null };
+  live?: Live;
+};
+// 正在进行的事（桌面小组件、灵动岛用）
+export type Live = {
+  timers: { label: string; ends_at: number }[];
+  nav: { dest: string; next: string; step: number; steps: number } | null;
+  music: { title: string; artist: string; status: string } | null;
+  face: string;
 };
 export type User = {
   id: string; name: string; balance_fen: number; monthly_cap_fen: number | null; auto_topup: number;

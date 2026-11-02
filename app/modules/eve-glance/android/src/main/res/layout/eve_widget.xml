@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/eve_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:gravity="center"
+  android:padding="12dp"
+  android:background="@drawable/eve_widget_bg">
+  <ImageView
+    android:id="@+id/eve_eyes"
+    android:layout_width="72dp"
+    android:layout_height="36dp"
+    android:scaleType="fitCenter"
+    android:contentDescription="伊芙" />
+  <TextView
+    android:id="@+id/eve_title"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:textColor="#FFFFFF"
+    android:textSize="16sp"
+    android:textStyle="bold"
+    android:maxLines="1" />
+  <Chronometer
+    android:id="@+id/eve_timer"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:textColor="#56DEFF"
+    android:textSize="15sp"
+    android:visibility="gone" />
+  <TextView
+    android:id="@+id/eve_sub"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:textColor="#9EA3AD"
+    android:textSize="12sp"
+    android:gravity="center"
+    android:maxLines="2" />
+</LinearLayout>
