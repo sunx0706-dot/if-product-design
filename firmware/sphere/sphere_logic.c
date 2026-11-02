@@ -166,6 +166,20 @@ void eve_bedtime(eve_t *e, int dim_min, int noise) {
     eve_ambient(e, dim_min > 0, 255, 140, 60, AMBIENT_BREATHE);   /* 暖暖的光慢慢暗下去 */
 }
 
+void eve_magnet(eve_t *e, float z_mt) {
+    globe_accessory_t now = e->mag_seen;
+    if (z_mt > EVE_MAG_ON_MT) now = GLOBE_ACC_BAND;
+    else if (z_mt < -EVE_MAG_ON_MT) now = GLOBE_ACC_HELMET;
+    else if (fabsf(z_mt) < EVE_MAG_OFF_MT) now = GLOBE_ACC_NONE;          /* 中间那一段：保持原样（不来回跳） */
+    e->mag_same = now == e->mag_seen ? (uint8_t)(e->mag_same < 255 ? e->mag_same + 1 : 255) : 1;
+    e->mag_seen = now;
+    if (e->mag_same < EVE_MAG_SAME || now == e->globe.accessory) return;
+    globe_accessory_t was = e->globe.accessory;
+    globe_set_accessory(&e->globe, now);
+    if (now == GLOBE_ACC_HELMET) post_event(e, "【事件：戴上头盔】主人给伊芙戴上了头盔：现在只有正面的脸露着，整球的氛围灯要先摘下头盔");
+    else if (was == GLOBE_ACC_HELMET) post_event(e, "【事件：摘下头盔】主人把伊芙的头盔摘下来了：整个球又都能亮了");
+}
+
 int eve_scene(eve_t *e, const uint8_t *data, int len) {
     if (e->off || globe_show_scene(&e->globe, data, len) != 0) return -1;
     if (e->asleep) {
@@ -420,7 +434,10 @@ void eve_tick(eve_t *e, uint32_t now) {
 
     /* 灯光模式 */
     globe_set_mode(&e->globe, e->music ? (e->cover ? GLOBE_COVER : GLOBE_MUSIC) : e->ambient ? GLOBE_AMBIENT : GLOBE_FACE);
-    if (!e->off && !e->globe.shutting) globe_wake(&e->globe, 1);
+    /* 戴着头盔放歌：露出来的只有脸那个窗口，平时让给音乐；叫她、她在说话、等确认时眼睛才回到窗口里 */
+    int helmet_music = e->music && e->globe.accessory == GLOBE_ACC_HELMET && !e->confirm_pending &&
+                       e->app != EVE_APP_LISTENING && e->app != EVE_APP_THINKING && e->app != EVE_APP_SPEAKING;
+    if (!e->off && !e->globe.shutting) globe_wake(&e->globe, !helmet_music);
     if (!e->globe.booting && !e->globe.shutting && !e->off) {   /* 开机、关机动画自己管表情和眼睛往哪看 */
         face_set(&e->globe.face, pick_face(e));
         look(e);

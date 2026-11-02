@@ -96,6 +96,8 @@ typedef struct {
     char event[EVE_EVENT_LEN];        /* 要告诉大脑的事（空 = 没有） */
     uint8_t last_fp_result;           /* 最近一次指纹结果（0xFF = 没有） */
     uint8_t last_fp_id;
+    globe_accessory_t mag_seen;      /* 磁场芯片最近一次看出来的 */
+    uint8_t mag_same;                 /* 连着几次一样 */
 } eve_t;
 
 void eve_init(eve_t *e, uint32_t seed);
@@ -122,6 +124,13 @@ void eve_alarm_stop(eve_t *e);                       /* 说「停」（碰一下
 void eve_alarm_snooze(eve_t *e);                     /* 说「再睡一会」 */
 void eve_bedtime(eve_t *e, int dim_min, int noise);  /* 睡前：dim_min 分钟里慢慢暗下去，放白噪音（0 不放） */
 void eve_steps(eve_t *e, int step, int steps);       /* 做饭第几步 / 一共几步（steps = 0 收起） */
+/* 球顶的磁场芯片（TMAG5273，读 Z 方向，单位 mT，朝球外为正）：硬件那层每 200 ms 喂一次。
+ * 发箍的磁铁 N 极朝球心（读数为正）、头盔的磁铁 S 极朝球心（读数为负），什么都没戴读数接近 0。
+ * 连着 3 次一样才算数（转身、手碰一下不会误判）；认出来以后被盖住的灯不点，戴上 / 摘下头盔告诉大脑一声。 */
+#define EVE_MAG_ON_MT 5.0f
+#define EVE_MAG_OFF_MT 2.0f
+#define EVE_MAG_SAME 3
+void eve_magnet(eve_t *e, float z_mt);
 int eve_scene(eve_t *e, const uint8_t *data, int len); /* 画给你看（大脑给的画面描述）：不对返回 -1 */
 int eve_pop_event(eve_t *e, char out[EVE_EVENT_LEN]);   /* 有要告诉大脑的事就拷出来、返回 1 */
 int eve_pop_tx(eve_t *e, uint8_t frame[LINK_MAX_FRAME]);   /* 有要发给底座的帧就返回长度，没有返回 0 */

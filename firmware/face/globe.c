@@ -181,6 +181,8 @@ static void cover_texel(const globe_t *g, float u, float v, float rgb[3]) {
     }
 }
 
+static int helmet_where(const globe_led_info_t *L, float *u, float *v);
+
 static float wrap180(float d) {
     d = fmodf(d + 180.0f, 360.0f);
     return d < 0 ? d + 180.0f : d - 180.0f;
@@ -564,12 +566,47 @@ static float shutdown_light(const globe_t *g, const globe_led_info_t *L, float *
 }
 
 /* 底层灯效：某个模式下某颗灯的颜色（0–1，按人眼亮度，后面再做 gamma） */
+/* 戴着头盔放歌：只有正面的窗口和下面一圈裙边露着。
+ *   有封面：封面就放在窗口里（不转），四边淡进封面颜色的海，跟着节拍一亮；裙边是海的颜色，跟着节拍闪。
+ *   没封面：窗口里 8 根柱子（左边低音、右边高音）跟着声音跳，柱顶一颗亮帽；裙边跟着节拍闪。 */
+static int helmet_music(const globe_t *g, globe_mode_t m, const globe_led_info_t *L, float rgb[3]) {
+    float u = 0, v = 0, az = atan2f(L->x, L->z) / DEG;
+    int w = helmet_where(L, &u, &v);
+    rgb[0] = rgb[1] = rgb[2] = 0;
+    if (!w) return 1;
+    if (m == GLOBE_COVER && g->has_cover) {
+        float sea[3];
+        sea_color(g, az, L->polar, sea);
+        if (w == 2) {
+            for (int i = 0; i < 3; i++) rgb[i] = sea[i] * (0.3f + 0.7f * g->beat);
+            return 1;
+        }
+        float cov[3];
+        cover_texel(g, u, v, cov);
+        float k = clampf(fminf(fminf(u, 1 - u), fminf(v, 1 - v)) * 9.0f, 0, 1);       /* 边上一格淡进海里 */
+        float pulse = 0.85f + 0.15f * g->beat;
+        for (int i = 0; i < 3; i++) rgb[i] = (sea[i] * GLOBE_SEA_K * (1 - k) + cov[i] * k) * pulse;
+        return 1;
+    }
+    if (w == 2) {
+        hsv(g->music_hue, 0.85f, 0.2f + 0.8f * g->beat, rgb);
+        return 1;
+    }
+    int b = (int)clampf(u * GLOBE_BANDS, 0, GLOBE_BANDS - 0.001f);
+    float level = clampf(powf(g->bands[b], 1.1f), 0, 1), h = 1 - v;                    /* h：从下往上 0–1 */
+    int gap = fabsf(u * GLOBE_BANDS - b - 0.5f) > 0.38f;                                   /* 柱子之间留一条缝 */
+    float val = gap ? 0 : h < level - 0.06f ? 0.75f : h < level + 0.02f ? 1.0f : 0.04f;   /* 柱顶一颗亮帽 */
+    hsv(g->music_hue + b * 14.0f, 0.8f, val, rgb);
+    return 1;
+}
+
 static void scene_color(const globe_t *g, globe_mode_t m, const globe_led_info_t *L, float rgb[3]) {
     float t = g->t_ms / 1000.0f;
     if (m == GLOBE_FACE) {
         rgb[0] = rgb[1] = rgb[2] = 0;
         return;
     }
+    if (g->accessory == GLOBE_ACC_HELMET && (m == GLOBE_MUSIC || m == GLOBE_COVER) && helmet_music(g, m, L, rgb)) return;
     if (m == GLOBE_AMBIENT) {
         float base[3] = {g->ambient_rgb[0] / 255.0f, g->ambient_rgb[1] / 255.0f, g->ambient_rgb[2] / 255.0f};
         float k = 1;
@@ -643,6 +680,35 @@ uint32_t globe_power_mw(const uint8_t out[GLOBE_TOTAL * 3]) {
     return (uint32_t)(sum * GLOBE_MA_PER_CHANNEL * 5.0f / 255.0f);
 }
 
+/* 一颗灯在头盔的哪里：返回 1 = 窗口里（u, v 是窗口里的位置 0–1），2 = 裙边（下沿下面），0 = 被盖住 */
+static int helmet_where(const globe_led_info_t *L, float *u, float *v) {
+    float az = atan2f(L->x, L->z) / DEG;
+    if (L->polar >= GLOBE_HELMET_EDGE + GLOBE_ACC_MARGIN) return 2;
+    if (fabsf(az) <= GLOBE_HELMET_WIN_AZ - GLOBE_ACC_MARGIN && L->polar >= GLOBE_HELMET_WIN_TOP + GLOBE_ACC_MARGIN &&
+        L->polar < GLOBE_HELMET_EDGE + GLOBE_ACC_MARGIN) {
+        if (u) *u = (az + GLOBE_HELMET_WIN_AZ) / (2 * GLOBE_HELMET_WIN_AZ);
+        if (v) *v = (L->polar - GLOBE_HELMET_WIN_TOP) / (GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP);
+        return 1;
+    }
+    return 0;
+}
+
+int globe_helmet_lit(const globe_t *g, int k) {
+    (void)g;
+    return helmet_where(&GLOBE_LEDS[k], NULL, NULL) != 0;
+}
+
+void globe_set_accessory(globe_t *g, globe_accessory_t a) {
+    g->accessory = a;
+    for (int k = 0; k < GLOBE_TOTAL; k++) {
+        const globe_led_info_t *L = &GLOBE_LEDS[k];
+        int c = 0;
+        if (a == GLOBE_ACC_HELMET) c = helmet_where(L, NULL, NULL) == 0;
+        else if (a == GLOBE_ACC_BAND) c = L->polar <= GLOBE_BAND_DEG + GLOBE_ACC_MARGIN && fabsf(L->z) < GLOBE_BAND_HALF_W;
+        g->covered[k] = (uint8_t)c;
+    }
+}
+
 int globe_show_scene(globe_t *g, const uint8_t *data, int len) {
     if (pxs_load(&g->pic, data, len) != 0) return -1;
     g->pic_finished = 0;
@@ -651,6 +717,22 @@ int globe_show_scene(globe_t *g, const uint8_t *data, int len) {
 
 void globe_stop_scene(globe_t *g) {
     if (g->pic.active) g->pic.t_ms = g->pic.seconds * 1000u;      /* 当作放完了：淡出 */
+}
+
+static float pic_sample_uv(const uint8_t *pic, float uu, float vv, float rgb[3]) {
+    float u = uu * FACE_GRID - 0.5f, v = vv * FACE_GRID - 0.5f;
+    rgb[0] = rgb[1] = rgb[2] = 0;
+    int u0 = (int)floorf(u), v0 = (int)floorf(v);
+    float fu = u - u0, fv = v - v0;
+    for (int j = 0; j < 2; j++)
+        for (int i = 0; i < 2; i++) {
+            int cu = u0 + i, cv = v0 + j;
+            float w = (i ? fu : 1 - fu) * (j ? fv : 1 - fv);
+            if (cu < 0 || cv < 0 || cu >= FACE_GRID || cv >= FACE_GRID || w <= 0) continue;
+            const uint8_t *q = &pic[(cv * FACE_GRID + cu) * 3];
+            for (int c = 0; c < 3; c++) rgb[c] += w * q[c] / 255.0f;
+        }
+    return 1;
 }
 
 /* 画面（FACE_GRID × FACE_GRID，已经是占空比）在球面一点（方位角、极角，度）上的颜色；返回这一点「在画面上」的程度（边上半格软过渡），不在返回 0 */
@@ -720,7 +802,12 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
         /* 画给你看：画面放在露出底座的正面那一块正中（和专辑封面一样的位置、大小），不放在表情网格上（表情网格下半截在碗沿下面） */
         float pc[3] = {0, 0, 0}, pk = 0;
         if (pm > 0) {
-            pk = pic_sample(pic, atan2f(L->x, L->z) / DEG, L->polar, pc);
+            if (g->accessory == GLOBE_ACC_HELMET) {                         /* 戴着头盔：画面放进脸那个窗口 */
+                float u, v;
+                pk = helmet_where(L, &u, &v) == 1 ? pic_sample_uv(pic, u, v, pc) : 0;
+            } else {
+                pk = pic_sample(pic, atan2f(L->x, L->z) / DEG, L->polar, pc);
+            }
             hole *= 1 - pm * pk;                                             /* 画面那一块，底下的灯效让开 */
         }
         /* 叠在上面的：日出、待机的天气、进度光带、做饭步骤（人眼亮度，和底层一起做 gamma） */
@@ -771,6 +858,7 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
             c[i] = s * s * sqrtf(s) /* ≈ s^2.5：人眼亮度 → 灯珠占空比 */ + face[i] * g->eyes * rest_k * (1 - g->clock_mix) * (1 - pm) + pc[i] * pm * pk;
             out[k * 3 + i] = (uint8_t)(clampf(c[i] * scale * g->night_dim, 0, 1) * 255.0f + 0.5f);
         }
+        if (g->covered[k]) out[k * 3] = out[k * 3 + 1] = out[k * 3 + 2] = 0;          /* 被发箍 / 头盔盖住的灯不点 */
     }
     /* 功耗上限：超了就整体按比例调暗 */
     int scene = g->mode != GLOBE_FACE || mix > 0 || g->sunrise > 0 || g->clock_mix > 0 || pm > 0;

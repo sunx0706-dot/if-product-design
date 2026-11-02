@@ -71,8 +71,41 @@ private:
         esp_video_init_config_t video = {};
         video.csi = &csi;
         camera_ = new EveVideo(video);
+        InitializeHatSensor();
         // 找人：看到人 / 人走了、人在哪个方向 → 伊芙的行为逻辑（醒过来、眼睛跟着看、偏得多就转身）
         person_ = new PersonDetector(camera_, [this](bool present, float az) { display_->SetPerson(present, az); });
+    }
+
+    // 球顶的磁场芯片（TMAG5273A1，I2C 地址 0x35，和摄像头共用一条 I2C；小板见 hardware/hat-sensor）：
+    // 每 200 ms 读一次 Z 方向的磁场，交给伊芙的行为逻辑认出戴的是发箍、头盔还是什么都没戴（eve_magnet）。
+    // 没装这块小板（读不到）就当什么都没戴。
+    i2c_master_dev_handle_t hat_ = nullptr;
+    void InitializeHatSensor() {
+        i2c_device_config_t dev = {};
+        dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+        dev.device_address = 0x35;
+        dev.scl_speed_hz = 400000;
+        if (i2c_master_bus_add_device(camera_i2c_, &dev, &hat_) != ESP_OK) return;
+        // SENSOR_CONFIG_1（0x02）= 0x40：只量 Z；DEVICE_CONFIG_2（0x01）= 0x02：一直量（连续模式）。量程默认 ±40 mT
+        const uint8_t cfg1[2] = {0x02, 0x40}, cfg2[2] = {0x01, 0x02};
+        if (i2c_master_transmit(hat_, cfg1, 2, 50) != ESP_OK || i2c_master_transmit(hat_, cfg2, 2, 50) != ESP_OK) {
+            ESP_LOGW(TAG, "球顶的磁场芯片没装或没接好：头盔认不出来（不影响别的）");
+            i2c_master_bus_rm_device(hat_);
+            hat_ = nullptr;
+            return;
+        }
+        xTaskCreate([](void* a) { static_cast<EveSphereBoard*>(a)->HatLoop(); }, "hat", 3072, this, 2, nullptr);
+    }
+    void HatLoop() {
+        while (true) {
+            const uint8_t reg = 0x16;                               // Z_MSB_RESULT、Z_LSB_RESULT
+            uint8_t b[2];
+            if (i2c_master_transmit_receive(hat_, &reg, 1, b, 2, 50) == ESP_OK) {
+                float mt = (int16_t)((b[0] << 8) | b[1]) * 40.0f / 32768.0f;
+                display_->WithEve([mt](eve_t* e) { eve_magnet(e, mt); });
+            }
+            vTaskDelay(pdMS_TO_TICKS(200));
+        }
     }
 
     // 语音能控制的：氛围灯、放歌时的灯效、亮度、关机
@@ -97,6 +130,10 @@ private:
                         std::string s = p["style"].value<std::string>();
                         ambient_style_t style = s == "solid" ? AMBIENT_SOLID : s == "aurora" ? AMBIENT_AURORA : AMBIENT_BREATHE;
                         display_->SetAmbient(p["on"].value<bool>(), (uint8_t)r, (uint8_t)g, (uint8_t)b, style);
+                        bool helmet = false;
+                        display_->WithEve([&](eve_t* e) { helmet = e->globe.accessory == GLOBE_ACC_HELMET; });
+                        if (helmet && p["on"].value<bool>())
+                            return std::string("戴着头盔：现在只有脸那一块和下面一圈亮。要整个球都亮，请先把头盔摘下来（摘了会自动整球亮）");
                         return true;
                     });
         mcp.AddTool("self.light.music", "放歌时整个球跟着音乐流动。on: 开 / 关",

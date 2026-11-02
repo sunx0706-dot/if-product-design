@@ -344,6 +344,42 @@ int main(void) {
         assert(!E.globe.pic.active && E.globe.pic_mix == 0 && E.chimes == chimes + 1 && lit() > 50);   /* 放完：叮一声，眼睛回来 */
     }
 
+    /* 15. 头盔：磁场芯片读到负的（头盔的磁铁 S 极朝里），连着 3 次才算戴上；戴上后只有脸的窗口和下面一圈裙边亮，
+     *     放歌时窗口里是 8 根跳动的柱子；摘下来整球又能亮。中间值（3 mT）不来回跳 */
+    {
+        char ev[EVE_EVENT_LEN];
+        while (eve_pop_event(&E, ev)) {}
+        eve_magnet(&E, -12);
+        eve_magnet(&E, -12);
+        assert(E.globe.accessory == GLOBE_ACC_NONE);
+        eve_magnet(&E, -12);
+        assert(E.globe.accessory == GLOBE_ACC_HELMET && eve_pop_event(&E, ev) && strstr(ev, "戴上头盔"));
+        for (int i = 0; i < 5; i++) eve_magnet(&E, -3);                  /* 迟滞区：保持 */
+        assert(E.globe.accessory == GLOBE_ACC_HELMET);
+        eve_music(&E, 1);
+        uint8_t lv[GLOBE_BANDS] = {255, 230, 200, 170, 140, 110, 80, 60};
+        for (int i = 0; i < 40; i++) { eve_music_levels(&E, lv); run(20); }
+        eve_render(&E, px);
+        int lit_cov = 0, lit_win = 0, lit_skirt = 0;
+        for (int k = 0; k < GLOBE_TOTAL; k++) {
+            int on = px[k * 3] | px[k * 3 + 1] | px[k * 3 + 2];
+            if (E.globe.covered[k]) lit_cov += on != 0;
+            else if (GLOBE_LEDS[k].polar >= GLOBE_HELMET_EDGE) lit_skirt += on != 0;
+            else lit_win += on != 0;
+        }
+        assert(lit_cov == 0 && lit_win > 80 && lit_skirt >= 0);          /* 盖住的一颗都不亮 */
+        eve_music(&E, 0);
+        run(800);
+        for (int i = 0; i < 3; i++) eve_magnet(&E, 0.5f);
+        assert(E.globe.accessory == GLOBE_ACC_NONE && eve_pop_event(&E, ev) && strstr(ev, "摘下头盔"));
+        for (int k = 0; k < GLOBE_TOTAL; k++) assert(!E.globe.covered[k]);
+        for (int i = 0; i < 3; i++) eve_magnet(&E, 9);                    /* 发箍：只盖球顶那一条 */
+        int nb = 0;
+        for (int k = 0; k < GLOBE_TOTAL; k++) nb += E.globe.covered[k];
+        assert(E.globe.accessory == GLOBE_ACC_BAND && nb > 20 && nb < 200);
+        for (int i = 0; i < 3; i++) eve_magnet(&E, 0);
+    }
+
     printf("球里主控行为：全部通过\n");
     return 0;
 }

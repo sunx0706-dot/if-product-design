@@ -59,6 +59,16 @@ extern "C" {
 #define GLOBE_COVER_HALF_DEG 40.0f    /* 封面半边多大（度）：约 21 × 21 颗灯，正面看差不多半个球 */
 #define GLOBE_SEA_K 0.95f             /* 海的亮度 */
 #define GLOBE_MELT_DEG 22.0f          /* 封面边上的颜色往外化开多远（度） */
+
+/* 头盔（所有款式共用一个开口，model/sphere_skins/README.md）：整个球包住，只在正面开一个「脸」的窗口；
+ * 下沿在极角 95°（碗沿上面约 1 cm，转身不碰），下沿和碗沿之间露出一圈灯（下面叫「裙边」）。
+ * 发箍：跨过球顶的一条窄带（x-y 平面里，左右各到 46°）。 */
+#define GLOBE_HELMET_WIN_AZ 50.0f     /* 窗口左右各多宽（度）：眼睛最外边在 ±41° */
+#define GLOBE_HELMET_WIN_TOP 30.0f    /* 窗口上沿（极角，度）：表情网格从 34° 开始 */
+#define GLOBE_HELMET_EDGE 95.0f       /* 头盔下沿（极角，度） */
+#define GLOBE_ACC_MARGIN 1.5f         /* 边上被盖住一半的灯也算盖住 */
+#define GLOBE_BAND_DEG 46.0f
+#define GLOBE_BAND_HALF_W 0.12f       /* 发箍半宽（单位球上的 |z|，约 ±7°） */
 #define GLOBE_COVER_TURN_S 48.0f      /* 绕球一圈多少秒 */
 #define GLOBE_COVER_SWAP_MS 1500      /* 换歌时封面渐变 */
 #define GLOBE_SEA_N 4                 /* 「颜色的海」用封面切成 4×4 块的平均色铺成 */
@@ -87,6 +97,8 @@ typedef enum { STANDBY_CLOCK, STANDBY_EYES } standby_style_t;
 typedef enum { WEATHER_NONE, WEATHER_CLEAR, WEATHER_CLOUDY, WEATHER_RAIN, WEATHER_SNOW, WEATHER_STORM, WEATHER_FOG } weather_t;
 /* 碗沿上方一圈「进度光带」：专注计时、厨房计时器用 */
 typedef enum { BAND_NONE, BAND_FOCUS, BAND_BREAK, BAND_TIMER } band_kind_t;
+/* 戴在球上的装扮（球顶的磁场芯片认出来，见 sphere_logic.c 的 eve_magnet）：被盖住的灯不点 */
+typedef enum { GLOBE_ACC_NONE, GLOBE_ACC_BAND, GLOBE_ACC_HELMET } globe_accessory_t;
 
 typedef struct {
     float x, y, z;          /* 单位方向：x 朝右（面对伊芙看），y 朝上，z 朝前 */
@@ -139,6 +151,8 @@ typedef struct {
     float band_left;                  /* 还剩多少 0–1 */
     float band_flash;                 /* 时间到了闪一下：1 → 0 */
     /* 画给你看（pixel_scene.h）：盖在正前方眼睛那一块，眼睛先让开；放完自己淡出、回到眼睛 */
+    globe_accessory_t accessory;      /* 现在戴着什么 */
+    uint8_t covered[GLOBE_TOTAL];     /* 1 = 这颗灯被装扮盖住了，不点 */
     pxs_t pic;
     float pic_mix;                    /* 画面显示了多少 0–1（渐变） */
     int pic_finished;                 /* 刚放完（调用的人看到后清零：要不要叮一声看 pic.flags） */
@@ -171,6 +185,8 @@ void globe_set_sunrise(globe_t *g, float progress);                     /* 0–1
 void globe_set_band(globe_t *g, band_kind_t kind, float left);          /* 进度光带：还剩多少 */
 void globe_band_flash(globe_t *g);                                      /* 时间到了：光带闪一下 */
 void globe_set_steps(globe_t *g, int step, int steps);                  /* 做饭第几步（从 1 开始），steps = 0 收起 */
+void globe_set_accessory(globe_t *g, globe_accessory_t a);              /* 戴上 / 摘下发箍、头盔：算好哪些灯被盖住 */
+int globe_helmet_lit(const globe_t *g, int k);                          /* 戴着头盔时这颗灯露在外面吗（窗口或裙边） */
 int globe_show_scene(globe_t *g, const uint8_t *data, int len);          /* 画给你看：描述不对返回 -1 */
 void globe_stop_scene(globe_t *g);                                      /* 收起（比如又叫她了） */
 
