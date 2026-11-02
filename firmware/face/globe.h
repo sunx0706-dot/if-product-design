@@ -27,6 +27,7 @@
 #include <stdint.h>
 #include "face_engine.h"
 #include "globe_map.h"
+#include "pixel_scene.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -137,6 +138,10 @@ typedef struct {
     band_kind_t band;
     float band_left;                  /* 还剩多少 0–1 */
     float band_flash;                 /* 时间到了闪一下：1 → 0 */
+    /* 画给你看（pixel_scene.h）：盖在正前方眼睛那一块，眼睛先让开；放完自己淡出、回到眼睛 */
+    pxs_t pic;
+    float pic_mix;                    /* 画面显示了多少 0–1（渐变） */
+    int pic_finished;                 /* 刚放完（调用的人看到后清零：要不要叮一声看 pic.flags） */
     /* 做饭：第几步 / 一共几步（0 = 不显示） */
     uint8_t step, steps;
     /* 睡前：整体亮度再乘这个（1 = 正常，慢慢降到 0） */
@@ -166,6 +171,8 @@ void globe_set_sunrise(globe_t *g, float progress);                     /* 0–1
 void globe_set_band(globe_t *g, band_kind_t kind, float left);          /* 进度光带：还剩多少 */
 void globe_band_flash(globe_t *g);                                      /* 时间到了：光带闪一下 */
 void globe_set_steps(globe_t *g, int step, int steps);                  /* 做饭第几步（从 1 开始），steps = 0 收起 */
+int globe_show_scene(globe_t *g, const uint8_t *data, int len);          /* 画给你看：描述不对返回 -1 */
+void globe_stop_scene(globe_t *g);                                      /* 收起（比如又叫她了） */
 
 #ifdef __cplusplus
 }

@@ -122,6 +122,7 @@ void eve_alarm_stop(eve_t *e);                       /* 说「停」（碰一下
 void eve_alarm_snooze(eve_t *e);                     /* 说「再睡一会」 */
 void eve_bedtime(eve_t *e, int dim_min, int noise);  /* 睡前：dim_min 分钟里慢慢暗下去，放白噪音（0 不放） */
 void eve_steps(eve_t *e, int step, int steps);       /* 做饭第几步 / 一共几步（steps = 0 收起） */
+int eve_scene(eve_t *e, const uint8_t *data, int len); /* 画给你看（大脑给的画面描述）：不对返回 -1 */
 int eve_pop_event(eve_t *e, char out[EVE_EVENT_LEN]);   /* 有要告诉大脑的事就拷出来、返回 1 */
 int eve_pop_tx(eve_t *e, uint8_t frame[LINK_MAX_FRAME]);   /* 有要发给底座的帧就返回长度，没有返回 0 */
 void eve_tick(eve_t *e, uint32_t now_ms);

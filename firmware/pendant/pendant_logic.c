@@ -128,8 +128,27 @@ void pd_confirm(pd_t *p, int waiting) {
 
 static int docked(const pd_t *p) { return p->usb || p->qi; }
 
+int pd_scene(pd_t *p, const uint8_t *data, int len) {
+    if (pxs_load(&p->pic, data, len) != 0) return -1;
+    screen(p, 1000);
+    return 0;
+}
+
 void pd_tick(pd_t *p, uint32_t now) {
+    uint32_t dt = p->now ? now - p->now : 0;
     p->now = now;
+    if (p->pic.active) {
+        pxs_tick(&p->pic, dt);
+        if (pxs_done(&p->pic)) {
+            pxs_stop(&p->pic);
+            if (p->pic.flags & 1) {                       /* 沙漏、倒计时到点：震两下、亮几秒 */
+                p->vib = PD_VIB_DOUBLE;
+                screen(p, PD_SCREEN_MS);
+            }
+        } else {
+            screen(p, 200);                               /* 放画面时一直亮着 */
+        }
+    }
     /* 手机落下了：手机蓝牙断开一阵子，挂坠刚才还戴在身上走动，又没放在底座上 */
     if (p->phone_lost_at && !p->left_behind && !docked(p) && now - p->phone_lost_at >= PD_PHONE_LOST_MS &&
         p->last_motion && now - p->last_motion < PD_WORN_MS) {
@@ -219,6 +238,17 @@ static void draw_ring(const pd_t *p, uint8_t *out) {
 
 static void draw_face(const pd_t *p, uint8_t *out) {
     uint8_t *m = out + PD_RING * 3;
+    if (p->pic.active) {                                  /* 画给你看：17×17 画面（人眼亮度 → 占空比，和表情差不多亮） */
+        static uint8_t pic[PD_GRID * PD_GRID * 3];
+        pxs_render(&p->pic, PD_GRID, pic);
+        float in = pxs_alpha(&p->pic);
+        for (int i = 0; i < PD_MATRIX; i++)
+            for (int c = 0; c < 3; c++) {
+                float v = pic[(PD_MATRIX_CR[i][1] * PD_GRID + PD_MATRIX_CR[i][0]) * 3 + c] / 255.0f;
+                m[i * 3 + c] = (uint8_t)(v * v * sqrtf(v) * 255.0f * 0.55f * in + 0.5f);
+            }
+        return;
+    }
     if (p->usb || p->qi) {
         if (p->full) {                                    /* 充满了：闭眼盖被子（数据里已经很暗） */
             const pd_face_t *f = &PD_FACE_DATA[face_index("charged")];

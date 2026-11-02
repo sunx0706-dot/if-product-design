@@ -14,6 +14,7 @@
 
 #include <stdint.h>
 #include "pendant_data.h"
+#include "pixel_scene.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -65,6 +66,8 @@ typedef struct {
     /* 输出 */
     int led_on, otg_en, amp_on, to_earphone;
     pd_vib_t vib;
+    /* 画给你看（pixel_scene.h，17×17）：放的时候点阵显示画面、一直亮着 */
+    pxs_t pic;
     char event[PD_EVENT_LEN];
 } pd_t;
 
@@ -81,6 +84,7 @@ void pd_earphone(pd_t *p, int attached);
 void pd_nav(pd_t *p, pd_nav_t dir);
 void pd_walk(pd_t *p, int on, int every_min);         /* 夜归陪伴：每 every_min 分钟轻轻问一次「还好吗」，按一下键 = 好 */
 void pd_confirm(pd_t *p, int waiting);
+int pd_scene(pd_t *p, const uint8_t *data, int len);  /* 画给你看：描述不对返回 -1 */
 void pd_tick(pd_t *p, uint32_t now_ms);
 void pd_render(const pd_t *p, uint8_t out[PD_TOTAL * 3]);
 pd_vib_t pd_pop_vib(pd_t *p);

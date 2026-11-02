@@ -114,7 +114,7 @@ def test_family_cannot_pay_and_guest_can_only_play_music(env):
     assert tool_result['is_error']                      # 就算模型硬调用，代码也会拒绝
     llm2 = FakeLLM([text('[happy] 你好呀')])
     Agent(store, settings, llm2).handle(uid, '你好', role=tools.GUEST)
-    assert sorted(llm2.calls[0]['tools']) == ['music_control', 'music_play']     # 客人只能聊天、点歌
+    assert sorted(llm2.calls[0]['tools']) == ['music_control', 'music_play', 'show_picture']     # 客人只能聊天、点歌、看画
     assert '【说话人：访客】' in llm2.calls[0]['messages'][-1]['content'][-1]['text']
 
 
@@ -1097,3 +1097,34 @@ def test_family_cannot_touch_owners_real_calendar(tmp_path):
     for name, inp in (('calendar_list', {'date': '2026-11-02'}), ('calendar_add', {'title': 'x', 'start': '2026-11-02T10:00', 'end': '2026-11-02T11:00'})):
         with pytest.raises(tools.ToolError, match='只有主人'):
             tools.execute(store, uid, tools.FAMILY, name, inp)
+
+
+def test_show_picture_preset_and_custom(env):
+    """画给你看：现成的沙漏按真实时间走、到点叮一声；自己拼的也能画；格式不对时告诉模型哪里不对"""
+    import base64
+    from eve import pixels
+    settings, store, uid = env
+    llm = FakeLLM([use('show_picture', {'what': '3 分钟沙漏', 'preset': 'hourglass', 'seconds': 180})], [text('[happy] 好，3 分钟。')])
+    out = Agent(store, settings, llm).handle(uid, '给我一个 3 分钟的沙漏')
+    assert out['reply'] == '好，3 分钟。'
+    assert '3 分' in llm.calls[1]['messages'][-1]['content'][0]['content']
+    cmd = store.take_device_cmds(uid, 'any')[0]
+    assert cmd['type'] == 'scene' and cmd['seconds'] == 180
+    sc = pixels.decode(base64.b64decode(cmd['data']))
+    assert sc['seconds'] == 180 and sc['flags'] & 1                                  # 到点叮一声
+    top = lambda t: sum(pixels.render(sc, t, 17)[(r * 17 + 8) * 3 + 1] for r in range(2, 8))
+    assert top(1000) > top(170000)                                                   # 上半杯的沙在漏
+    assert store.pictures(uid)[0]['what'] == '3 分钟沙漏'
+    assert any('画给你看' in a['text'] for a in store.actions(uid))
+    # 自己拼：一个红圆 + 一行字，放到挂坠上
+    r = tools.execute(store, uid, tools.GUEST, 'show_picture', {'what': '红太阳', 'device': 'pendant', 'items': [
+        {'kind': 'circle', 'x': .5, 'y': .5, 'r': .3, 'color': '#FF0000', 'anim': 'pulse'}, {'kind': 'text', 'text': 'hi'}]})
+    assert '30 秒' in r
+    cmd = store.take_device_cmds(uid, 'pendant')[0]
+    px = pixels.render(pixels.decode(base64.b64decode(cmd['data'])), 250, 17)
+    assert px[(8 * 17 + 8) * 3] > 150 and px[(8 * 17 + 8) * 3 + 2] < 30              # 中间是红的
+    for bad in ({'what': 'x'}, {'what': 'x', 'items': [{'kind': 'blob'}]}, {'what': 'x', 'items': [{'kind': 'rect', 'color': 'red'}]},
+                {'what': 'x', 'preset': 'nope'}):
+        with pytest.raises(tools.ToolError):
+            tools.execute(store, uid, tools.OWNER, 'show_picture', bad)
+    assert len(pixels.gif(pixels.build({'preset': 'rain'})[0], n=17, seconds=1)) > 100    # 预览动图

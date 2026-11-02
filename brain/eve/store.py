@@ -82,6 +82,9 @@ CREATE TABLE IF NOT EXISTS integrations (
 CREATE TABLE IF NOT EXISTS inbox (
   id TEXT PRIMARY KEY, user_id TEXT, app TEXT, sender TEXT, text TEXT, at REAL, read INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS pictures (
+  id TEXT PRIMARY KEY, user_id TEXT, what TEXT, data TEXT, seconds INTEGER, created REAL
+);
 '''
 
 # 新用户家里默认有几台演示设备，方便第一次试用「开灯」「开空调」
@@ -487,6 +490,20 @@ class Store:
     def set_music(self, uid, track, queue, status):
         self._q('INSERT OR REPLACE INTO music_state VALUES (?,?,?,?,?)',
                 (uid, json.dumps(track, ensure_ascii=False) if track else None, json.dumps(queue, ensure_ascii=False), status, time.time()))
+
+    # ---------- 画给你看：画过的画面（相册里能再看、再放一次） ----------
+    def add_picture(self, uid, what, data_hex, seconds):
+        pid = new_id()
+        self._q('INSERT INTO pictures VALUES (?,?,?,?,?,?)', (pid, uid, what, data_hex, seconds, time.time()))
+        return pid
+
+    def pictures(self, uid, limit=50, since=0.0):
+        rows = self._q('SELECT * FROM pictures WHERE user_id=? AND created>=? ORDER BY created DESC LIMIT ?', (uid, since, limit))
+        return [dict(r) for r in rows]
+
+    def picture(self, uid, pid):
+        r = self._q('SELECT * FROM pictures WHERE user_id=? AND id=?', (uid, pid))
+        return dict(r[0]) if r else None
 
     def log_action(self, uid, text, undo=None):
         self._q('INSERT INTO actions_log VALUES (?,?,?,?,?)', (new_id(), uid, text, json.dumps(undo, ensure_ascii=False) if undo else None, time.time()))

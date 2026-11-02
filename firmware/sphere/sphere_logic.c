@@ -166,6 +166,16 @@ void eve_bedtime(eve_t *e, int dim_min, int noise) {
     eve_ambient(e, dim_min > 0, 255, 140, 60, AMBIENT_BREATHE);   /* 暖暖的光慢慢暗下去 */
 }
 
+int eve_scene(eve_t *e, const uint8_t *data, int len) {
+    if (e->off || globe_show_scene(&e->globe, data, len) != 0) return -1;
+    if (e->asleep) {
+        e->asleep = 0;
+        globe_rest(&e->globe, 0);
+    }
+    e->last_activity = e->now;
+    return 0;
+}
+
 void eve_steps(eve_t *e, int step, int steps) { globe_set_steps(&e->globe, step, steps); }
 
 static void clock_tick(eve_t *e) {
@@ -394,7 +404,13 @@ void eve_tick(eve_t *e, uint32_t now) {
     if (e->person || !e->person_seen) e->person_seen = now ? now : 1;
     if (!e->off) clock_tick(e);
     int busy = e->app == EVE_APP_LISTENING || e->app == EVE_APP_THINKING || e->app == EVE_APP_SPEAKING ||
-               e->confirm_pending || e->person || e->ringing;
+               e->confirm_pending || e->person || e->ringing || e->globe.pic.active;     /* 在放画面（沙漏）时不睡 */
+    if (e->globe.pic_finished) {
+        e->globe.pic_finished = 0;
+        if (e->globe.pic.flags & 1) e->chimes += 1;           /* 沙漏、倒计时到点：叮一声 */
+    }
+    /* 又叫她了（在听）：收起画面，露出眼睛 */
+    if (e->app == EVE_APP_LISTENING && e->globe.pic.active && !(e->globe.pic.flags & 1) && e->globe.pic.t_ms > 1500) globe_stop_scene(&e->globe);   /* 沙漏、倒计时不收 */
     if (busy) e->last_activity = now;
     if (!e->asleep && !e->off && !e->globe.shutting && !busy && now - e->last_activity >= EVE_SLEEP_AFTER_MS) {
         e->asleep = 1;                                      /* 休息：闭上眼睛，暗暗地呼吸（不是全黑） */
@@ -427,7 +443,7 @@ void eve_tick(eve_t *e, uint32_t now) {
 
     /* 灯珠电源：前两片在要亮眼睛或整球灯效时通电；后一片只在整球灯效时通电；睡着、眼睛灭完了全断 */
     int scene = e->globe.mode != GLOBE_FACE || e->globe.mode_fade_ms > 0;
-    e->led_front_on = !e->off && (scene || e->globe.eyes > 0.0f || e->globe.shutting || e->globe.booting);
+    e->led_front_on = !e->off && (scene || e->globe.eyes > 0.0f || e->globe.shutting || e->globe.booting || e->globe.pic_mix > 0);
     e->led_back_on = scene;
 
     /* 心跳、用电、挂坠 */

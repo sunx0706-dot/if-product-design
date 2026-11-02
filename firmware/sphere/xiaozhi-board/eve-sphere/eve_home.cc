@@ -7,6 +7,7 @@
 
 #include <cJSON.h>
 #include <esp_log.h>
+#include <mbedtls/base64.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <nvs.h>
@@ -135,6 +136,15 @@ std::string EveHome::Command(const std::string& json) {
             eve_standby(e, st);
             nvs_handle_t h;
             if (nvs_open("eve", NVS_READWRITE, &h) == ESP_OK) { nvs_set_u8(h, "standby", (uint8_t)st); nvs_commit(h); nvs_close(h); }
+        } else if (type == "scene") {
+            // 画给你看：大脑给的画面描述（base64，格式见 pixel_scene.h）
+            static uint8_t data[PXS_MAX_BYTES];
+            std::string b = json_str(o, "data");
+            size_t n = 0;
+            if (mbedtls_base64_decode(data, sizeof(data), &n, (const unsigned char*)b.data(), b.size()) != 0 ||
+                eve_scene(e, data, (int)n) != 0) {
+                result = "画面描述不对";
+            }
         } else if (type == "location") {
             const cJSON* la = cJSON_GetObjectItem(o, "lat");
             const cJSON* lo = cJSON_GetObjectItem(o, "lon");

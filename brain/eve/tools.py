@@ -7,7 +7,7 @@
 """
 import json
 
-from . import calendar_sync, home, homeassistant, mail, music, outdoor, voiceprint
+from . import calendar_sync, home, homeassistant, mail, music, outdoor, pixels, voiceprint
 from .store import new_id
 
 OWNER, FAMILY, GUEST = 'owner', 'family', 'guest'
@@ -134,6 +134,43 @@ TOOLS = [
             'name': {'type': 'string'}}},
     },
     {
+        'name': 'show_picture',
+        'description': ('画给你看：在球的正面（32×32 颗灯）或挂坠的小点阵（17×17）上显示一个会动的小像素画面。'
+                        '对方说「给我一个 3 分钟的沙漏」「画个下雨」「来点烟花」「陪我做个呼吸练习」「画只小鱼」时用。'
+                        '常见的直接选 preset：' + '；'.join(f'{k} {v}' for k, v in pixels.PRESETS.items()) + '。'
+                        '沙漏、倒计时按 seconds 真实走完（到点会叮一声），断网也照样走。'
+                        '没有现成的就用 items 自己拼（最多 20 个）：坐标、大小都是 0–1 的比例，左上角是 (0,0)；格子很少，形状要大、简单，'
+                        '颜色 2–4 种、写成 #RRGGBB，背景默认黑色（球壳是熏黑的，黑 = 不亮）。后面的元素盖在前面的上面。'
+                        '调用后用一句很短的话说画了什么，不要描述细节。'),
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['what'], 'properties': {
+            'what': {'type': 'string', 'description': '一句话说画的是什么（记进「她做过的事」）'},
+            'preset': {'type': 'string', 'enum': list(pixels.PRESETS)},
+            'seconds': {'type': 'integer', 'description': '显示多久（秒，5–3600）；沙漏、倒计时就是计时长度。默认：计时 180、其他 30'},
+            'color': {'type': 'string', 'description': '主色 #RRGGBB（可选，换掉现成画面的主色）'},
+            'background': {'type': 'string', 'description': '背景色 #RRGGBB（可选）'},
+            'device': {'type': 'string', 'enum': ['auto', 'sphere', 'pendant'], 'description': 'auto = 正在跟你说话的那个'},
+            'items': {'type': 'array', 'maxItems': 20, 'items': {'type': 'object', 'required': ['kind'], 'properties': {
+                'kind': {'type': 'string', 'enum': list(pixels.KINDS),
+                         'description': ('rect 方块(x,y,w,h)；circle 实心圆(x,y,r)；ring 圆圈(x,y,r)；line 线(x,y,x2,y2)；'
+                                         'triangle 三角(points)；fill 随整段时间填满或漏空的方块(x,y,w,h,direction,from,to)；'
+                                         'particles 粒子(particle,count,x,y,w,h 是范围)；countdown 剩余时间数字(x,y 左上角)；'
+                                         'text 几个字(text：数字、英文大写、: - ! ? . +，最多 8 个，球上一个字 6×10 格、挂坠 3×5 格)')},
+                'color': {'type': 'string'},
+                'x': {'type': 'number'}, 'y': {'type': 'number'}, 'w': {'type': 'number'}, 'h': {'type': 'number'},
+                'r': {'type': 'number'}, 'x2': {'type': 'number'}, 'y2': {'type': 'number'},
+                'points': {'type': 'array', 'items': {'type': 'array', 'items': {'type': 'number'}}},
+                'direction': {'type': 'string', 'enum': list(pixels.FILL_DIR)},
+                'from': {'type': 'number'}, 'to': {'type': 'number'},
+                'particle': {'type': 'string', 'enum': pixels.PARTICLES},
+                'count': {'type': 'integer'},
+                'text': {'type': 'string'},
+                'anim': {'type': 'string', 'enum': pixels.ANIMS,
+                         'description': 'blink 闪；pulse 呼吸；bounce 来回移动 dx,dy；slide 一直往 dx,dy 方向移；spin 转圈（线绕起点、三角绕中心）；fade_in 慢慢出现'},
+                'period_s': {'type': 'number', 'description': '动画一圈多少秒'},
+                'dx': {'type': 'number'}, 'dy': {'type': 'number'}}}},
+        }},
+    },
+    {
         'name': 'pair_phone',
         'description': ('主人要在手机上装伊芙 App、或者换了新手机要登录时用（「绑定手机」「App 怎么登录」）。'
                         '拿到一个 6 位配对码，5 分钟内有效、只能用一次。把数字一个一个念给主人，请主人在 App 里输入。'),
@@ -144,12 +181,13 @@ TOOLS = [
 TOOLS += home.TOOLS + outdoor.TOOLS
 
 MUSIC_TOOLS = {'music_play', 'music_control'}
+FUN_TOOLS = MUSIC_TOOLS | {'show_picture'}      # 谁都能用：点歌、画给你看
 
 # 每种身份能用哪些工具
 ALLOWED = {
     OWNER: {t['name'] for t in TOOLS},
-    FAMILY: {'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'} | MUSIC_TOOLS | home.FAMILY_OK,   # 私人消息只有主人能听
-    GUEST: set(MUSIC_TOOLS),                                                                             # 客人也能点歌
+    FAMILY: {'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'} | FUN_TOOLS | home.FAMILY_OK,   # 私人消息只有主人能听
+    GUEST: set(FUN_TOOLS),                                                                               # 客人也能点歌、看画
 }
 
 
@@ -297,6 +335,18 @@ def execute(store, uid, role, name, inp):
 
     if name in MUSIC_TOOLS:
         return _music(store, uid, name, inp)
+    if name == 'show_picture':
+        _need(inp, 'what')
+        try:
+            data, seconds = pixels.build(inp)
+        except pixels.PixelError as e:
+            raise ToolError(str(e))
+        dev = inp.get('device') or 'auto'
+        store.add_device_cmd(uid, pixels.device_cmd(data, seconds, inp['what']), 'any' if dev == 'auto' else dev)
+        store.log_action(uid, f'画给你看：{inp["what"]}')
+        store.add_picture(uid, inp['what'], data.hex(), seconds)
+        m, s_ = divmod(seconds, 60)
+        return f'画好了，显示 {f"{m} 分 " if m else ""}{f"{s_} 秒" if s_ or not m else ""}' + ('，到点会叮一声' if data[2] & 1 else '')
     if name in home.NAMES:
         return home.execute(store, uid, name, inp, ToolError)
     if name in outdoor.NAMES:

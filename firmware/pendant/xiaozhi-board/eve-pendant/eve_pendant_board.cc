@@ -10,6 +10,7 @@
 #include <esp_adc/adc_cali_scheme.h>
 #include <esp_adc/adc_oneshot.h>
 #include <esp_log.h>
+#include <mbedtls/base64.h>
 #include <esp_sleep.h>
 #include <esp_timer.h>
 
@@ -191,6 +192,15 @@ private:
                 pd_walk(p, num("on", 0), num("every_min", 5));
             } else if (type == "confirm") {
                 pd_confirm(p, num("waiting", 0));
+            } else if (type == "scene") {
+                // 画给你看：大脑给的画面描述（base64，格式见 pixel_scene.h）
+                static uint8_t data[PXS_MAX_BYTES];
+                std::string b = str("data");
+                size_t n = 0;
+                if (mbedtls_base64_decode(data, sizeof(data), &n, (const unsigned char*)b.data(), b.size()) != 0 ||
+                    pd_scene(p, data, (int)n) != 0) {
+                    result = "画面描述不对";
+                }
             } else {
                 result = "挂坠不认识 " + type;
             }

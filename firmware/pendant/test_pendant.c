@@ -120,6 +120,25 @@ int main(void) {
     assert(!pd_pop_event(&P, ev));
     run(2000);
     assert(pd_pop_event(&P, ev) && strstr(ev, "挂坠忘带了") && !P.left_behind);
+    /* 画给你看：5 秒的绿色倒计时方块。拿着走（没在底座上）也一直亮着；到点震两下 */
+    {
+        static const uint8_t SC[] = {'P', 1, 1, 0, 0, 0, 5, 0, 1,
+                                     6, 0, 255, 0, 0, 100, 0, 0, 0, 7, 0, 0, 250, 250, 0, 250, 250};
+        uint8_t px[PD_TOTAL * 3];
+        pd_power(&P, 0, 0, 0, 80);
+        pd_app_state(&P, PD_APP_IDLE);
+        run(PD_SCREEN_MS * 3);
+        assert(pd_scene(&P, SC, 3) == -1);
+        assert(pd_scene(&P, SC, sizeof(SC)) == 0);
+        run(3000);                                         /* 亮屏本来 8 秒就灭；这里 3 秒还在画 */
+        pd_render(&P, px);
+        int green = 0;
+        for (int i = 0; i < PD_MATRIX; i++) green += px[(PD_RING + i) * 3 + 1] > 50 && px[(PD_RING + i) * 3] < 20;
+        assert(P.led_on && green > 100);
+        pd_pop_vib(&P);
+        run(2500);
+        assert(!P.pic.active && pd_pop_vib(&P) == PD_VIB_DOUBLE);
+    }
     printf("挂坠行为：全部通过\n");
     return 0;
 }
