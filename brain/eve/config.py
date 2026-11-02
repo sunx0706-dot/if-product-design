@@ -55,3 +55,13 @@ class Settings:
     subsonic_password: str = field(default_factory=lambda: _env('EVE_SUBSONIC_PASSWORD', ''))
     # 步行导航、地点提醒用的地图（高德 Web 服务的 key）
     amap_key: str = field(default_factory=lambda: _env('EVE_AMAP_KEY', ''))
+    # 紧急求助时服务器直接发短信（sms.py）：aliyun（中国大陆，要先审核签名和模板）或 twilio（海外）；不配就只靠主人的手机发
+    sms_provider: str = field(default_factory=lambda: _env('EVE_SMS_PROVIDER', ''))
+    aliyun_ak_id: str = field(default_factory=lambda: _env('EVE_ALIYUN_AK_ID', ''))
+    aliyun_ak_secret: str = field(default_factory=lambda: _env('EVE_ALIYUN_AK_SECRET', ''))
+    aliyun_sms_sign: str = field(default_factory=lambda: _env('EVE_ALIYUN_SMS_SIGN', ''))
+    aliyun_sms_tpl_sos: str = field(default_factory=lambda: _env('EVE_ALIYUN_SMS_TPL_SOS', ''))
+    aliyun_sms_tpl_cancel: str = field(default_factory=lambda: _env('EVE_ALIYUN_SMS_TPL_CANCEL', ''))
+    twilio_sid: str = field(default_factory=lambda: _env('EVE_TWILIO_SID', ''))
+    twilio_token: str = field(default_factory=lambda: _env('EVE_TWILIO_TOKEN', ''))
+    twilio_from: str = field(default_factory=lambda: _env('EVE_TWILIO_FROM', ''))

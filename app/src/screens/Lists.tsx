@@ -174,7 +174,10 @@ export function Emergency({ api, onBack }: { api: Api; onBack: () => void }) {
   const l = useList<EmergencyContact>(api.emergencyContacts);
   const ask = useAsk();
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [sms, setSms] = useState(false);
+  const [server, setServer] = useState<boolean | null>(null);
+  useEffect(() => { api.smsStatus().then((r) => setServer(r.server_sms)).catch(() => setServer(false)); }, [api]);
   const save = async (list: EmergencyContact[]) => { await api.setEmergencyContacts(list).catch((e) => l.setErr(e.message)); l.reload(); };
   return (
     <Page title="紧急联系人" onBack={onBack}>
@@ -184,21 +187,30 @@ export function Emergency({ api, onBack }: { api: Api; onBack: () => void }) {
       {l.err ? <Text style={{ color: C.pink }}>{l.err}</Text> : null}
       <Glass>
         {l.items?.length ? l.items.map((c, i) => (
-          <Row key={c.name} title={c.name} detail={`${c.channel} · 删`} last={i === l.items!.length - 1}
+          <Row key={c.name} title={c.name} detail={`${c.phone ? c.phone + ' · ' : ''}${c.channel} · 删`} last={i === l.items!.length - 1}
             onPress={() => ask.setAsk({ text: `不再把位置发给${c.name}？`, go: () => save(l.items!.filter((x) => x.name !== c.name)) })} />
         )) : <Empty text={l.items ? '还没有：报警时位置发不出去，建议至少设一个' : '正在读…'} />}
       </Glass>
       <Glass style={{ padding: 16, gap: 10 }}>
         <TextInput style={{ color: C.text, fontSize: 16, paddingVertical: 6 }} value={name} onChangeText={setName} placeholder="名字（微信 / 通讯录里的，比如：妈妈）" placeholderTextColor={C.muted} accessibilityLabel="紧急联系人的名字" />
+        <TextInput style={{ color: C.text, fontSize: 16, paddingVertical: 6, borderTopWidth: 0.5, borderTopColor: C.line }} value={phone} onChangeText={setPhone}
+          placeholder="手机号（建议填：手机不在身边也能发出去）" placeholderTextColor={C.muted} keyboardType="phone-pad" accessibilityLabel="紧急联系人的手机号" />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button title="发微信" kind={sms ? 'glass' : 'primary'} onPress={() => setSms(false)} />
           <Button title="发短信" kind={sms ? 'primary' : 'glass'} onPress={() => setSms(true)} />
         </View>
         <DoneButton title="加上" doneTitle="加好了" disabled={!name.trim() || (l.items?.length ?? 0) >= 10}
-          onPress={async () => { await api.setEmergencyContacts([...(l.items ?? []), { name: name.trim(), channel: sms ? '短信' : '微信' }]); }}
-          onDone={() => { setName(''); l.reload(); }} />
+          onPress={async () => {
+            try {
+              await api.setEmergencyContacts([...(l.items ?? []), { name: name.trim(), channel: sms ? '短信' : '微信', ...(phone.trim() ? { phone: phone.trim() } : {}) }]);
+            } catch (e) { l.setErr((e as Error).message); throw e; }
+          }}
+          onDone={() => { setName(''); setPhone(''); l.reload(); }} />
       </Glass>
-      <Hint>也可以直接跟伊芙说「紧急联系人加上妈妈」。消息由你的手机发出（微信或短信），所以手机要在身边、开着伊芙 App。</Hint>
+      <Hint>{server
+        ? '填了手机号的人，报警时由伊芙的服务器直接发短信，你的手机不在身边、没电也发得出去；选「发微信」的还会让你的手机再发一条微信。'
+        : '现在服务器还没开通短信，消息由你的手机发出（微信或短信），所以手机要在身边、开着伊芙 App。先填好手机号，开通后自动改成服务器直接发。'}
+        也可以直接跟伊芙说「紧急联系人加上妈妈，手机号 138……」。</Hint>
     </Page>
   );
 }

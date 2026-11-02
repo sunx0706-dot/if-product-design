@@ -576,6 +576,53 @@ def test_location_reminders_and_sos(env, monkeypatch):
         ex('sos', {'action': 'cancel'})
     ex('emergency_contacts', {'action': 'remove', 'name': '小王'})
     assert '小王' not in ex('emergency_contacts', {'action': 'list'})
+    # 服务器直接发短信：有手机号的联系人不靠主人的手机；选微信的另外还让手机发一条微信；短信没发成就退回手机发
+    from eve import sms as _sms
+    sent = []
+    monkeypatch.setitem(_sms.CFG, 'send', lambda phone, kind, name, place: (sent.append((phone, kind, name, place)) or (phone != '13900000000', 'ok')))
+    with pytest.raises(tools.ToolError):
+        ex('emergency_contacts', {'action': 'add', 'name': '爸爸', 'phone': '123'})
+    ex('emergency_contacts', {'action': 'add', 'name': '爸爸', 'channel': '短信', 'phone': '138 0000 0000'})
+    ex('emergency_contacts', {'action': 'add', 'name': '姐姐', 'channel': '短信', 'phone': '13900000000'})   # 这个号码模拟发失败
+    r = ex('sos', {'action': 'alert'})
+    assert '爸爸（短信）' in r and '妈妈（手机发微信）' in r and '姐姐（手机发短信）' in r
+    assert [(x[0], x[1]) for x in sent] == [('13800000000', 'sos'), ('13900000000', 'sos')] and 'uri.amap.com' in sent[0][3]
+    assert sorted(t['payload']['to'] for t in store.take_phone_tasks(uid)) == ['妈妈', '姐姐']
+    ex('sos', {'action': 'cancel'})
+    assert [x[1] for x in sent[2:]] == ['cancel', 'cancel']
+    store.take_phone_tasks(uid)
+    monkeypatch.setitem(_sms.CFG, 'send', None)
+
+
+def test_sms_providers():
+    """阿里云短信的签名算法（官方文档的例子）、Twilio 的请求、手机号检查"""
+    import json as J
+    from types import SimpleNamespace
+    from eve import sms
+    assert sms.valid_phone('138-0000-0000') == '13800000000' and sms.valid_phone('+14155550100') == '+14155550100' and not sms.valid_phone('12345')
+    s = SimpleNamespace(aliyun_ak_id='testId', aliyun_ak_secret='testSecret', aliyun_sms_sign='伊芙', aliyun_sms_tpl_sos='SMS_1', aliyun_sms_tpl_cancel='SMS_2',
+                        twilio_sid='AC1', twilio_token='tok', twilio_from='+15550001111', sms_provider='aliyun')
+    a = sms.Aliyun(s)
+    # 签名：按阿里云「RPC 签名」规则自己再算一遍，和程序算的对上
+    import base64, hashlib, hmac, urllib.parse
+    q = a.signed_query({'PhoneNumbers': '13800000000'})
+    parts = dict(urllib.parse.parse_qsl(q, keep_blank_values=True))
+    sig = parts.pop('Signature')
+    enc = lambda v: urllib.parse.quote(str(v), safe='~')
+    canon = '&'.join(f'{enc(k)}={enc(parts[k])}' for k in sorted(parts))
+    want = base64.b64encode(hmac.new(b'testSecret&', ('GET&%2F&' + enc(canon)).encode(), hashlib.sha1).digest()).decode()
+    assert sig == want and parts['Action'] == 'SendSms' and parts['AccessKeyId'] == 'testId'
+    seen = []
+    a.http = lambda req: (seen.append(req.full_url) or J.dumps({'Code': 'OK'}).encode())
+    assert a.send('13800000000', 'sos', '小林', 'https://uri.amap.com/x') == (True, '')
+    assert 'TemplateCode=SMS_1' in seen[0] and 'PhoneNumbers=13800000000' in seen[0]
+    t = sms.Twilio(s, http=lambda req: (seen.append((req.full_url, req.data)) or J.dumps({'status': 'queued'}).encode()))
+    assert t.send('+14155550100', 'sos', 'Lin', '')[0]
+    assert '/Accounts/AC1/Messages.json' in seen[-1][0] and b'To=%2B14155550100' in seen[-1][1]
+    sms.configure(s, http=lambda req: J.dumps({'Code': 'OK'}).encode())
+    assert sms.available() and sms.send('13800000000', 'cancel', '小林') == (True, '')
+    sms.configure(SimpleNamespace(**{**vars(s), 'sms_provider': ''}))
+    assert not sms.available() and sms.send('13800000000', 'sos', 'x') == (False, '没配短信服务')
 
 
 def test_gcj02_and_read_aloud_fast_path(tmp_path, monkeypatch):

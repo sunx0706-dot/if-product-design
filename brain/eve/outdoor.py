@@ -16,6 +16,8 @@ import time
 import urllib.parse
 import urllib.request
 
+from . import sms
+
 TOOLS = [
     {
         'name': 'navigate',
@@ -42,7 +44,8 @@ TOOLS = [
                         'channel 微信或短信；加之前跟主人说清楚：报警时会直接把位置发给 ta，不再确认）；remove：去掉一个；list：看现在有谁。'),
         'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['action'], 'properties': {
             'action': {'type': 'string', 'enum': ['add', 'remove', 'list']}, 'name': {'type': 'string'},
-            'channel': {'type': 'string', 'enum': ['微信', '短信']}}},
+            'channel': {'type': 'string', 'enum': ['微信', '短信']},
+            'phone': {'type': 'string', 'description': 'ta 的手机号（有就填：报警时服务器直接发短信，主人的手机不在身边也发得出去）'}}},
     },
     {
         'name': 'sos',
@@ -200,12 +203,17 @@ def execute(store, uid, name, inp, ToolError, add_phone_task):
         cs = store.kv(uid, 'emergency_contacts', [])
         act = inp['action']
         if act == 'list':
-            return '紧急联系人：' + '、'.join(f'{c["name"]}（{c["channel"]}）' for c in cs) if cs else '还没有紧急联系人'
+            return '紧急联系人：' + '、'.join(f'{c["name"]}（{c["channel"]}{"，有手机号" if c.get("phone") else ""}）' for c in cs) if cs else '还没有紧急联系人'
         if not inp.get('name'):
             raise ToolError('是谁？')
         cs = [c for c in cs if c['name'] != inp['name']]
         if act == 'add':
-            cs.append({'name': inp['name'], 'channel': inp.get('channel') or '微信'})
+            item = {'name': inp['name'], 'channel': inp.get('channel') or '微信'}
+            if inp.get('phone'):
+                if not sms.valid_phone(inp['phone']):
+                    raise ToolError('手机号不对：中国大陆 11 位，国外的要带 +')
+                item['phone'] = sms.valid_phone(inp['phone'])
+            cs.append(item)
         store.set_kv(uid, 'emergency_contacts', cs)
         return f'紧急联系人现在是：{"、".join(c["name"] for c in cs) or "（没有）"}' + ('。长按挂坠 10 秒，我会把你的位置发给他们' if act == 'add' else '')
     if name == 'sos':
@@ -214,23 +222,42 @@ def execute(store, uid, name, inp, ToolError, add_phone_task):
         if inp['action'] == 'alert':
             where = f'，最后的位置：https://uri.amap.com/marker?position={here["lon"]:.6f},{here["lat"]:.6f}' if here else '（还没拿到位置）'
             text = f'我是伊芙。{who}刚刚在挂坠上长按报警，可能遇到了危险{where}。请马上联系 ta，必要时报警（110）。'
+            place = f'https://uri.amap.com/marker?position={here["lon"]:.6f},{here["lat"]:.6f}' if here else ''
             store.set_kv(uid, 'sos', {'at': time.time(), 'to': [c['name'] for c in cs]})
-            for c in cs:                                    # 设联系人时主人已经同意：直接交给手机发，不再等确认
-                add_phone_task(store, uid, {'to': c['name'], 'channel': c['channel'], 'text': text})
-            store.log_action(uid, f'紧急求助：已把位置发给{"、".join(c["name"] for c in cs) or "（没有紧急联系人）"}')
+            sent = _sos_send(store, uid, cs, 'sos', who, place, text, add_phone_task)   # 设联系人时主人已经同意：直接发，不再等确认
+            store.log_action(uid, f'紧急求助：{sent or "（没有紧急联系人）"}')
             if not cs:
                 return '还没有设紧急联系人，位置没发出去。告诉主人：可以马上打 110；以后说「紧急联系人设成某某」'
-            return f'已经把位置发给{"、".join(c["name"] for c in cs)}了'
+            return f'已经把位置发出去了：{sent}'
         last = store.kv(uid, 'sos')
         if not last:
             raise ToolError('刚才没有报警')
-        for name_ in last['to']:
-            c = next((x for x in cs if x['name'] == name_), {'channel': '微信'})
-            add_phone_task(store, uid, {'to': name_, 'channel': c['channel'], 'text': f'我是伊芙。刚才{who}的报警是误报，ta 没事了，别担心。'})
+        targets = [next((x for x in cs if x['name'] == n), {'name': n, 'channel': '微信'}) for n in last['to']]
+        _sos_send(store, uid, targets, 'cancel', who, '', f'我是伊芙。刚才{who}的报警是误报，ta 没事了，别担心。', add_phone_task)
         store.set_kv(uid, 'sos', None)
         store.log_action(uid, '紧急求助取消（误报）：已告诉联系人没事了')
         return '已经告诉他们没事了'
     raise ToolError(f'不认识的工具 {name}')
+
+
+def _sos_send(store, uid, contacts, kind, who, place, text, add_phone_task):
+    """紧急求助发给每个联系人：有手机号又配了短信服务 → 服务器直接发短信（不靠主人的手机）；
+    选的是微信、或者服务器短信没发成 → 再交给主人的手机发（微信 / 短信）。返回一句说明发给了谁、怎么发的"""
+    done = []
+    for c in contacts:
+        how = []
+        server_ok = False
+        if c.get('phone') and sms.available():
+            server_ok, detail = sms.send(c['phone'], kind, who, place)
+            if server_ok:
+                how.append('短信')
+            else:
+                store.log_error('sos_sms', f'紧急求助短信没发成（{c["name"]}）', detail, uid=uid)
+        if c['channel'] == '微信' or not server_ok:
+            add_phone_task(store, uid, {'to': c['name'], 'channel': c['channel'], 'text': text})
+            how.append(f'手机发{c["channel"]}')
+        done.append(f'{c["name"]}（{"、".join(how)}）')
+    return '、'.join(done)
 
 
 def on_location(store, uid, lat, lon, coord='wgs84'):

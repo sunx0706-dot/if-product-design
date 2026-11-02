@@ -11,12 +11,12 @@ import time
 import traceback
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from . import faces as _faces
 from . import integrations as integ
-from . import diary, music, outdoor, voiceprint
+from . import diary, music, outdoor, sms, voiceprint
 from . import tools
 from .agent import Agent, split_face
 from .config import Settings
@@ -126,6 +126,8 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
         music.configure(settings)
     if not outdoor.MAP['provider']:
         outdoor.configure(settings)
+    if not sms.available():
+        sms.configure(settings)
     app = FastAPI(title='伊芙大脑')
     limiter = RateLimiter(settings.rate_per_min)
 
@@ -373,6 +375,11 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
         user_or_404(uid)
         return store.kv(uid, 'emergency_contacts', [])
 
+    @app.get('/v1/users/{uid}/sms_status', dependencies=[Depends(user_auth)])
+    def sms_status(uid: str):
+        user_or_404(uid)
+        return {'server_sms': sms.available(), 'provider': sms.CFG['provider']}
+
     @app.put('/v1/users/{uid}/emergency_contacts', dependencies=[Depends(user_auth)])
     def emergency_put(uid: str, body: list[dict]):
         user_or_404(uid)
@@ -380,7 +387,13 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
         for c in body[:10]:
             name = str(c.get('name', '')).strip()[:40]
             if name and name not in [x['name'] for x in out]:
-                out.append({'name': name, 'channel': '短信' if c.get('channel') == '短信' else '微信'})
+                item = {'name': name, 'channel': '短信' if c.get('channel') == '短信' else '微信'}
+                if c.get('phone'):
+                    phone = sms.valid_phone(str(c['phone']))
+                    if not phone:
+                        raise HTTPException(400, f'{name}的手机号不对：中国大陆 11 位，国外的要带 +')
+                    item['phone'] = phone
+                out.append(item)
         store.set_kv(uid, 'emergency_contacts', out)
         return out
 
