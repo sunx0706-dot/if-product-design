@@ -143,6 +143,16 @@ def check(style, tris):
             '盖到光圈': covers_ring, '盖到麦克风孔': mic, '每层几块': pieces}
 
 
+def matrix_face(name):
+    """从挂坠固件的数据（firmware/pendant/pendant_data.h）读出点阵每颗灯的位置和这个表情的亮度"""
+    import re
+    h = (ROOT / 'firmware' / 'pendant' / 'pendant_data.h').read_text(encoding='utf-8')
+    cr = [tuple(map(int, m)) for m in re.findall(r'\{(\d+), (\d+)\}', h.split('PD_MATRIX_CR')[1].split(';')[0])]
+    m = re.search(r'\{"' + name + r'", \{[\d, ]+\}, \{([\d,]+)\}\}', h)
+    cells = list(map(int, m.group(1).split(',')))
+    return [((c, r), cells[r * 17 + c] / 255) for c, r in cr]
+
+
 def render(styles, path):
     """效果图：正面看 + 斜着看，每种一列"""
     import matplotlib
@@ -170,8 +180,11 @@ def render(styles, path):
             a = math.radians(15 + 15 * k)
             ax.add_patch(Circle((15.4 * math.cos(a), 15.4 * math.sin(a)), 0.45, fc='#56DEFF', zorder=4))
         ax.add_patch(Circle((0, 0), 14.06, fc='#0A0A0C', zorder=5))                     # 黑色圆顶
-        for x in (-3.2, 3.2):
-            ax.add_patch(plt.Rectangle((x - 1.6, -1.0), 3.2, 3.0, fc='#56DEFF', zorder=6, joinstyle='round'))
+        # 圆顶后面的 17×17 点阵（1.6 mm 一颗，和真机一样）：画平静的眼睛，没亮的灯是暗点
+        for (c, r), v in matrix_face('calm'):
+            x, y = (c - 8) * 1.6, (8 - r) * 1.6
+            col = (0x56 / 255 * v + 0.07 * (1 - v), 0xDE / 255 * v + 0.07 * (1 - v), 0xFF / 255 * v + 0.08 * (1 - v))
+            ax.add_patch(Circle((x, y), 0.55, fc=col, zorder=6))
         ax.set_xlim(-28, 28)
         ax.set_ylim(-26, 30)
         ax.set_aspect('equal')
