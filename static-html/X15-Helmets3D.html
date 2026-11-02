@@ -30,7 +30,7 @@ h1 { margin: 0; font-size: clamp(22px, 3.4vw, 32px); text-wrap: balance; }
 
 <div class="wrap">
   <h1>伊芙的头盔 · 3D 预览</h1>
-  <p class="lead">27 款都是<b>一整块</b>、<b>左右对称</b>，按 Ø160 球的真实尺寸做的 3D 打印文件。拖动转着看，双指 / 滚轮放大。正面的窗口和下沿一样大，脸上的灯一颗不挡；装饰不低于下沿，转身碰不到碗沿。</p>
+  <p class="lead">27 款都是<b>一个光滑的整体</b>（耳朵、角、帽顶都是从壳上长出来的鼓包）、<b>左右对称</b>，靠配色出角色，按 Ø160 球的真实尺寸做的 3D 打印文件。拖动转着看，双指 / 滚轮放大。正面的窗口和下沿一样大，脸上的灯一颗不挡；装饰不低于下沿，转身碰不到碗沿。</p>
   <div class="main">
     <div class="list" id="list"></div>
     <div>
@@ -88,6 +88,7 @@ h1 { margin: 0; font-size: clamp(22px, 3.4vw, 32px); text-wrap: balance; }
   function geom(part) {
     const v = b64(part.v, Int16Array), t = b64(part.t, Uint32Array);
     const nv = v.length / 3, nt = t.length / 3;
+    const cc = b64(part.c, Uint8Array), col = new Float32Array(nt * 9);
     const fn = new Float32Array(nt * 3), pos = new Float32Array(nt * 9), nor = new Float32Array(nt * 9);
     const adj = Array.from({ length: nv }, () => []);
     for (let f = 0; f < nt; f++) {
@@ -112,11 +113,13 @@ h1 { margin: 0; font-size: clamp(22px, 3.4vw, 32px); text-wrap: balance; }
         const l = Math.hypot(sx, sy, sz) || 1, o = f * 9 + k * 3;
         pos[o] = v[vi * 3] * .02; pos[o + 1] = v[vi * 3 + 1] * .02; pos[o + 2] = v[vi * 3 + 2] * .02;
         nor[o] = sx / l; nor[o + 1] = sy / l; nor[o + 2] = sz / l;
+        col[o] = cc[vi * 3] / 255; col[o + 1] = cc[vi * 3 + 1] / 255; col[o + 2] = cc[vi * 3 + 2] / 255;
       }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   }
 
@@ -135,10 +138,9 @@ h1 { margin: 0; font-size: clamp(22px, 3.4vw, 32px); text-wrap: balance; }
     if (!data) { data = await (await fetch(`helmets3d/${key}.json`)).json(); cache[key] = data; }
     if (my !== token) return;
     helmet.clear();
-    for (const p of data.parts) {
-      if (!p.geo) p.geo = geom(p);
-      helmet.add(new THREE.Mesh(p.geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(p.c), roughness: 0.62, metalness: 0 })));
-    }
+    data.geo = data.geo || geom(data);
+    helmet.add(new THREE.Mesh(data.geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 })));   // 哑光软触感，和亮面陶瓷底座分开
+
     loading.hidden = true;
   }
 

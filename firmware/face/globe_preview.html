@@ -719,10 +719,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     occl.renderOrder = -1; spinG.add(occl);                             // 球挡住头盔背面那半边
     return (HELM.gl = { T, renderer, scene, cam, viewX, viewY, spinG, model, size: 0 });
   }
-  // 软胶公仔那种质感：雾面底子 + 一层很薄的清漆（柔和的高光），浮雕小件稍微亮一点
-  function helmMaterial(T, hex, small) {
-    const c = new T.Color(hex).convertSRGBToLinear();
-    return new T.MeshPhysicalMaterial({ color: c, roughness: small ? 0.42 : 0.55, metalness: 0, clearcoat: small ? 0.6 : 0.35, clearcoatRoughness: 0.35, envMapIntensity: 0.9 });
+  // 头盔：哑光软触感（像绒面 / 软胶），不反光——和白色亮面陶瓷的底座一眼分得开
+  function helmMaterial(T) {
+    return new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, clearcoat: 0, sheen: new T.Color(0.32, 0.31, 0.3), envMapIntensity: 0.55 });
   }
   HELM.draw = (ctx, W, R, cx, cy, yaw, pitch, spin) => {
     const g = helmGL(), data = HELM.cache[HELM.key];
@@ -735,10 +734,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     renderer.render(g.scene, cam);
     ctx.drawImage(renderer.domElement, 0, 0, W, W);
   };
-  function helmGeom(T, part) {                                          // 顶点 int16（×0.02 mm）、三角形 uint32；法线按 35° 折角
+  function helmGeom(T, part) {                                          // 顶点 int16（×0.02 mm）、三角形 uint32、每个顶点的颜色；法线按 35° 折角
     const dec = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
     const v = dec(part.v, Int16Array), t = dec(part.t, Uint32Array), nv = v.length / 3, nt = t.length / 3;
-    const fn = new Float32Array(nt * 3), P = new Float32Array(nt * 9), Nn = new Float32Array(nt * 9), adj = Array.from({ length: nv }, () => []);
+    const cc = dec(part.c, Uint8Array), lin = x => Math.pow(x / 255, 2.2);              // 颜色 sRGB → 线性
+    const fn = new Float32Array(nt * 3), P = new Float32Array(nt * 9), Nn = new Float32Array(nt * 9), Cc = new Float32Array(nt * 9), adj = Array.from({ length: nv }, () => []);
     for (let f = 0; f < nt; f++) {
       const a = t[f * 3] * 3, b = t[f * 3 + 1] * 3, c = t[f * 3 + 2] * 3;
       const ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2], wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];
@@ -754,10 +754,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         const l = Math.hypot(sx, sy, sz) || 1, o = f * 9 + k * 3;
         P[o] = v[vi * 3] * .02; P[o + 1] = v[vi * 3 + 1] * .02; P[o + 2] = v[vi * 3 + 2] * .02;
         Nn[o] = sx / l; Nn[o + 1] = sy / l; Nn[o + 2] = sz / l;
+        Cc[o] = lin(cc[vi * 3]); Cc[o + 1] = lin(cc[vi * 3 + 1]); Cc[o + 2] = lin(cc[vi * 3 + 2]);
       }
     }
     const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(Nn, 3));
+    geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(Nn, 3)); geo.setAttribute('color', new T.BufferAttribute(Cc, 3));
     return geo;
   }
   const helmBox = document.getElementById('helm'), helmNote = document.getElementById('helm-note');
@@ -774,13 +775,12 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       const g = helmGL();
       if (!g) { helmNote.textContent = '这个浏览器画不了 3D（没有 WebGL）'; return; }
       g.model.clear();
-      for (const part of HELM.cache[key].parts) {
-        part.geo = part.geo || helmGeom(g.T, part);
-        g.model.add(new g.T.Mesh(part.geo, helmMaterial(g.T, part.c, part.geo.attributes.position.count < 4000)));
-      }
+      const d = HELM.cache[key];
+      d.geo = d.geo || helmGeom(g.T, d);
+      g.model.add(new g.T.Mesh(d.geo, helmMaterial(g.T)));
       HELM.key = key;
       HELM.fit = Math.min(1, 0.87 / (0.45 + 0.4 * info.top / 80), 0.48 / (0.4 * info.half_w / 80));   // 按这一款最高、最宽处（毫米）缩放，不出画面
-      helmNote.textContent = `${info.name}：约 ${info.grams} g（光固化树脂），${info.size[0]}×${info.size[1]}×${info.size[2]} mm。拖动大球转着看；颜色是上色建议，花纹是凸起的浮雕。`;
+      helmNote.textContent = `${info.name}：约 ${info.grams} g（光固化树脂），${info.size[0]}×${info.size[1]}×${info.size[2]} mm。拖动大球转着看；一整块打印，颜色是上色建议（也可以多色打印）。`;
     } else {
       helmNote.textContent = HELM_NOTE;
     }
