@@ -545,6 +545,22 @@ def clean(m):
     return M.Manifold.batch_boolean(bodies, M.OpType.Add) if len(bodies) > 1 else bodies[0]
 
 
+def refine(col):
+    """配色统一调一遍（2026-11：原来的颜色太艳、太「塑料」）：饱和度降一成半、往暖奶油色靠一点，
+    像软胶公仔那种雾面的高级感；纯白变成象牙白；深色（描边、黑耳朵）不动"""
+    import colorsys
+    r, g, b = (int(col[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    h, l, sat = colorsys.rgb_to_hls(r, g, b)
+    if l < 0.22:
+        return col
+    sat *= 0.85
+    l = l * 0.93 + 0.03
+    r, g, b = colorsys.hls_to_rgb(h, l, sat)
+    cream = (0.953, 0.925, 0.871)
+    r, g, b = (v * 0.92 + c * 0.08 for v, c in zip((r, g, b), cream))
+    return '#%02X%02X%02X' % tuple(round(min(1, max(0, v)) * 255) for v in (r, g, b))
+
+
 def finish(parts, voids=()):
     """每块：不进球里、不进窗口、不低于下沿高度、左右对称；同色合在一起。返回 [(颜色, 实体)] 和合起来的整块"""
     by = {}
@@ -558,7 +574,7 @@ def finish(parts, voids=()):
         if voids:
             m = m - M.Manifold.batch_boolean(list(voids), M.OpType.Add)
         if m.volume() > 1:
-            by.setdefault(col, []).append(m)
+            by.setdefault(refine(col), []).append(m)
     out = [(c, symmetric(M.Manifold.batch_boolean(ms, M.OpType.Add))) for c, ms in by.items()]
     out = [(c, clean(m)) for c, m in out if m.volume() > 1]
     whole = clean(M.Manifold.batch_boolean([m for _, m in out], M.OpType.Add))

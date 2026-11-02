@@ -66,6 +66,7 @@ extern "C" {
 #define GLOBE_HELMET_WIN_TOP 58.0f    /* 窗口上沿（极角，度）：2026-11 改小，只露出眼睛这一条（第 16–25 圈；眼睛在第 17–25 圈） */
 #define GLOBE_HELMET_EDGE 97.5f       /* 头盔下沿（极角，度）：第 25 圈还在窗口里 */
 #define GLOBE_ACC_MARGIN 1.5f         /* 边上被盖住一半的灯也算盖住 */
+#define GLOBE_HELMET_OVERLAP 4.0f     /* 戴头盔时，窗口和裙边往头盔下面多亮一圈（约一颗灯）：头盔边上不露黑缝，戴歪一点也不怕 */
 /* 戴着头盔放歌时，脸的整个窗口都是封面（2026-11 定：不放歌词）；没有封面时窗口里是跳动的柱子。 */
 #define GLOBE_BAND_DEG 46.0f
 #define GLOBE_BAND_HALF_W 0.12f       /* 发箍半宽（单位球上的 |z|，约 ±7°） */

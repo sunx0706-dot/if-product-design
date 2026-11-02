@@ -679,8 +679,9 @@ uint32_t globe_power_mw(const uint8_t out[GLOBE_TOTAL * 3]) {
 /* 一颗灯在头盔的哪里：返回 1 = 窗口里（u, v 是窗口里的位置 0–1），2 = 裙边（下沿下面），0 = 被盖住 */
 static int helmet_where(const globe_led_info_t *L, float *u, float *v) {
     float az = atan2f(L->x, L->z) / DEG;
-    if (L->polar >= GLOBE_HELMET_EDGE + GLOBE_ACC_MARGIN) return 2;
-    if (fabsf(az) <= GLOBE_HELMET_WIN_AZ - GLOBE_ACC_MARGIN && L->polar >= GLOBE_HELMET_WIN_TOP + GLOBE_ACC_MARGIN &&
+    if (L->polar >= GLOBE_HELMET_EDGE - GLOBE_HELMET_OVERLAP &&
+        !(fabsf(az) <= GLOBE_HELMET_WIN_AZ + GLOBE_HELMET_OVERLAP && L->polar < GLOBE_HELMET_EDGE + GLOBE_ACC_MARGIN)) return 2;
+    if (fabsf(az) <= GLOBE_HELMET_WIN_AZ + GLOBE_HELMET_OVERLAP && L->polar >= GLOBE_HELMET_WIN_TOP - GLOBE_HELMET_OVERLAP &&
         L->polar < GLOBE_HELMET_EDGE + GLOBE_ACC_MARGIN) {
         if (u) *u = (az + GLOBE_HELMET_WIN_AZ) / (2 * GLOBE_HELMET_WIN_AZ);
         if (v) *v = (L->polar - GLOBE_HELMET_WIN_TOP) / (GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP);

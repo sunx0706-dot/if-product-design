@@ -688,32 +688,47 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   for (let k = 0; k < N; k++) {                                         // 戴头盔时哪些灯露着：脸的窗口 + 下沿下面一圈（globe.h 的 GLOBE_HELMET_*）
     const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2];
     const pol = Math.acos(Math.max(-1, Math.min(1, y))) * 180 / Math.PI, az = Math.atan2(x, z) * 180 / Math.PI;
-    HELM.mask[k] = pol >= 97.5 + 1.5 || (Math.abs(az) <= 50 - 1.5 && pol >= 58 + 1.5) ? 1 : 0;
+    HELM.mask[k] = pol >= 97.5 - 4 || (Math.abs(az) <= 50 + 4 && pol >= 58 - 4) ? 1 : 0;   // 往头盔下面多亮一圈（GLOBE_HELMET_OVERLAP）
   }
   function helmGL() {
     if (HELM.gl || !window.THREE) return HELM.gl;
     const T = window.THREE;
+    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.outputEncoding = T.sRGBEncoding;                            // 颜色按 sRGB 出，加电影感的色调映射：亮部不发白、暗部有层次
+    renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+    renderer.physicallyCorrectLights = true;
+    // 反射用的「摄影棚」：上亮下暗的一圈渐变 + 左上一大块柔光箱 + 右边一条细长灯，雾面软胶上会映出柔和的高光
+    const studio = new T.Scene();
+    const dome = new T.SphereGeometry(10, 48, 24), col = [], pa = dome.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const y = pa.getY(i) / 10, v = 0.32 + 0.5 * Math.max(0, y) + 0.12 * (1 + Math.min(0, y)); col.push(v, v * 0.985, v * 0.96); }
+    dome.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    studio.add(new T.Mesh(dome, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
+    const box = (w, h, x, y, z, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k, k * 0.97), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m); };
+    box(7, 5, -5, 6, 5, 6); box(1.2, 8, 8, 1, 2, 4); box(6, 2, 0, -2, -8, 1.5);
+    const env = new T.PMREMGenerator(renderer).fromScene(studio, 0.02).texture;
     const scene = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
+    scene.environment = env;
     cam.position.set(0, 0, 10);
-    scene.add(new T.HemisphereLight(0xffffff, 0x8a8f99, 0.8));
-    const key = new T.DirectionalLight(0xffffff, 0.7); key.position.set(-0.4, 0.8, 1); scene.add(key);
+    const key = new T.DirectionalLight(0xfff4e6, 2.2); key.position.set(-0.5, 0.9, 0.8); scene.add(key);
+    const fill = new T.DirectionalLight(0xe6f0ff, 0.6); fill.position.set(0.8, 0.2, 0.6); scene.add(fill);
+    scene.add(new T.HemisphereLight(0xffffff, 0x6b6660, 0.5));
     const viewX = new T.Group(), viewY = new T.Group(), spinG = new T.Group(), model = new T.Group();
     scene.add(viewX); viewX.add(viewY); viewY.add(spinG); spinG.add(model);
     model.scale.setScalar(1 / 80);                                      // 模型按毫米（球半径 80），这里球半径 = 1
     const occl = new T.Mesh(new T.SphereGeometry(0.999, 64, 48), new T.MeshBasicMaterial({ colorWrite: false }));
     occl.renderOrder = -1; spinG.add(occl);                             // 球挡住头盔背面那半边
-    return (HELM.gl = { T, renderers: {}, scene, cam, viewX, viewY, spinG, model });
+    return (HELM.gl = { T, renderer, scene, cam, viewX, viewY, spinG, model, size: 0 });
+  }
+  // 软胶公仔那种质感：雾面底子 + 一层很薄的清漆（柔和的高光），浮雕小件稍微亮一点
+  function helmMaterial(T, hex, small) {
+    const c = new T.Color(hex).convertSRGBToLinear();
+    return new T.MeshPhysicalMaterial({ color: c, roughness: small ? 0.42 : 0.55, metalness: 0, clearcoat: small ? 0.6 : 0.35, clearcoatRoughness: 0.35, envMapIntensity: 0.9 });
   }
   HELM.draw = (ctx, W, R, cx, cy, yaw, pitch, spin) => {
     const g = helmGL(), data = HELM.cache[HELM.key];
     if (!g || !data) return;
-    const cam = g.cam;
-    let renderer = g.renderers[W];                                      // 大球、右下角小球各用一个（不用每帧改大小）
-    if (!renderer) {
-      if (Object.keys(g.renderers).length > 3) { Object.values(g.renderers).forEach(r => r.dispose()); g.renderers = {}; }
-      renderer = g.renderers[W] = new g.T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-      renderer.setSize(W, W, false);
-    }
+    const { renderer, cam } = g;
+    if (W > g.size) { g.size = W; renderer.setSize(W, W, false); }      // 只用一块：按最大的画，小球直接缩小贴上去（位置都按 W 的比例）
     cam.left = -cx / R; cam.right = (W - cx) / R; cam.top = cy / R; cam.bottom = -(W - cy) / R; cam.updateProjectionMatrix();
     const D = Math.PI / 180;
     g.viewX.rotation.x = -pitch * D; g.viewY.rotation.y = -yaw * D; g.spinG.rotation.y = spin * D;
@@ -761,7 +776,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       g.model.clear();
       for (const part of HELM.cache[key].parts) {
         part.geo = part.geo || helmGeom(g.T, part);
-        g.model.add(new g.T.Mesh(part.geo, new g.T.MeshStandardMaterial({ color: new g.T.Color(part.c), roughness: 0.62 })));
+        g.model.add(new g.T.Mesh(part.geo, helmMaterial(g.T, part.c, part.geo.attributes.position.count < 4000)));
       }
       HELM.key = key;
       HELM.fit = Math.min(1, 0.87 / (0.45 + 0.4 * info.top / 80), 0.48 / (0.4 * info.half_w / 80));   // 按这一款最高、最宽处（毫米）缩放，不出画面
