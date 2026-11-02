@@ -114,6 +114,140 @@ def ears(style):
     return tris
 
 
+# ---------- 头盔（2026-11）：比发箍盖得多，前面开一个大口子露出脸 ----------
+# 前面（左右 ±50° 以内）只盖到球顶往下 16°：眼睛、表情（从 34° 开始）、「画给你看」（从 18° 开始）、摄像头都露着；
+# 两边和后面盖到 72°（碗沿在 100°，转身碰不到）。头盔吸在球上，跟着球一起转。边上一圈卷边加厚。磁铁 4 片：顶上、后面、左右。
+HELMETS = {'astronaut': '宇航员', 'hardhat': '安全帽', 'cathelmet': '猫耳头盔'}
+HELMET_COLORS = {'astronaut': '#F4F5F7', 'hardhat': '#FFC233', 'cathelmet': '#F3C9C2'}
+FRONT_DEG, BACK_DEG, HT = 16.0, 72.0, 1.6
+
+
+def theta_max(az):
+    """头盔下沿在这个方位（度，0 = 正前方）离球顶多少度"""
+    a = abs((az + 180) % 360 - 180)
+    t = min(1.0, max(0.0, (a - 50) / 32))          # 眼睛最外边在左右约 41°、画面那块约 40°：从 50° 开始往下包，82° 以外包到底
+    t = t * t * (3 - 2 * t)
+    return FRONT_DEG + (BACK_DEG - FRONT_DEG) * t
+
+
+def sph(r, az_deg, pol_deg):
+    a, p = math.radians(az_deg), math.radians(pol_deg)
+    return (r * math.sin(p) * math.sin(a), r * math.cos(p), r * math.sin(p) * math.cos(a))
+
+
+def shell(r_in, r_out, f0=0.0, f1=1.0, n_az=144, n_t=20):
+    """球面上的一片壳：每个方位从极角 f0·θmax 到 f1·θmax，厚度 r_in–r_out。f0 = 0 时从球顶开始（顶上收成一点）"""
+    tris = []
+    azs = [360 * i / n_az for i in range(n_az + 1)]
+    ts = [f0 + (f1 - f0) * j / n_t for j in range(n_t + 1)]
+    P = lambda r, az, t: sph(r, az, t * theta_max(az))
+    for i in range(n_az):
+        a, b = azs[i], azs[i + 1]
+        for j in range(n_t):
+            u, v = ts[j], ts[j + 1]
+            quad(tris, P(r_out, a, u), P(r_out, a, v), P(r_out, b, v), P(r_out, b, u))
+            quad(tris, P(r_in, a, u), P(r_in, b, u), P(r_in, b, v), P(r_in, a, v))
+        quad(tris, P(r_in, a, f1), P(r_in, b, f1), P(r_out, b, f1), P(r_out, a, f1))          # 下沿
+        if f0 > 0:
+            quad(tris, P(r_in, a, f0), P(r_out, a, f0), P(r_out, b, f0), P(r_in, b, f0))      # 上沿（卷边那一圈的上边）
+    return [t for t in tris if len({t[0], t[1], t[2]}) == 3]
+
+
+def stalk(az, pol, r0, length, rad, n=16):
+    """从球面往外伸的小圆柱（天线、耳机那样的东西）：方位 az、极角 pol 处，沿法向"""
+    d = np.array(sph(1, az, pol))
+    e1 = np.cross(d, [0, 1, 0]) if abs(d[1]) < 0.9 else np.cross(d, [1, 0, 0])
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(d, e1)
+    ring = lambda r_: [tuple(d * r_ + rad * (math.cos(2 * math.pi * k / n) * e1 + math.sin(2 * math.pi * k / n) * e2)) for k in range(n)]
+    lo, hi = ring(r0), ring(r0 + length)
+    tris = []
+    for k in range(n):
+        quad(tris, lo[k], lo[(k + 1) % n], hi[(k + 1) % n], hi[k])
+    c0, c1 = tuple(d * r0), tuple(d * (r0 + length))
+    for k in range(n):
+        tris.append((c0, lo[(k + 1) % n], lo[k]))
+        tris.append((c1, hi[k], hi[(k + 1) % n]))
+    return tris
+
+
+def ball(center, rad, n=12):
+    c = np.array(center)
+    tris = []
+    pts = [[tuple(c + rad * np.array([math.sin(math.pi * i / n) * math.cos(2 * math.pi * k / n), math.cos(math.pi * i / n),
+                                      math.sin(math.pi * i / n) * math.sin(2 * math.pi * k / n)])) for k in range(2 * n)] for i in range(n + 1)]
+    for i in range(n):
+        for k in range(2 * n):
+            a, b, c2, d = pts[i][k], pts[i][(k + 1) % (2 * n)], pts[i + 1][(k + 1) % (2 * n)], pts[i + 1][k]
+            for t in ((a, d, c2), (a, c2, b)):
+                if len(set(t)) == 3:
+                    tris.append(t)
+    return tris
+
+
+def brim(az0=-62, az1=62, length=13.0, n=48):
+    """安全帽的帽檐：从前面下沿往外伸出去、稍微往下压一点的一片"""
+    ri = R_SHELL + GAP
+    tris = []
+    def P(az, s, up):
+        base = np.array(sph(ri + HT * 0.5, az, theta_max(az)))
+        out = np.array([math.sin(math.radians(az)), -0.25, math.cos(math.radians(az))])
+        out /= np.linalg.norm(out)
+        return tuple(base + s * length * out + np.array([0, up, 0]))
+    azs = [az0 + (az1 - az0) * i / n for i in range(n + 1)]
+    for i in range(n):
+        a, b = azs[i], azs[i + 1]
+        quad(tris, P(a, 0, 0.8), P(b, 0, 0.8), P(b, 1, 0.8), P(a, 1, 0.8))
+        quad(tris, P(a, 0, -0.8), P(a, 1, -0.8), P(b, 1, -0.8), P(b, 0, -0.8))
+        quad(tris, P(a, 1, -0.8), P(a, 1, 0.8), P(b, 1, 0.8), P(b, 1, -0.8))
+        quad(tris, P(a, 0, -0.8), P(b, 0, -0.8), P(b, 0, 0.8), P(a, 0, 0.8))
+    for az, sgn in ((az0, 1), (az1, -1)):
+        q = [P(az, 0, -0.8), P(az, 1, -0.8), P(az, 1, 0.8), P(az, 0, 0.8)]
+        quad(tris, *(q if sgn > 0 else q[::-1]))
+    return tris
+
+
+def helmet(style):
+    ri, ro = R_SHELL + GAP, R_SHELL + GAP + HT
+    tris = shell(ri, ro) + shell(ro - 0.2, ro + 1.4, 0.86, 1.0, n_t=4)          # 壳 + 下沿一圈卷边
+    if style == 'astronaut':
+        for side in (-1, 1):                                                       # 两边圆圆的「通讯器」
+            tris += stalk(side * 90, 50, ro - 0.3, 3.5, 9.0, 32)
+        tris += stalk(150, 24, ro - 0.3, 16.0, 1.2)                                # 天线
+        tris += ball(np.array(sph(ro + 17.5, 150, 24)), 3.0)
+    elif style == 'hardhat':
+        tris += brim()
+        tris += stalk(0, 1, ro - 0.3, 2.2, 5.0, 24)                                # 顶上一个小圆钮
+        for k in range(-1, 2):                                                     # 三道竖筋（从前往后）
+            tris += rib(k * 14)
+    elif style == 'cathelmet':
+        tris += ears('cat')
+    return tris
+
+
+def rib(az, w=4.0, h=1.6, n=60):
+    """沿经线的一道筋：从方位 az 那边的下沿翻过球顶，到对面（az + 180）的下沿"""
+    ro = R_SHELL + GAP + HT
+    f, b = theta_max(az) * 0.95, theta_max(az + 180) * 0.95
+    def P(u, side, r):                       # u：−1 = 前面下沿，0 = 球顶，1 = 后面下沿
+        aa, pol = (az, -u * f) if u < 0 else (az + 180, u * b)
+        base = np.array(sph(r, aa, pol))
+        e = np.array([math.cos(math.radians(az)), 0, -math.sin(math.radians(az))])   # 和这条经线垂直的水平方向
+        return tuple(base + side * w / 2 * e)
+    us = [-1 + 2 * i / n for i in range(n + 1)]
+    tris = []
+    for i in range(n):
+        a, c = us[i], us[i + 1]
+        quad(tris, P(a, -1, ro + h), P(c, -1, ro + h), P(c, 1, ro + h), P(a, 1, ro + h))
+        quad(tris, P(a, -1, ro - 0.3), P(a, 1, ro - 0.3), P(c, 1, ro - 0.3), P(c, -1, ro - 0.3))
+        quad(tris, P(a, -1, ro - 0.3), P(c, -1, ro - 0.3), P(c, -1, ro + h), P(a, -1, ro + h))
+        quad(tris, P(a, 1, ro - 0.3), P(a, 1, ro + h), P(c, 1, ro + h), P(c, 1, ro - 0.3))
+    for u, sg in ((-1, 1), (1, -1)):
+        q = [P(u, -1, ro - 0.3), P(u, -1, ro + h), P(u, 1, ro + h), P(u, 1, ro - 0.3)]
+        quad(tris, *(q if sg > 0 else q[::-1]))
+    return tris
+
+
 def solid(style):
     return band() + ears(style)
 
@@ -128,11 +262,12 @@ def raster(W, H, cam, light):
     img = np.zeros((H, W, 3), np.float32)
     zb = np.full((H, W), -1e9, np.float32)
     scale, ox, oy = cam['scale'], W / 2, cam['cy']
-    pitch = math.radians(cam['pitch'])
-    cp, sp = math.cos(pitch), math.sin(pitch)
+    pitch, yaw = math.radians(cam['pitch']), math.radians(cam.get('yaw', 0))
+    cp, sp, cy_, sy_ = math.cos(pitch), math.sin(pitch), math.cos(yaw), math.sin(yaw)
 
-    def view(p):                       # 世界 → 相机（绕 x 轴转一点，从上往下看）
-        x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    def view(p):                       # 世界 → 相机（先绕竖轴转 yaw，再绕 x 轴转一点，从上往下看）
+        x0, y, z0 = p[..., 0], p[..., 1], p[..., 2]
+        x, z = x0 * cy_ - z0 * sy_, x0 * sy_ + z0 * cy_
         return np.stack([x, y * cp - z * sp, y * sp + z * cp], -1)
 
     def tri_list(tris, color, gloss=0.25):
@@ -234,12 +369,12 @@ def hexrgb(h):
     return [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
 
 
-def render_set(style, W=520, H=600):
-    cam = {'scale': 2.3, 'cy': 300, 'pitch': 10}
+def render_set(style, W=520, H=600, mesh=None, color=None, yaw=0):
+    cam = {'scale': 2.3, 'cy': 300, 'pitch': 10, 'yaw': yaw}
     light = (-0.5, 0.8, 0.9)
     img, zb, tri_list, sphere = raster(W, H, cam, light)
     tri_list(base_mesh(), [0.93, 0.925, 0.91], gloss=0.15)
-    tri_list(solid(style), hexrgb(COLORS[style]), gloss=0.3)
+    tri_list(mesh if mesh is not None else solid(style), hexrgb(color or COLORS[style]), gloss=0.3)
     sphere(R_SHELL, [(-24.4, 79, 9, 7), (24.4, 79, 9, 7)])
     bg = np.linspace(0.92, 0.85, H)[:, None, None] * np.ones((H, W, 3))
     empty = zb < -1e8
@@ -281,6 +416,18 @@ def main():
     tmp.unlink()
     (ROOT / 'renders').mkdir(exist_ok=True)
     sheet.save(ROOT / 'renders' / 'skins_sets.png')
+    # 头盔：每款正面 + 斜着看
+    hs = Image.new('RGB', (W * len(HELMETS), 600 * 2), (236, 238, 241))
+    for k, (st, name) in enumerate(HELMETS.items()):
+        m = helmet(st)
+        write_stl(OUT / f'球头盔-{name}.stl', m)
+        shell_only = shell(R_SHELL + GAP, R_SHELL + GAP + HT)
+        v = abs(sum(np.dot(a, np.cross(b, c)) / 6 for a, b, c in (tuple(map(np.array, t)) for t in shell_only)))
+        print(name, f'壳约 {v * 1.15 / 1000:.0f} g（树脂，不算装饰）', len(m), '个三角形')
+        hs.paste(render_set(st, mesh=m, color=HELMET_COLORS[st]), (k * W, 0))
+        hs.paste(render_set(st, mesh=m, color=HELMET_COLORS[st], yaw=-35), (k * W, 600))
+        ImageDraw.Draw(hs).text((k * W + 24, 20), name, fill=(40, 44, 52), font=font)
+    hs.save(ROOT / 'renders' / 'helmets.png')
 
 
 if __name__ == '__main__':
