@@ -90,6 +90,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 .card .live button { padding: 5px 10px; font-size: 0.9rem; }
 .card button:disabled { opacity: 0.4; cursor: default; }
 .say { min-height: 3.2em; }
+/* 灯珠加密对比（tools/build_density.py）：嵌在这页里时不要自己的外边距 */
+/*DENSITY_CSS*/
+.density .dc-wrap { padding: 0; max-width: none; }
+.density .dc-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.density .dc-cell { padding: 10px; }
 </style>
 
 <div class="wrap">
@@ -216,6 +221,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         </div>
       </div>
     </div>
+  </section>
+  <section class="play density" aria-label="灯珠加密对比">
+<!--DENSITY_HTML-->
   </section>
   <section class="library" aria-labelledby="lib-h">
     <div class="lib-head">
@@ -1747,3 +1755,4 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   requestAnimationFrame(loop);
 })();
 </script>
+<script>/*DENSITY_JS*/</script>

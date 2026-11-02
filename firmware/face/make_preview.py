@@ -21,6 +21,10 @@ mini = {n: {'color': mini_faces.color(n), 'cells': [[c, r, round(v, 2)] for (c, 
         for n in mini_faces.FACES}
 page = page.replace('/*MINI_DATA*/', json.dumps(mini, separators=(',', ':')))
 page = page.replace('/*FACE_EMOJI*/', json.dumps(faces.EMOJI, ensure_ascii=False))
+# 灯珠加密对比（4 种密度并排，tools/build_density.py）
+import build_density  # noqa: E402
+css, body, js = build_density.parts()
+page = page.replace('/*DENSITY_CSS*/', css).replace('<!--DENSITY_HTML-->', body).replace('/*DENSITY_JS*/', js)
 (HERE / 'preview' / 'globe_body.html').write_text(page, encoding='utf-8')          # 不带外壳（发布成网页用）
 (HERE / 'preview' / 'globe.html').write_text(
     '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'

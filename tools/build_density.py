@@ -16,57 +16,50 @@ SCENES = {k: pixels.build({'preset': k, 'seconds': s})[0].hex() for k, s in
           (('hourglass', 60), ('countdown', 90), ('rain', 60), ('fireworks', 60), ('heart', 60), ('aquarium', 60))}
 FONT = {ch: list(g) for ch, g in zip(pixels.FONT_CH, pixels.FONT)}
 
-PAGE = r'''<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>灯珠密度对比</title>
-<style>
-:root { --bg: #0B0E14; --card: #141821; --line: #262C38; --text: #EEF1F6; --sub: #9AA4B5; --eye: #56DEFF; --amber: #FFC233; }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans SC', system-ui, sans-serif; }
-.wrap { max-width: 1500px; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-left, 0px)) 40px max(16px, env(safe-area-inset-right, 0px)); }
-h1 { margin: 0 0 6px; font-size: clamp(24px, 4vw, 36px); font-weight: 400; text-wrap: balance; }
-.lead { color: var(--sub); font-size: 15px; line-height: 1.7; max-width: 70ch; margin: 0 0 20px; }
-.controls { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 20px; }
-.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.group > span { color: var(--sub); font-size: 13px; margin-right: 4px; letter-spacing: .06em; }
-button { background: #1E2430; color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer; }
-button.on { background: var(--eye); color: #04141A; border-color: var(--eye); }
-input[type=range] { width: 150px; accent-color: var(--eye); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-.cell { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.cell canvas { width: 100%; aspect-ratio: 1 / 1.08; display: block; border-radius: 12px; background: #050608; }
-.name { font-size: 18px; }
-.name b { color: var(--eye); font-weight: 500; }
-.meta { color: var(--sub); font-size: 13px; line-height: 1.6; }
-.cost { color: var(--amber); }
-.note { color: var(--sub); font-size: 13px; line-height: 1.7; margin-top: 18px; max-width: 80ch; }
-</style>
-</head>
-<body>
-<div class="wrap">
-<h1>球上的灯珠加密，看起来差多少</h1>
-<p class="lead">四种方案并排，同一个表情、同一个画面。灯是一颗颗画出来的（位置按真实球面算），隔着熏黑球壳和扩散膜。
+CSS = r'''
+.dc-root { --bg: #0B0E14; --card: #141821; --line: #262C38; --text: #EEF1F6; --sub: #9AA4B5; --eye: #56DEFF; --amber: #FFC233; }
+.dc-root * { box-sizing: border-box; }
+.dc-root { margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans SC', system-ui, sans-serif; }
+.dc-wrap { max-width: 1500px; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-left, 0px)) 40px max(16px, env(safe-area-inset-right, 0px)); }
+.dc-root h2 { margin: 0 0 6px; font-size: clamp(24px, 4vw, 36px); font-weight: 400; text-wrap: balance; }
+.dc-lead { color: var(--sub); font-size: 15px; line-height: 1.7; max-width: 70ch; margin: 0 0 20px; }
+.dc-controls { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 20px; }
+.dc-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dc-group > span { color: var(--sub); font-size: 13px; margin-right: 4px; letter-spacing: .06em; }
+.dc-root button { background: #1E2430; color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+.dc-root button.on { background: var(--eye); color: #04141A; border-color: var(--eye); }
+.dc-root input[type=range] { width: 150px; accent-color: var(--eye); }
+.dc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.dc-cell { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dc-cell canvas { width: 100%; aspect-ratio: 1 / 1.08; display: block; border-radius: 12px; background: #050608; }
+.dc-name { font-size: 18px; }
+.dc-name b { color: var(--eye); font-weight: 500; }
+.dc-meta { color: var(--sub); font-size: 13px; line-height: 1.6; }
+.dc-cost { color: var(--amber); }
+.dc-note { color: var(--sub); font-size: 13px; line-height: 1.7; margin-top: 18px; max-width: 80ch; }
+'''
+
+BODY = r'''<div class="dc-root dc-wrap">
+<h2>球上的灯珠加密，看起来差多少</h2>
+<p class="dc-lead">四种方案并排，同一个表情、同一个画面。灯是一颗颗画出来的（位置按真实球面算），隔着熏黑球壳和扩散膜。
 拉远一点看（或者把「离多远看」调到 1.5–2 米），就是平时在房间里看到它的样子。</p>
 
-<div class="controls">
-  <div class="group" id="what"><span>看什么</span></div>
-  <div class="group"><span>离多远看</span><input type="range" id="dist" min="0.4" max="2.5" step="0.1" value="1"><b id="distv">1.0 米</b></div>
-  <div class="group"><span>扩散膜</span><input type="range" id="blur" min="0" max="1" step="0.05" value="0.45"><b id="blurv">中等</b></div>
+<div class="dc-controls">
+  <div class="dc-group" id="dc-what"><span>看什么</span></div>
+  <div class="dc-group"><span>离多远看</span><input type="range" id="dc-dist" min="0.4" max="2.5" step="0.1" value="1"><b id="dc-distv">1.0 米</b></div>
+  <div class="dc-group"><span>扩散膜</span><input type="range" id="dc-blur" min="0" max="1" step="0.05" value="0.45"><b id="dc-blurv">中等</b></div>
 </div>
 
-<div class="grid" id="grid"></div>
+<div class="dc-grid" id="dc-grid"></div>
 
-<p class="note">怎么算的：球直径约 15 厘米。表情画在正面「脸」那一块（约 16 厘米宽，沿球面量，下半截藏在碗沿下面），「画给你看」的画面画在露出来的正面正中约 11 厘米见方的一块（和专辑封面同一块）。四种方案这两块一样大，只是灯的间距不同，所以画的东西大小一样、细不细不同。
+<p class="dc-note">怎么算的：球直径约 15 厘米。表情画在正面「脸」那一块（约 16 厘米宽，沿球面量，下半截藏在碗沿下面），「画给你看」的画面画在露出来的正面正中约 11 厘米见方的一块（和专辑封面同一块）。四种方案这两块一样大，只是灯的间距不同，所以画的东西大小一样、细不细不同。
 灯珠 2020 发光点约 1.6 毫米，1010 约 0.9 毫米。真实效果还取决于扩散膜和灯离球壳多远，要在灯珠测试板上实际看。
 多花的钱是量产时每台估的灯珠 + 贴片费；打样时贵得多。</p>
 </div>
 
-<script>
-__FACE_ENGINE__
-const FACE_DATA = __FACE_DATA__;
+'''
+
+JS = r'''
 const SCENES = __SCENES__;
 const FONT = __FONT__;
 
@@ -201,10 +194,10 @@ const WHAT = [
   ['沙漏', 'scene', 'hourglass'], ['倒计时', 'scene', 'countdown'], ['下雨', 'scene', 'rain'], ['烟花', 'scene', 'fireworks'], ['爱心', 'scene', 'heart'], ['鱼缸', 'scene', 'aquarium'],
 ];
 let mode = WHAT[0];
-const eng = EveFace.create(FACE_DATA);
+const eng = EveFace.create(window.FACE_DATA);
 const scenes = Object.fromEntries(Object.entries(SCENES).map(([k, h]) => [k, decode(h)]));
 
-const whatEl = document.getElementById('what');
+const whatEl = document.getElementById('dc-what');
 WHAT.forEach((w, i) => {
   const b = document.createElement('button');
   b.textContent = w[0];
@@ -212,21 +205,21 @@ WHAT.forEach((w, i) => {
   b.onclick = () => { whatEl.querySelectorAll('button').forEach(x => x.className = ''); b.className = 'on'; mode = w; if (w[1] !== 'scene') eng.set(w[2]); t0 = performance.now(); };
   whatEl.appendChild(b);
 });
-const dist = document.getElementById('dist'), blur = document.getElementById('blur');
+const dist = document.getElementById('dc-dist'), blur = document.getElementById('dc-blur');
 const updLabels = () => {
-  document.getElementById('distv').textContent = (+dist.value).toFixed(1) + ' 米';
+  document.getElementById('dc-distv').textContent = (+dist.value).toFixed(1) + ' 米';
   const b = +blur.value;
-  document.getElementById('blurv').textContent = b < 0.15 ? '没有' : b < 0.4 ? '薄' : b < 0.7 ? '中等' : '厚';
+  document.getElementById('dc-blurv').textContent = b < 0.15 ? '没有' : b < 0.4 ? '薄' : b < 0.7 ? '中等' : '厚';
 };
 dist.oninput = blur.oninput = updLabels;
 updLabels();
 
-const grid = document.getElementById('grid');
+const grid = document.getElementById('dc-grid');
 const cells = PLANS.map(p => {
   const d = document.createElement('div');
-  d.className = 'cell';
-  d.innerHTML = `<canvas></canvas><div class="name"><b>${p.key}</b> · ${p.name}</div>
-    <div class="meta">${p.how}<br>正面 ${p.n}×${p.n} 颗 · 整球${p.total} · <span class="cost">${p.cost}</span></div>`;
+  d.className = 'dc-cell';
+  d.innerHTML = `<canvas></canvas><div class="dc-name"><b>${p.key}</b> · ${p.name}</div>
+    <div class="dc-meta">${p.how}<br>正面 ${p.n}×${p.n} 颗 · 整球${p.total} · <span class="dc-cost">${p.cost}</span></div>`;
   grid.appendChild(d);
   const cv = d.querySelector('canvas');
   const put = (list, i, polar, az) => {
@@ -244,13 +237,14 @@ const cells = PLANS.map(p => {
     const az = ((c + 0.5) / ns - 0.5) * 80 * DEG * Math.sin(58 * DEG) / Math.max(0.2, Math.sin(polar));
     put(sleds, r * ns + c, polar, az);
   }
-  d.querySelector('.meta').innerHTML += `<br>画面那一块（约 11 厘米见方）：${ns}×${ns} 颗`;
+  d.querySelector('.dc-meta').innerHTML += `<br>画面那一块（约 11 厘米见方）：${ns}×${ns} 颗`;
   const off = document.createElement('canvas');
   return { p, cv, leds, sleds, ns, off };
 });
 
 let t0 = performance.now(), last = t0, talkPh = 0;
 function frame(now) {
+  if (!dcVisible) { last = now; requestAnimationFrame(frame); return; }
   const dt = Math.min(100, now - last); last = now;
   if (mode[1] === 'talk') { talkPh += dt; eng.talk(Math.round(128 + 110 * Math.sin(talkPh / 90) * Math.sin(talkPh / 370))); } else eng.talk(0);
   eng.tick(dt);
@@ -325,18 +319,26 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+let dcVisible = true;
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { dcVisible = es[0].isIntersecting; }).observe(grid);
 requestAnimationFrame(frame);
-</script>
-</body>
-</html>
 '''
 
 
+
+def parts():
+    """(样式, 内容, 脚本)：嵌进别的网页用（firmware/face/make_preview.py 把它放进球面演示页）。脚本要求页面里已经有 EveFace 和 window.FACE_DATA"""
+    js = JS.replace('__SCENES__', json.dumps(SCENES)).replace('__FONT__', json.dumps(FONT, ensure_ascii=False))
+    return CSS, BODY, '(() => {\n' + js + '\n})();\n'          # 包一层：和页面里别的脚本的变量名不打架
+
+
 def main():
-    js = (ROOT / 'firmware' / 'face' / 'face_engine.js').read_text(encoding='utf-8')
-    data = (ROOT / 'firmware' / 'face' / 'face_data.json').read_text(encoding='utf-8')
-    html = (PAGE.replace('__FACE_ENGINE__', js).replace('__FACE_DATA__', json.dumps(json.loads(data), separators=(',', ':'), ensure_ascii=False))
-            .replace('__SCENES__', json.dumps(SCENES)).replace('__FONT__', json.dumps(FONT, ensure_ascii=False)))
+    css, body, js = parts()
+    engine = (ROOT / 'firmware' / 'face' / 'face_engine.js').read_text(encoding='utf-8')
+    data = json.dumps(json.loads((ROOT / 'firmware' / 'face' / 'face_data.json').read_text(encoding='utf-8')), separators=(',', ':'), ensure_ascii=False)
+    html = ('<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+            '<title>灯珠密度对比</title>\n<style>\nbody { margin: 0; background: #0B0E14; }\n' + css + '</style>\n</head>\n<body>\n' + body
+            + '<script>\n' + engine + '\nwindow.FACE_DATA = ' + data + ';\n' + js + '</script>\n</body>\n</html>\n')
     (ROOT / 'static-html' / 'X13-Density.html').write_text(html, encoding='utf-8')
 
 
