@@ -1,9 +1,10 @@
 // 设置里的几张清单：她做过的事（能撤销的可以撤）、记忆（每条都能删）、设备钥匙、已登录的手机、紧急联系人
-import { useCallback, useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import type { Action, Api, AppToken, DeviceKey, EmergencyContact, Memory, Voiceprint } from '../api';
 import { C } from '../theme';
+import { Check, DoneButton, useLinkedChecks } from '../motion';
 import { Button, Empty, Glass, Hint, Page, Row } from '../ui';
 
 const when = (t: number) => {
@@ -59,18 +60,56 @@ export function Actions({ api, onBack }: { api: Api; onBack: () => void }) {
 
 export function Memories({ api, onBack }: { api: Api; onBack: () => void }) {
   const l = useList<Memory>(api.memories);
-  const ask = useAsk();
+  // 按类别分组；组头的勾 = 这组全勾 / 全不勾 / 半选，最上面「全选」同理（勾选联动）
+  const groups = useMemo(() => {
+    const by: Record<string, Memory[]> = {};
+    (l.items ?? []).forEach((m) => { (by[m.category] ??= []).push(m); });
+    return Object.entries(by).map(([key, items]) => ({ key, items }));
+  }, [l.items]);
+  const ck = useLinkedChecks(groups);
+  const [sure, setSure] = useState(false);
+  async function forgetSelected() {
+    const ids = [...ck.selected];
+    for (const id of ids) await api.forget(id);
+  }
   return (
     <Page title="她记得的事" onBack={onBack}>
-      <Hint>每条都能删，删了就真没了。也可以直接跟伊芙说「忘掉……」。</Hint>
-      {ask.node}
+      <Hint>每条都能删，删了就真没了。勾上要删的（勾组名 = 整组），再点下面的按钮。也可以直接跟伊芙说「忘掉……」。</Hint>
       {l.err ? <Text style={{ color: C.pink }}>{l.err}</Text> : null}
-      <Glass>
-        {l.items?.length ? l.items.map((m, i) => (
-          <Row key={m.id} title={`${m.category} · ${m.text}`} detail="删" last={i === l.items!.length - 1}
-            onPress={() => ask.setAsk({ text: `让伊芙忘掉「${m.text}」？`, go: async () => { await api.forget(m.id).catch((e) => l.setErr(e.message)); l.reload(); } })} />
-        )) : <Empty text={l.items ? '还没记住什么' : '正在读…'} />}
-      </Glass>
+      {l.items?.length ? (
+        <>
+          <Glass style={{ paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Check value={ck.allState} onChange={ck.setAll} label="全选" />
+            <Text style={{ color: C.text, fontSize: 16, flex: 1 }}>全选</Text>
+            <Text style={{ color: C.sub, fontVariant: ['tabular-nums'] }}>{ck.count} / {l.items.length}</Text>
+          </Glass>
+          {groups.map((g) => (
+            <Glass key={g.key}>
+              <View style={{ paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 0.5, borderBottomColor: C.line }}>
+                <Check value={ck.groupState(g.key)} onChange={(v) => ck.setGroup(g.key, v)} label={`${g.key}这一组`} />
+                <Text style={{ color: C.text, fontWeight: '700', fontSize: 15, flex: 1 }}>{g.key}</Text>
+                <Text style={{ color: C.sub, fontSize: 13 }}>{g.items.length} 条</Text>
+              </View>
+              {g.items.map((m, i) => (
+                <Pressable key={m.id} onPress={() => ck.setItem(m.id, !ck.itemState(m.id))}
+                  style={{ paddingLeft: 28, paddingRight: 16, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 12,
+                           borderBottomWidth: i === g.items.length - 1 ? 0 : 0.5, borderBottomColor: C.line }}>
+                  <Check value={ck.itemState(m.id)} onChange={(v) => ck.setItem(m.id, v)} label={m.text} />
+                  <Text style={{ color: ck.itemState(m.id) ? C.sub : C.text, fontSize: 15, flex: 1 }}>{m.text}</Text>
+                </Pressable>
+              ))}
+            </Glass>
+          ))}
+          {ck.count ? (sure ? (
+            <Glass style={{ padding: 16, gap: 12, borderColor: 'rgba(255,77,77,0.5)' }}>
+              <Text style={{ color: C.text, fontSize: 15 }}>让伊芙忘掉这 {ck.count} 条？删了就真没了。</Text>
+              <DoneButton title={`忘掉 ${ck.count} 条`} doneTitle="忘掉了" kind="danger" onPress={forgetSelected}
+                onDone={() => { setSure(false); ck.clear(); l.reload(); }} />
+              <Button title="算了" kind="glass" onPress={() => setSure(false)} />
+            </Glass>
+          ) : <Button title={`忘掉选中的 ${ck.count} 条`} kind="danger" onPress={() => setSure(true)} />) : null}
+        </>
+      ) : <Glass><Empty text={l.items ? '还没记住什么' : '正在读…'} /></Glass>}
     </Page>
   );
 }
@@ -155,8 +194,9 @@ export function Emergency({ api, onBack }: { api: Api; onBack: () => void }) {
           <Button title="发微信" kind={sms ? 'glass' : 'primary'} onPress={() => setSms(false)} />
           <Button title="发短信" kind={sms ? 'primary' : 'glass'} onPress={() => setSms(true)} />
         </View>
-        <Button title="加上" disabled={!name.trim() || (l.items?.length ?? 0) >= 10}
-          onPress={async () => { await save([...(l.items ?? []), { name: name.trim(), channel: sms ? '短信' : '微信' }]); setName(''); }} />
+        <DoneButton title="加上" doneTitle="加好了" disabled={!name.trim() || (l.items?.length ?? 0) >= 10}
+          onPress={async () => { await api.setEmergencyContacts([...(l.items ?? []), { name: name.trim(), channel: sms ? '短信' : '微信' }]); }}
+          onDone={() => { setName(''); l.reload(); }} />
       </Glass>
       <Hint>也可以直接跟伊芙说「紧急联系人加上妈妈」。消息由你的手机发出（微信或短信），所以手机要在身边、开着伊芙 App。</Hint>
     </Page>

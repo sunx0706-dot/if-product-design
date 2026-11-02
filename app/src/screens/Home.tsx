@@ -1,6 +1,5 @@
 // 首页：平时只有一句「一切正常」；有事时环境光变琥珀，上面浮出要你处理的事，点一下就办
 import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
 import * as SMS from 'expo-sms';
 import { useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
@@ -10,6 +9,7 @@ import type { Api, Pending, PhoneTask, Status } from '../api';
 import { verifyOwner } from '../confirm';
 import { headline } from '../glance';
 import { C, yuan } from '../theme';
+import { CardStack, DoneButton, SwipeCard } from '../motion';
 import { Ambient, Button, Glass, Hint, Row, s } from '../ui';
 
 function pendantText(st: Status | null) {
@@ -34,12 +34,22 @@ export default function Home({ api, status, tasks, onTaskDone, refresh, openActi
   return (
     <Ambient tone={busy ? 'amber' : 'warm'}>
       <ScrollView contentContainerStyle={{ paddingTop: inset.top + 12, paddingBottom: inset.bottom + 110, paddingHorizontal: 16, gap: 12 }}>
-        {status?.pending.map((p) => (
-          <Banner key={p.id} title={p.kind === 'payment' ? '等你付款确认' : '等你确认'} text={p.summary} action="处理" onPress={() => setOpen(p)} />
-        ))}
-        {tasks.map((t) => (
-          <Banner key={t.id} title={`帮你发${t.payload.channel}`} text={`给${t.payload.to}：${t.payload.text}`} action="发" onPress={() => setTask(t)} />
-        ))}
+        {/* 要你处理的事：多件时叠成一摞，点一下展开；每张都能左右滑——往右 = 处理，往左 = 划掉（不用了 / 没发） */}
+        <CardStack label="要你处理的事">
+          {[
+            ...(status?.pending ?? []).map((p) => (
+              <SwipeCard key={p.id} title={p.kind === 'payment' ? '等你付款确认' : '等你确认'} text={p.summary} action="处理"
+                onRight={() => setOpen(p)} leftLabel="不用了"
+                onLeft={async () => { await api.cancel(p.id).catch(() => {}); refresh(); }} />
+            )),
+            ...tasks.map((t) => (
+              <SwipeCard key={t.id} title={`帮你发${t.payload.channel}`} text={`给${t.payload.to}：${t.payload.text}`} action="发"
+                onRight={() => setTask(t)} leftLabel="没发" accent={C.cyan}
+                onLeft={async () => { await api.phoneResult(t.id, false, t.payload.channel, '主人没发').catch(() => {}); onTaskDone(t.id); }} />
+            )),
+          ]}
+        </CardStack>
+        {busy ? <Hint>往右滑处理，往左滑划掉。</Hint> : null}
 
         <View style={{ alignItems: 'center', marginTop: busy ? 4 : 24 }}>
           <Image source={require('../../assets/eve.png')} style={{ width: busy ? 150 : 210, height: busy ? 158 : 220 }} resizeMode="contain" accessibilityLabel="伊芙" />
@@ -73,23 +83,6 @@ export default function Home({ api, status, tasks, onTaskDone, refresh, openActi
   );
 }
 
-function Banner({ title, text, action, onPress }: { title: string; text: string; action: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button">
-      <Glass style={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12, borderColor: 'rgba(255,194,51,0.55)' }}>
-        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.amber }} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: C.text, fontWeight: '600', fontSize: 15 }}>{title}</Text>
-          <Text style={{ color: C.sub, fontSize: 13 }} numberOfLines={2}>{text}</Text>
-        </View>
-        <View style={{ backgroundColor: C.amber, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 }}>
-          <Text style={{ color: C.primaryText, fontWeight: '700' }}>{action}</Text>
-        </View>
-      </Glass>
-    </Pressable>
-  );
-}
-
 function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: React.ReactNode }) {
   const inset = useSafeAreaInsets();
   return (
@@ -107,19 +100,15 @@ function ConfirmSheet({ api, item, onClose }: { api: Api; item: Pending | null; 
   const [busy, setBusy] = useState<'' | 'ok' | 'no'>('');
   const [msg, setMsg] = useState('');
   async function ok() {
-    if (!item) return;
+    if (!item) return false;
     setMsg('');
     const v = await verifyOwner(item.kind === 'payment' ? `付款 ${yuan(item.amount_fen)}` : '确认让伊芙去办');
-    if (!v.ok) return setMsg(v.error);
-    setBusy('ok');
+    if (!v.ok) { setMsg(v.error); return false; }
     try {
       await api.confirm(item.id, v.method);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      onClose();
     } catch (e) {
       setMsg((e as Error).message);
-    } finally {
-      setBusy('');
+      throw e;                                   // 按钮抖一下
     }
   }
   async function no() {
@@ -142,7 +131,7 @@ function ConfirmSheet({ api, item, onClose }: { api: Api; item: Pending | null; 
       {msg ? <Text style={{ color: C.pink }}>{msg}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <View style={{ flex: 1 }}><Button title="不用了" kind="glass" onPress={no} busy={busy === 'no'} /></View>
-        <View style={{ flex: 1 }}><Button title={Platform.OS === 'ios' ? '面容确认' : '指纹确认'} kind="amber" onPress={ok} busy={busy === 'ok'} /></View>
+        <View style={{ flex: 1 }}><DoneButton title={Platform.OS === 'ios' ? '面容确认' : '指纹确认'} doneTitle="好了" kind="amber" onPress={ok} onDone={onClose} /></View>
       </View>
     </Sheet>
   );
@@ -154,15 +143,15 @@ function SendSheet({ api, task, onClose }: { api: Api; task: PhoneTask | null; o
   const [msg, setMsg] = useState('');
   const [step, setStep] = useState<'start' | 'opened'>('start');
   const p = task?.payload;
-  async function report(ok: boolean, route: string, error?: string) {
+  async function report(ok: boolean, route: string, error?: string, animated = false) {
     if (!task) return;
     try {
       await api.phoneResult(task.id, ok, route, error);
-      setStep('start');
       setMsg('');
-      onClose(true);
+      if (!animated) { setStep('start'); onClose(true); }      // 用完成按钮时，打完勾再关
     } catch (e) {
       setMsg((e as Error).message);
+      if (animated) throw e;
     }
   }
   async function sms() {
@@ -192,7 +181,7 @@ function SendSheet({ api, task, onClose }: { api: Api; task: PhoneTask | null; o
           <Hint>{p?.channel === '微信' ? `在微信里找到「${p?.to}」，粘贴发送。` : ''}发完回来点一下，伊芙好记下来。</Hint>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <View style={{ flex: 1 }}><Button title="没发" kind="glass" onPress={() => report(false, p?.channel ?? '', '主人没发')} /></View>
-            <View style={{ flex: 1 }}><Button title="发好了" onPress={() => report(true, `${p?.channel}（手动粘贴）`)} /></View>
+            <View style={{ flex: 1 }}><DoneButton title="发好了" onPress={() => report(true, `${p?.channel}（手动粘贴）`, undefined, true)} onDone={() => { setStep('start'); onClose(true); }} /></View>
           </View>
         </>
       )}

@@ -4,14 +4,17 @@ import { Text, View } from 'react-native';
 
 import type { Api, LedgerRow, User } from '../api';
 import { C, yuan } from '../theme';
-import { Button, Empty, Glass, Hint, Page, Row, s, Toggle } from '../ui';
+import { DoneButton, Wheel } from '../motion';
+import { Empty, Glass, Hint, Page, Row, s, Toggle } from '../ui';
 
+// 充值金额（元）：滚轮上一格一个
+const AMOUNTS = [10, 20, 30, 50, 80, 100, 150, 200, 300, 500];
 const KIND: Record<string, string> = { topup: '充值', usage: '用量', auto_topup: '自动充值', payment: '付款', refund: '退款' };
 
 export default function Wallet({ api, onChanged }: { api: Api; onChanged: () => void }) {
   const [u, setU] = useState<User | null>(null);
   const [rows, setRows] = useState<LedgerRow[]>([]);
-  const [busy, setBusy] = useState(0);
+  const [amount, setAmount] = useState(50);
   const [err, setErr] = useState('');
   const load = useCallback(async () => {
     try {
@@ -26,15 +29,12 @@ export default function Wallet({ api, onChanged }: { api: Api; onChanged: () => 
   useEffect(() => { load(); }, [load]);
 
   async function topup(fen: number) {
-    setBusy(fen);
+    setErr('');
     try {
       await api.topup(fen);
-      await load();
-      onChanged();
     } catch (e) {
       setErr((e as Error).message);
-    } finally {
-      setBusy(0);
+      throw e;                                   // 按钮抖一下
     }
   }
   async function auto(v: boolean) {
@@ -55,11 +55,11 @@ export default function Wallet({ api, onChanged }: { api: Api; onChanged: () => 
           这个月用了 {yuan(u?.month_spent_fen)}{u?.monthly_cap_fen ? `，上限 ${yuan(u.monthly_cap_fen)}（到了就停）` : ''}
         </Text>
       </Glass>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {[3000, 5000, 10000].map((f) => (
-          <View key={f} style={{ flex: 1 }}><Button title={yuan(f).replace('.00', '')} kind="glass" busy={busy === f} onPress={() => topup(f)} /></View>
-        ))}
-      </View>
+      <Glass style={{ padding: 16, gap: 12 }}>
+        <Text style={s.label}>充多少（上下滑，甩一下会自己滚）</Text>
+        <Wheel values={AMOUNTS} value={amount} onChange={setAmount} format={(v) => `¥${v}`} />
+        <DoneButton title={`充值 ¥${amount}`} doneTitle="到账了" onPress={() => topup(amount * 100)} onDone={() => { load(); onChanged(); }} />
+      </Glass>
       <Hint>试用阶段：充值是模拟的，不会真的扣钱（还没接支付）。</Hint>
       {err ? <Text style={{ color: C.pink }}>{err}</Text> : null}
       <Glass>

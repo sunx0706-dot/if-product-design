@@ -19,6 +19,7 @@ import Diary from './src/screens/Diary';
 import Settings, { type Sub } from './src/screens/Settings';
 import Wallet from './src/screens/Wallet';
 import { loadSession, saveSession, type Session } from './src/session';
+import { Reveal } from './src/motion';
 import { C } from './src/theme';
 import { Glass } from './src/ui';
 
@@ -61,6 +62,12 @@ function Main({ session, logout }: { session: Session; logout: () => void }) {
   const [tasks, setTasks] = useState<PhoneTask[]>([]);
   const [offline, setOffline] = useState('');
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // 圆形扩散转场：记住最近一次手指按下的位置，换页面时新页面从那里扩散出来；返回时旧页面缩回去
+  const touch = useRef({ x: 0, y: 0 });
+  const lastKey = useRef<string>('home');
+  const pageKey = sub ?? tab;
+  const back = !sub && lastKey.current !== tab && !['home', 'wallet', 'settings'].includes(lastKey.current);
+  useEffect(() => { lastKey.current = pageKey; }, [pageKey]);
 
   const refresh = useCallback(async () => {
     try {
@@ -100,8 +107,8 @@ function Main({ session, logout }: { session: Session; logout: () => void }) {
     onTaskDone={(id) => setTasks((t) => t.filter((x) => x.id !== id))} openActions={() => { setTab('settings'); setSub('actions'); }} openDiary={() => { setTab('settings'); setSub('diary'); }} />;
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      {page}
+    <View style={{ flex: 1, backgroundColor: C.bg }} onTouchStart={(e) => { touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}>
+      <Reveal pageKey={pageKey} origin={touch.current} back={back}>{page}</Reveal>
       {offline ? <Offline text={offline} /> : null}
       {!sub && <TabBar tab={tab} setTab={setTab} />}
     </View>
