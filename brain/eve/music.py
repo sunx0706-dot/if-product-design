@@ -33,6 +33,8 @@ class Track:
     artist: str = ''
     album: str = ''
     duration_s: int = 0
+    album_id: str = ''           # 曲库里的专辑编号（拿专辑封面用；本地曲库不用）
+    cover_id: str = ''           # 这首歌自己的封面编号（单曲封面）
 
     def label(self):
         return f'《{self.title}》' + (f' - {self.artist}' if self.artist else '')
@@ -51,8 +53,12 @@ class Source:
         return []
 
     def cover(self, track):
-        """封面图片的原始字节（jpg / png），没有就 None"""
+        """封面图片的原始字节（jpg / png）：先找专辑封面，没有就用单曲封面；都没有返回 None"""
         return None
+
+    def lyrics(self, track):
+        """歌词：[(开始的毫秒, 这一句)]，按时间排好；没有就 []"""
+        return []
 
     def stream_url(self, track):
         """放这首歌的地址（http(s):// 或 file://）"""
@@ -106,10 +112,18 @@ class LocalSource(Source):
 
     def cover(self, track):
         p = self._path(track)
-        for c in [p.with_suffix(e) for e in ('.jpg', '.jpeg', '.png')] + [p.parent / n for n in ('cover.jpg', 'cover.png', 'folder.jpg')]:
+        album = [p.parent / n for n in ('cover.jpg', 'cover.png', 'folder.jpg', 'folder.png')] if p.parent != self.folder else []
+        single = [p.with_suffix(e) for e in ('.jpg', '.jpeg', '.png')]
+        for c in album + single:                            # 先专辑封面（专辑文件夹里的 cover.jpg），再单曲封面（同名图片）
             if c.is_file():
                 return c.read_bytes()
-        return None
+        return _embedded_cover(p)                            # 再看歌曲文件里自带的封面
+
+    def lyrics(self, track):
+        lrc = self._path(track).with_suffix('.lrc')
+        if lrc.is_file():
+            return parse_lrc(lrc.read_text(encoding='utf-8', errors='replace'), track.duration_s)
+        return []
 
     def stream_url(self, track):
         return self._path(track).resolve().as_uri()
@@ -137,7 +151,8 @@ class SubsonicSource(Source):
 
     @staticmethod
     def _track(s):
-        return Track(f'subsonic:{s["id"]}', s.get('title', ''), s.get('artist', ''), s.get('album', ''), int(s.get('duration') or 0))
+        return Track(f'subsonic:{s["id"]}', s.get('title', ''), s.get('artist', ''), s.get('album', ''), int(s.get('duration') or 0),
+                     s.get('albumId', ''), s.get('coverArt', ''))
 
     def search(self, query, limit=5):
         r = self._get('search3', query=query, songCount=limit, artistCount=0, albumCount=0)
@@ -148,10 +163,41 @@ class SubsonicSource(Source):
         return [self._track(s) for s in (r.get('randomSongs') or {}).get('song', [])]
 
     def cover(self, track):
+        """先专辑封面（getAlbum 拿专辑的封面编号），没有就用这首歌自己的封面（单曲）"""
+        ids = []
+        if track.album_id:
+            try:
+                ids.append(self._get('getAlbum', id=track.album_id)['album'].get('coverArt', ''))
+            except Exception:
+                pass
+        ids += [track.cover_id, track.id.split(':', 1)[1]]
+        for cid in [i for i in ids if i]:
+            try:
+                raw = self.http(self._url('getCoverArt', id=cid, size=300))
+                if raw and not raw.lstrip().startswith(b'{'):       # 出错时回的是 JSON
+                    return raw
+            except Exception:
+                continue
+        return None
+
+    def lyrics(self, track):
+        """先要带时间的歌词（OpenSubsonic 的 getLyricsBySongId），没有就要纯文字的（getLyrics），平均分到整首歌"""
         try:
-            return self.http(self._url('getCoverArt', id=track.id.split(':', 1)[1], size=300))
+            r = self._get('getLyricsBySongId', id=track.id.split(':', 1)[1])
+            for block in (r.get('lyricsList') or {}).get('structuredLyrics', []):
+                lines = [(int(l.get('start', 0)), l.get('value', '')) for l in block.get('line', [])]
+                if block.get('synced') and lines:
+                    return [(t, x.strip()) for t, x in sorted(lines) if x.strip()]
+                if lines:
+                    return spread([x for _, x in lines], track.duration_s)
         except Exception:
-            return None
+            pass
+        try:
+            r = self._get('getLyrics', artist=track.artist, title=track.title)
+            text = (r.get('lyrics') or {}).get('value', '')
+            return spread([x for x in text.splitlines() if x.strip()], track.duration_s) if text else []
+        except Exception:
+            return []
 
     def stream_url(self, track):
         return self._url('stream', id=track.id.split(':', 1)[1], format='mp3', maxBitRate=128)
@@ -183,6 +229,96 @@ def search(query, limit=5):
         except Exception:
             continue                                        # 一个曲库连不上，不影响别的
     return out[:limit] if query else out
+
+
+# ---------- 歌词 ----------
+
+def _ms(m):
+    mm, ss = m.split(':', 1)
+    return int(round((int(mm) * 60 + float(ss)) * 1000))
+
+
+def parse_lrc(text, duration_s=0):
+    """LRC 歌词（[01:02.50]这一句，一行可以有好几个时间）→ [(毫秒, 这一句)]；没有时间的纯文字就平均分到整首歌"""
+    import re
+    out, plain = [], []
+    for line in text.splitlines():
+        tags = re.findall(r'\[(\d+:\d+(?:\.\d+)?)\]', line)
+        words = re.sub(r'\[[^\]]*\]', '', line).strip()
+        if tags:
+            out += [(_ms(t), words) for t in tags if words]
+        elif words and not re.match(r'^\[?[a-z]+:', line):
+            plain.append(words)
+    return sorted(out) if out else spread(plain, duration_s)
+
+
+def spread(lines, duration_s):
+    """没有时间的歌词：平均分到整首歌（前后各留 8%）"""
+    if not lines:
+        return []
+    total = (duration_s or 240) * 1000
+    step = total * 0.84 / len(lines)
+    return [(int(total * 0.08 + i * step), x.strip()) for i, x in enumerate(lines)]
+
+
+LYRIC_H = 9                       # 球上歌词那一条有 9 行灯（第 17–25 圈，一列一列对齐）
+LYRIC_FONT = ('/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc', 9, 1)   # 文泉驿点阵正黑 9 px（GPL + 字体例外，只在服务器上画）
+MAX_LYRIC_LINES, MAX_LYRIC_COLS = 96, 4000
+
+
+def lyric_bitmap(text):
+    """一句歌词 → 一列一列的点阵（每列 9 个点，用 2 字节存，低位是最上面那行）。没装字体 / Pillow 返回 None"""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+        font = ImageFont.truetype(LYRIC_FONT[0], LYRIC_FONT[1], index=LYRIC_FONT[2])
+    except Exception:
+        return None
+    w = max(1, int(font.getlength(text)) + 1)
+    im = Image.new('1', (w, LYRIC_H), 0)
+    ImageDraw.Draw(im).text((0, -1), text, font=font, fill=1)
+    px = im.load()
+    cols = bytearray()
+    for x in range(w):
+        v = sum(1 << y for y in range(LYRIC_H) if px[x, y])
+        cols += bytes((v & 0xFF, v >> 8))
+    return cols
+
+
+def lyrics_cmd(lines):
+    """给球的歌词命令：[{t 毫秒, w 宽, b 点阵 base64}]，太长的截掉（球上留的地方有限）"""
+    out, used = [], 0
+    for t, text in lines[:MAX_LYRIC_LINES]:
+        cols = lyric_bitmap(text)
+        if cols is None:
+            return None
+        w = len(cols) // 2
+        if used + w > MAX_LYRIC_COLS:
+            break
+        used += w
+        out.append({'t': int(t), 'w': w, 'b': base64.b64encode(bytes(cols)).decode()})
+    return {'type': 'lyrics', 'lines': out} if out else None
+
+
+def _embedded_cover(path):
+    """歌曲文件里自带的封面（mp3 的 APIC、flac / m4a 的封面）；没装 mutagen 或没有就 None"""
+    try:
+        import mutagen
+        f = mutagen.File(path)
+    except Exception:
+        return None
+    if f is None:
+        return None
+    try:
+        for k in (f.tags or {}).keys():
+            if str(k).startswith('APIC'):
+                return f.tags[k].data
+        if getattr(f, 'pictures', None):
+            return f.pictures[0].data
+        if 'covr' in (f.tags or {}):
+            return bytes(f.tags['covr'][0])
+    except Exception:
+        pass
+    return None
 
 
 # ---------- 封面 → 球上的小图 ----------

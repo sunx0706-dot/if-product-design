@@ -61,12 +61,19 @@ extern "C" {
 #define GLOBE_MELT_DEG 22.0f          /* 封面边上的颜色往外化开多远（度） */
 
 /* 头盔（所有款式共用一个开口，model/sphere_skins/README.md）：整个球包住，只在正面开一个「脸」的窗口；
- * 下沿在极角 95°（碗沿上面约 1 cm，转身不碰），下沿和碗沿之间露出一圈灯（下面叫「裙边」）。
+ * 下沿在极角 97.5°（碗沿上面约 1 cm，转身不碰），下沿和碗沿之间露出一圈灯（下面叫「裙边」）。
  * 发箍：跨过球顶的一条窄带（x-y 平面里，左右各到 46°）。 */
 #define GLOBE_HELMET_WIN_AZ 50.0f     /* 窗口左右各多宽（度）：眼睛最外边在 ±41° */
 #define GLOBE_HELMET_WIN_TOP 30.0f    /* 窗口上沿（极角，度）：表情网格从 34° 开始 */
-#define GLOBE_HELMET_EDGE 95.0f       /* 头盔下沿（极角，度） */
+#define GLOBE_HELMET_EDGE 97.5f       /* 头盔下沿（极角，度）：第 25 圈（歌词最下面一行）还在窗口里 */
 #define GLOBE_ACC_MARGIN 1.5f         /* 边上被盖住一半的灯也算盖住 */
+/* 戴着头盔放歌时，脸的窗口分上下两块：上面是封面（第 8–16 圈），下面 9 行是歌词（第 17–25 圈，一列一列对齐）。
+ * 歌词由大脑画好（brain/eve/music.py 的 lyric_bitmap：每句一张 9 点高的点阵，每列 2 字节）；没有歌词时下面是跳动的柱子。 */
+#define GLOBE_LYRIC_ROW0 17           /* 歌词最上面一行在第几圈 */
+#define GLOBE_LYRIC_H 9
+#define GLOBE_LYRIC_LINES 96
+#define GLOBE_LYRIC_COLS 4000
+#define GLOBE_COVER_WIN_BOTTOM ((GLOBE_LYRIC_ROW0 - 0.5f) * GLOBE_ROW_DEG)   /* 封面那块的下沿（极角） */
 #define GLOBE_BAND_DEG 46.0f
 #define GLOBE_BAND_HALF_W 0.12f       /* 发箍半宽（单位球上的 |z|，约 ±7°） */
 #define GLOBE_COVER_TURN_S 48.0f      /* 绕球一圈多少秒 */
@@ -153,6 +160,12 @@ typedef struct {
     /* 画给你看（pixel_scene.h）：盖在正前方眼睛那一块，眼睛先让开；放完自己淡出、回到眼睛 */
     globe_accessory_t accessory;      /* 现在戴着什么 */
     uint8_t covered[GLOBE_TOTAL];     /* 1 = 这颗灯被装扮盖住了，不点 */
+    /* 歌词（这一首的；换封面时清掉）：第 i 句从 lyric_t[i] 毫秒开始，点阵在 lyric_cols[lyric_at[i] …] 共 lyric_w[i] 列 */
+    uint32_t lyric_t[GLOBE_LYRIC_LINES];
+    uint16_t lyric_at[GLOBE_LYRIC_LINES], lyric_w[GLOBE_LYRIC_LINES];
+    uint16_t lyric_cols[GLOBE_LYRIC_COLS];
+    uint16_t lyric_n, lyric_used;
+    uint32_t lyric_ms;                /* 这首歌放了多久（放歌时才走，暂停不走） */
     pxs_t pic;
     float pic_mix;                    /* 画面显示了多少 0–1（渐变） */
     int pic_finished;                 /* 刚放完（调用的人看到后清零：要不要叮一声看 pic.flags） */
@@ -185,7 +198,9 @@ void globe_set_sunrise(globe_t *g, float progress);                     /* 0–1
 void globe_set_band(globe_t *g, band_kind_t kind, float left);          /* 进度光带：还剩多少 */
 void globe_band_flash(globe_t *g);                                      /* 时间到了：光带闪一下 */
 void globe_set_steps(globe_t *g, int step, int steps);                  /* 做饭第几步（从 1 开始），steps = 0 收起 */
-void globe_set_accessory(globe_t *g, globe_accessory_t a);              /* 戴上 / 摘下发箍、头盔：算好哪些灯被盖住 */
+void globe_set_accessory(globe_t *g, globe_accessory_t a);
+void globe_lyrics_clear(globe_t *g);                                     /* 换歌：清掉歌词，从头计时 */
+int globe_lyrics_add(globe_t *g, uint32_t t_ms, const uint16_t *cols, int w);   /* 加一句（按时间顺序）；放不下返回 -1 */              /* 戴上 / 摘下发箍、头盔：算好哪些灯被盖住 */
 int globe_helmet_lit(const globe_t *g, int k);                          /* 戴着头盔时这颗灯露在外面吗（窗口或裙边） */
 int globe_show_scene(globe_t *g, const uint8_t *data, int len);          /* 画给你看：描述不对返回 -1 */
 void globe_stop_scene(globe_t *g);                                      /* 收起（比如又叫她了） */

@@ -115,11 +115,11 @@ def ears(style):
 
 
 # ---------- 头盔（2026-11 定：包裹式）：整个球包住，只露正面「脸」那一块；要整球亮就摘掉 ----------
-# 开口和固件一样（firmware/face/globe.h 的 GLOBE_HELMET_*）：左右 ±50°、从极角 30° 到下沿；下沿在极角 95°（碗沿上面约 1 cm，转身不碰）。
+# 开口和固件一样（firmware/face/globe.h 的 GLOBE_HELMET_*）：左右 ±50°、从极角 30° 到下沿；下沿在极角 97.5°（碗沿上面约 1 cm，转身不碰）。
 # 顶上正中那片磁铁 S 极朝里（给球顶的磁场芯片认，hardware/hat-sensor）；吸住用的几对磁铁离球顶 40° 以外。
 HELMETS = {'astronaut': '宇航员', 'hardhat': '安全帽', 'cathelmet': '猫耳头盔'}
 HELMET_COLORS = {'astronaut': '#F4F5F7', 'hardhat': '#FFC233', 'cathelmet': '#F3C9C2'}
-WIN_AZ, WIN_TOP, EDGE_DEG, HT = 50.0, 30.0, 95.0, 1.6
+WIN_AZ, WIN_TOP, EDGE_DEG, HT = 50.0, 30.0, 97.5, 1.6
 FRONT_DEG, BACK_DEG = WIN_TOP - 1.5, EDGE_DEG
 
 

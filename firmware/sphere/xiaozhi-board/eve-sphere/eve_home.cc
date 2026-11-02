@@ -145,6 +145,19 @@ std::string EveHome::Command(const std::string& json) {
                 eve_scene(e, data, (int)n) != 0) {
                 result = "画面描述不对";
             }
+        } else if (type == "lyrics") {
+            // 这首歌的歌词：[{t 开始毫秒, w 宽, b 点阵 base64（每列 2 字节，低位是最上面那行）}]，戴着头盔时显示在脸的窗口下面
+            static uint16_t cols[GLOBE_LYRIC_COLS];
+            const cJSON* lines = cJSON_GetObjectItem(o, "lines");
+            const cJSON* ln;
+            int added = 0;
+            cJSON_ArrayForEach(ln, lines) {
+                std::string b = json_str(ln, "b");
+                size_t n = 0;
+                if (mbedtls_base64_decode((unsigned char*)cols, sizeof(cols), &n, (const unsigned char*)b.data(), b.size()) != 0) continue;
+                if (globe_lyrics_add(&e->globe, (uint32_t)json_int(ln, "t", 0), cols, (int)(n / 2)) == 0) added++;
+            }
+            result = "歌词 " + std::to_string(added) + " 句";
         } else if (type == "location") {
             const cJSON* la = cJSON_GetObjectItem(o, "lat");
             const cJSON* lo = cJSON_GetObjectItem(o, "lon");

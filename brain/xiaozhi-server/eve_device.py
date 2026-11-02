@@ -196,6 +196,9 @@ async def run_cmds(conn, cmds, say=None):
             st.update(file=path, track=cmd.get("track"), cover=cmd.get("cover"), started=time.time(), offset=0.0)
             if st["cover"]:
                 await _device_tool(conn, "self.light.cover", {"cover": st["cover"], "title": st["track"].get("title", "")})
+            if cmd.get("lyrics"):
+                # 歌词（一句一张点阵，带开始时间）：戴着头盔时显示在脸的窗口下面；换封面时球会先清掉上一首的
+                await _device_tool(conn, "self.eve.cmd", {"cmd": json.dumps(cmd["lyrics"], ensure_ascii=False)})
             _speak(conn, None if said else say, path)
             said = True
             _arm_next(conn, st, _duration(path) or float(st["track"].get("duration_s") or 0) or 240)
