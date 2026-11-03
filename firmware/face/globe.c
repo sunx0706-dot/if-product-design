@@ -645,14 +645,21 @@ static int helmet_music(const globe_t *g, globe_mode_t m, const globe_led_info_t
     if (!w) return 1;
     int cover = m == GLOBE_COVER && g->has_cover;
     float sea[3];
-    if (cover) sea_color(g, az, L->polar, sea);
-    else hsv(g->music_hue, 0.85f, 1, sea);
-    if (w == 2) {
-        for (int i = 0; i < 3; i++) rgb[i] = sea[i] * (0.25f + 0.75f * g->beat);
-        return 1;
-    }
-    if (!cover) {                                                                  /* 没封面：柱子从下往上跳 */
-        float hb = clampf(1 - (L->polar - GLOBE_HELMET_WIN_TOP) / (GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP), 0, 1);
+    if (cover) {
+        sea_color(g, az, L->polar, sea);
+        float l = 0.3f * sea[0] + 0.59f * sea[1] + 0.11f * sea[2];                 /* 封面很暗时，海也别黑成一片（不然窗口边上像黑边） */
+        if (l < 0.22f) {
+            float tint[3], k = (0.22f - l) / 0.22f * 0.7f;
+            hsv(g->cover_hue, 0.65f, 0.4f, tint);
+            for (int i = 0; i < 3; i++) sea[i] += (tint[i] - sea[i]) * k;
+        }
+    } else hsv(g->music_hue, 0.85f, 1, sea);
+    if (!cover) {
+        if (w == 2) {                                                              /* 没封面：裙边跟着节拍闪 */
+            for (int i = 0; i < 3; i++) rgb[i] = sea[i] * (0.25f + 0.75f * g->beat);
+            return 1;
+        }
+        float hb = clampf(1 - (L->polar - GLOBE_HELMET_WIN_TOP) / (GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP), 0, 1);   /* 柱子从下往上跳 */
         int b = (int)clampf(u * GLOBE_BANDS, 0, GLOBE_BANDS - 0.001f);
         float level = clampf(powf(g->bands[b], 1.1f), 0, 1);
         int gap = fabsf(u * GLOBE_BANDS - b - 0.5f) > 0.38f;
@@ -660,18 +667,23 @@ static int helmet_music(const globe_t *g, globe_mode_t m, const globe_led_info_t
         hsv(g->music_hue + b * 14.0f, 0.8f, val, rgb);
         return 1;
     }
+    /* 有封面：窗口和下面的裙边是一整块——封面在正中（10×10，一颗灯一格），
+     * 往左右、往下都从封面边上的颜色慢慢化进封面颜色的海，同一个亮度、同一下节拍起伏，没有分界 */
+    (void)v;
     float h = GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP, mid = (GLOBE_HELMET_EDGE + GLOBE_HELMET_WIN_TOP) / 2;
     float cu = 0.5f + az * fmaxf(sinf(L->polar * DEG), 0.2f) / fmaxf(sinf(mid * DEG), 0.2f) / h;
-    float pulse = 0.85f + 0.15f * g->beat, cov[3];
-    int row = (int)clampf(lroundf(L->gv) + GLOBE_GRID_ROW0 - GLOBE_HCOV_RING0, 0, GLOBE_HCOV_N - 1);
-    if (cu >= 0 && cu < 1) {
+    int ring = (int)lroundf(L->gv) + GLOBE_GRID_ROW0, row = ring - GLOBE_HCOV_RING0;
+    float pulse = 0.82f + 0.18f * g->beat, cov[3];
+    if (cu >= 0 && cu < 1 && row >= 0 && row < GLOBE_HCOV_N) {
         helmet_texel(g, (int)(cu * GLOBE_HCOV_N), row, cov);                   /* 一颗灯一格，不插值 */
         for (int i = 0; i < 3; i++) rgb[i] = cov[i] * pulse;
-    } else {
-        float d = cu < 0 ? -cu : cu - 1, melt = 0.9f * expf(-d * 2.5f);               /* 两边：封面边上的颜色化开 */
-        helmet_texel(g, cu < 0 ? 0 : GLOBE_HCOV_N - 1, row, cov);
-        for (int i = 0; i < 3; i++) rgb[i] = (sea[i] * GLOBE_SEA_K * 0.8f * (1 - melt) + cov[i] * 0.85f * melt) * pulse;
+        return 1;
     }
+    float dx = cu < 0 ? -cu : cu >= 1 ? cu - 1 : 0;                               /* 离封面多远（以封面宽为 1） */
+    float dy = row >= GLOBE_HCOV_N ? (row - GLOBE_HCOV_N + 1) / (float)GLOBE_HCOV_N : row < 0 ? -row / (float)GLOBE_HCOV_N : 0;
+    float melt = 0.9f * expf(-sqrtf(dx * dx + dy * dy) * 2.5f);
+    helmet_texel(g, (int)clampf(cu * GLOBE_HCOV_N, 0, GLOBE_HCOV_N - 1), (int)clampf((float)row, 0, GLOBE_HCOV_N - 1), cov);
+    for (int i = 0; i < 3; i++) rgb[i] = (sea[i] * GLOBE_SEA_K * 0.8f * (1 - melt) + cov[i] * 0.85f * melt) * pulse;
     return 1;
 }
 
@@ -756,17 +768,22 @@ uint32_t globe_power_mw(const uint8_t out[GLOBE_TOTAL * 3]) {
 }
 
 /* 一颗灯在头盔的哪里：返回 1 = 窗口里（u, v 是窗口里的位置 0–1），2 = 裙边（下沿下面），0 = 被盖住 */
+/* 头盔在这个方位（离正前方 aaz 度）盖到离球顶多少度——和 tools/helmet_models.py 的 theta_max 一样：
+ * 正面 ±50° 只盖到窗口上沿，再往外 6° 圆滑地一直降到下沿。所以窗口越往下越宽（下沿那里到 ±56°） */
+static float helmet_open_polar(float aaz) {
+    float t = clampf((aaz - GLOBE_HELMET_WIN_AZ) / GLOBE_HELMET_RAMP, 0, 1);
+    t = t * t * (3 - 2 * t);
+    return GLOBE_HELMET_WIN_TOP + (GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP) * t;
+}
+
+/* 这颗灯露不露在头盔外面：按头盔开口的真实形状，再往头盔下面多亮 OVERLAP 度（上、左右都多一圈），不露黑缝。
+ * 返回 1 = 正面窗口那一块（u、v = 在窗口里的位置），2 = 别处的裙边，0 = 被盖住 */
 static int helmet_where(const globe_led_info_t *L, float *u, float *v) {
-    float az = atan2f(L->x, L->z) / DEG;
-    if (L->polar >= GLOBE_HELMET_EDGE - GLOBE_HELMET_OVERLAP &&
-        !(fabsf(az) <= GLOBE_HELMET_WIN_AZ + GLOBE_HELMET_OVERLAP && L->polar < GLOBE_HELMET_EDGE + GLOBE_ACC_MARGIN)) return 2;
-    if (fabsf(az) <= GLOBE_HELMET_WIN_AZ + GLOBE_HELMET_OVERLAP && L->polar >= GLOBE_HELMET_WIN_TOP - GLOBE_HELMET_OVERLAP &&
-        L->polar < GLOBE_HELMET_EDGE + GLOBE_ACC_MARGIN) {
-        if (u) *u = (az + GLOBE_HELMET_WIN_AZ) / (2 * GLOBE_HELMET_WIN_AZ);
-        if (v) *v = (L->polar - GLOBE_HELMET_WIN_TOP) / (GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP);
-        return 1;
-    }
-    return 0;
+    float az = atan2f(L->x, L->z) / DEG, aaz = fabsf(az);
+    if (L->polar < helmet_open_polar(fmaxf(aaz - GLOBE_HELMET_OVERLAP, 0)) - GLOBE_HELMET_OVERLAP) return 0;
+    if (u) *u = (az + GLOBE_HELMET_WIN_AZ) / (2 * GLOBE_HELMET_WIN_AZ);
+    if (v) *v = (L->polar - GLOBE_HELMET_WIN_TOP) / (GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP);
+    return aaz <= GLOBE_HELMET_WIN_AZ + GLOBE_HELMET_RAMP + GLOBE_HELMET_OVERLAP && L->polar < GLOBE_HELMET_EDGE + GLOBE_ACC_MARGIN ? 1 : 2;
 }
 
 int globe_helmet_lit(const globe_t *g, int k) {

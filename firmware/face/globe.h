@@ -64,6 +64,7 @@ extern "C" {
  * 发箍：跨过球顶的一条窄带（x-y 平面里，左右各到 46°）。 */
 #define GLOBE_HELMET_WIN_AZ 50.0f     /* 窗口左右各多宽（度）：眼睛最外边在 ±41° */
 #define GLOBE_HELMET_WIN_TOP 58.0f    /* 窗口上沿（极角，度）：2026-11 改小，只露出眼睛这一条（第 16–25 圈；眼睛在第 17–25 圈） */
+#define GLOBE_HELMET_RAMP 6.0f       /* 窗口两边往外多宽圆滑地降到下沿（度）：窗口越往下越宽，下沿那里到 ±56°（和头盔模型一样） */
 #define GLOBE_HELMET_EDGE 97.5f       /* 头盔下沿（极角，度）：第 25 圈还在窗口里 */
 #define GLOBE_ACC_MARGIN 1.5f         /* 边上被盖住一半的灯也算盖住 */
 #define GLOBE_HCOV_N 10              /* 戴头盔时窗口里的封面：10×10 颗灯（第 16–25 圈，每圈正中 10 颗），一颗灯一格 */

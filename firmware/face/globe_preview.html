@@ -686,11 +686,13 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 
   // ---------- 头盔：大球上直接戴（tools/helmet_models.py 出的 3D 打印模型，数据在 helmets3d/） ----------
   // 用 three.js 在一块看不见的画布上画头盔（正交相机，和上面的球同一个投影：球心在 cx, cy、半径 R），再贴到大球上
+  // 头盔在这个方位盖到离球顶多少度（和 globe.c 的 helmet_open_polar、tools/helmet_models.py 的 theta_max 一样）：窗口越往下越宽，下沿那里到 ±56°
+  function helmOpenPolar(aaz) { let t = Math.max(0, Math.min(1, (aaz - 50) / 6)); t = t * t * (3 - 2 * t); return 58 + (97.5 - 58) * t; }
   const HELM = { key: '', list: [], cache: {}, mask: new Float32Array(N), out: new Float32Array(N * 3), draw: null, gl: null };
   for (let k = 0; k < N; k++) {                                         // 戴头盔时哪些灯露着：脸的窗口 + 下沿下面一圈（globe.h 的 GLOBE_HELMET_*）
     const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2];
     const pol = Math.acos(Math.max(-1, Math.min(1, y))) * 180 / Math.PI, az = Math.atan2(x, z) * 180 / Math.PI;
-    HELM.mask[k] = pol >= 97.5 - 4 || (Math.abs(az) <= 50 + 4 && pol >= 58 - 4) ? 1 : 0;   // 往头盔下面多亮一圈（GLOBE_HELMET_OVERLAP）
+    HELM.mask[k] = pol >= helmOpenPolar(Math.max(Math.abs(az) - 4, 0)) - 4 ? 1 : 0;   // 按头盔开口的真实形状，再往头盔下面多亮一圈（GLOBE_HELMET_OVERLAP）
   }
   function helmGL() {
     if (HELM.gl || !window.THREE) return HELM.gl;
@@ -1130,29 +1132,28 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   // 戴着头盔放歌（和 globe.c 的 helmet_music 一样）：封面固定在脸的窗口里，高 = 窗口的高、宽一样，放在正中，不转；
   // 两边化开成封面颜色的海（不漂）；下沿下面一圈裙边跟着节拍闪
   const HW_AZ = 50, HW_TOP = 58, HW_EDGE = 97.5, HW_OVER = 4, HW_H = HW_EDGE - HW_TOP, HW_MID = (HW_EDGE + HW_TOP) / 2;
+  // 戴着头盔放歌（和 globe.c 的 helmet_music 一样）：窗口和下面的裙边是一整块——封面在正中，往左右、往下都从封面边上的颜色化进海，同一个亮度、同一下节拍
   function helmetMusicLeds() {
     const out = MUS.leds, rgb = [0, 0, 0], cov = [0, 0, 0];
-    const pulse = 0.85 + 0.15 * MUS.beat, D = Math.PI / 180;
+    const pulse = 0.82 + 0.18 * MUS.beat, D = Math.PI / 180;
     for (let k = 0; k < N; k++) {
       const az = LED_AZ[k], pol = LED_POLAR[k];
-      const win = Math.abs(az) <= HW_AZ + HW_OVER && pol >= HW_TOP - HW_OVER && pol < HW_EDGE + 1.5;
-      const skirt = !win && pol >= HW_EDGE - HW_OVER;
       rgb[0] = rgb[1] = rgb[2] = 0;
-      if (win || skirt) {
+      if (HELM.mask[k]) {
         seaColor(az, pol, rgb, true);
-        if (skirt) {
-          for (let j = 0; j < 3; j++) rgb[j] *= 0.25 + 0.75 * MUS.beat;
+        const l = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2];              // 封面很暗时，海也别黑成一片（不然窗口边上像黑边）
+        if (l < 0.22) { const kk = (0.22 - l) / 0.22 * 0.7; for (let j = 0; j < 3; j++) rgb[j] += (MUS.tint[j] * 0.4 - rgb[j]) * kk; }
+        const cu = 0.5 + az * Math.max(Math.sin(pol * D), 0.2) / Math.max(Math.sin(HW_MID * D), 0.2) / HW_H;
+        const row = G.gv[k] + 9 - HCOV_RING0;
+        if (cu >= 0 && cu < 1 && row >= 0 && row < HCOV_N) {
+          hTexel(Math.floor(cu * HCOV_N), row, cov);                // 一颗灯一格，不插值
+          for (let j = 0; j < 3; j++) rgb[j] = cov[j] * pulse;
         } else {
-          const cu = 0.5 + az * Math.max(Math.sin(pol * D), 0.2) / Math.max(Math.sin(HW_MID * D), 0.2) / HW_H;
-          const row = Math.max(0, Math.min(HCOV_N - 1, G.gv[k] + 9 - HCOV_RING0));
-          if (cu >= 0 && cu < 1) {
-            hTexel(Math.floor(cu * HCOV_N), row, cov);              // 一颗灯一格，不插值
-            for (let j = 0; j < 3; j++) rgb[j] = cov[j] * pulse;
-          } else {
-            const d = cu < 0 ? -cu : cu - 1, melt = 0.9 * Math.exp(-d * 2.5);
-            hTexel(cu < 0 ? 0 : HCOV_N - 1, row, cov);
-            for (let j = 0; j < 3; j++) rgb[j] = (rgb[j] * SEA_K * 0.8 * (1 - melt) + cov[j] * 0.85 * melt) * pulse;
-          }
+          const dx = cu < 0 ? -cu : cu >= 1 ? cu - 1 : 0;
+          const dy = row >= HCOV_N ? (row - HCOV_N + 1) / HCOV_N : row < 0 ? -row / HCOV_N : 0;
+          const melt = 0.9 * Math.exp(-Math.hypot(dx, dy) * 2.5);
+          hTexel(Math.max(0, Math.min(HCOV_N - 1, Math.floor(cu * HCOV_N))), Math.max(0, Math.min(HCOV_N - 1, row)), cov);
+          for (let j = 0; j < 3; j++) rgb[j] = (rgb[j] * SEA_K * 0.8 * (1 - melt) + cov[j] * 0.85 * melt) * pulse;
         }
       }
       for (let j = 0; j < 3; j++) {
