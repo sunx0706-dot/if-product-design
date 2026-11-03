@@ -80,7 +80,7 @@ RIM_LIGHT_BRIGHTNESS = 3.0   # 碗沿状态光亮度（0 = 不亮，比如待机
 FACE = 'calm'           # 球上显示的表情：calm 平静 / happy 开心 / joy 大笑 / shy 害羞 / curious 好奇 / puzzled 疑惑 / surprised 惊讶 /
                         # sad 难过 / sleepy 困了 / focus 专注 / content 满足 / talk_b 说话 / laugh 大笑张嘴 / wow 惊讶小圆嘴 / confirm / error / mute
 SECTION = False         # True：沿中线切开，从侧面看内部结构
-EXPORT_DIR = ''         # 填一个文件夹路径（如 'C:/Users/me/Desktop/stl'）就导出 3D 打印文件（STL，毫米）：底座、样机版底座、挂坠、球形骨架、球壳
+EXPORT_DIR = ''         # 填一个文件夹路径（如 'C:/Users/me/Desktop/stl'）就导出 3D 打印文件（STL，毫米）：底座、样机版底座、球形骨架、球壳、4 个内部结构件（挂坠用 tools/pendant_case.py）
 RENDER_PATH = ''        # 填一个图片路径（如 'C:/Users/me/Desktop/render.png'）运行后直接渲染并保存
 BASE_FINISH = '白陶瓷'  # 底座材质。定稿：白陶瓷 #FAFAF8（量产用白色哑光塑料仿陶瓷）；其余 '哑光金属' / '织物包覆' / '胡桃木' 仅供对比
 COMPARE_DIR = ''        # 填一个文件夹路径，就把四种底座各渲染一张存进去（每张一两分钟）
