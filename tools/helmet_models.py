@@ -1,4 +1,4 @@
-"""家庭版头盔（2026-11 第三版）：23 款，每款都是**一个光滑的整体**，靠配色和图案出角色，不靠零件堆。
+"""家庭版头盔（2026-11 第三版）：18 款，每款都是**一个光滑的整体**，靠配色和图案出角色，不靠零件堆。
 
 做法：每款用一个「距离场」描述形状——球面上一层 2.2 mm 的壳（正面开脸的窗口，窗口边、下沿都是圆滚滚的卷边），
 耳朵、角、帽顶这些只做成从壳上「长出来」的柔和鼓包（平滑融合，没有接缝、没有细杆、没有插上去的零件），
@@ -235,7 +235,7 @@ class Paint(MC.Layers):
         return self.soft(w - self.edge, 1.0) * self.soft(self.pol - 40, 1) * self.soft(60 - self.aaz, 2) * self.soft(EDGE - 3 - self.pol, 1)
 
 
-# ---------- 23 款：形状只是几个柔和的鼓包，角色靠颜色 ----------
+# ---------- 18 款：形状只是几个柔和的鼓包，角色靠颜色 ----------
 def E(az, pol, off, size, **k):
     return Bump('ell', az, pol, off, size, **k)
 
@@ -317,8 +317,8 @@ def pilot(P=None):
 
 
 def wizard(P=None):
-    """小魔法师：尖帽顶和壳长成一体，深紫色，金色星星"""
-    bumps = [C(0, 0, -6, (40, 4, 66), blend=14)]
+    """小魔法师：尖帽顶和壳长成一体，深紫色，金色星星（2026-11 压矮：帽尖从 66 mm 降到 34 mm，整顶高约 115 mm，和小厨师差不多）"""
+    bumps = [C(0, 0, -6, (42, 5, 34), blend=14)]
     if P is None:
         return bumps
     P.fill('#5B4A8B')
@@ -356,16 +356,6 @@ def detective(P=None):
     P.put(P.rim(), '#6A4C35')
 
 
-def builder(P=None):
-    """小建筑工：黄色安全帽，顶上一道筋，白色反光条"""
-    bumps = [E(0, 0, 3, (11, 72, 7), blend=6)]
-    if P is None:
-        return bumps
-    P.fill('#EDBB3E')
-    P.put(P.on(0), '#D9A12C')
-    P.put(P.lat(72, 77) * P.soft(P.aaz - 55, 2), '#F3F1EA')
-    P.put(P.spot(0, 40, 5), '#4A4F59')
-    P.put(P.rim(), '#4A4F59')
 
 
 def dino(P=None):
@@ -418,19 +408,6 @@ def dog(P=None):
     P.put(P.rim(), '#9C6B4A')
 
 
-def tiger(P=None):
-    """小老虎：两只圆耳朵，橘色、黑色虎纹，额头「王」"""
-    bumps = [E(-54, 27, 2, (12, 12, 7), blend=5)]
-    if P is None:
-        return bumps
-    P.fill('#E9954E')
-    P.put(P.on(0) * P.spot(-54, 27, 6), '#F4E3C8')
-    stripes = (np.abs(np.sin(P.pol * DEG * 9 + P.aaz * DEG * 1.5)) < 0.2) * P.soft(P.aaz - 62, 2) * P.soft(90 - P.pol, 1)
-    P.put(stripes, '#2E2B2A')
-    a, pol = P.aaz, P.pol
-    wang = ((a < 6) & ((np.abs(pol - 28) < 0.9) | (np.abs(pol - 33) < 0.9) | (np.abs(pol - 38) < 0.9))) | ((a < 0.9) & (np.abs(pol - 33) < 5))
-    P.put(wang, '#2E2B2A')
-    P.put(P.rim(), '#F4E3C8')
 
 
 def piggy(P=None):
@@ -444,16 +421,6 @@ def piggy(P=None):
     P.put(P.rim(), '#E9A3A8')
 
 
-def penguin(P=None):
-    """企鹅：深蓝身子，窗口周围一圈白色脸，小黄嘴"""
-    bumps = [C(0, 50, -1, (5, 1, 8), tilt=-60, blend=2)]
-    if P is None:
-        return bumps
-    P.fill('#33405A')
-    P.put(P.frame(10) + P.soft(54 - P.pol, 2) * P.soft(P.pol - 38, 2) * P.soft(32 - P.aaz, 3), '#E8E3D8')
-    P.put(P.on(0), '#EBA75A')
-    P.put(P.spot(-40, 60, 3.5), '#EFA9A3')
-    P.put(P.rim(), '#26304A')
 
 
 def chick(P=None):
@@ -467,52 +434,8 @@ def chick(P=None):
     P.put(P.rim(), '#E3BE5C')
 
 
-def fox(P=None):
-    """小狐狸：两只大尖耳（长在壳上），橘红色，窗口下面一圈白，耳尖深色"""
-    bumps = [C(-44, 24, -2, (15, 2.5, 30), tilt=-8, blend=6)]
-    if P is None:
-        return bumps
-    P.fill('#E07B45')
-    P.put(P.on(0) * P.soft(P.p[:, 1] - 108, 2), '#3B2F2C')
-    P.put(P.frame(7) * P.soft(P.pol - 70, 2), '#F5EBDD')
-    P.put(P.soft(P.pol - 82, 2) * P.soft(P.aaz - 50, 2), '#F5EBDD')
-    P.put(P.rim(), '#B85E33')
 
 
-def unicorn(P=None):
-    """独角兽：额头一只金色角（长在壳上），浅紫色，后脑一道粉蓝相间的鬃毛（4 色）"""
-    bumps = [C(0, 16, -2, (8, 1.5, 34), tilt=-25, blend=5)]
-    if P is None:
-        return bumps
-    P.fill('#DED6EC')
-    P.put(P.on(0), '#E8C766')
-    band = P.soft(14 - (180 - P.aaz), 1.5)
-    for i in range(6):
-        P.put(band * P.lat(5 + i * 13, 18 + i * 13, 0.8), '#E9A3B2' if i % 2 == 0 else '#9DB8E3')
-    P.put(P.spot(-38, 52, 3.5), '#E9A3B2')
-    P.put(P.rim(), '#9DB8E3')
-
-def frog(P=None):
-    """青蛙：头顶两只大眼睛（鼓包），绿色，眼白眼珠画上去，深绿卷边（4 色）"""
-    bumps = [E(-30, 22, 6, (14, 14, 13), blend=6)]
-    if P is None:
-        return bumps
-    P.fill('#86BE7E')
-    eye = P.on(0)
-    P.put(eye * P.spot(-30, 32, 9), '#F5F3EF')
-    P.put(eye * P.spot(-30, 34, 4.5), '#2B2320')
-    P.put(P.spot(-38, 58, 3.5), '#5E9757')
-    P.put(P.rim(), '#5E9757')
-
-def bear(P=None):
-    """小熊：两只圆耳朵，栗色，耳朵里浅色，窗口下面浅色嘴套"""
-    bumps = [E(-54, 27, 3, (14, 14, 8), blend=6)]
-    if P is None:
-        return bumps
-    P.fill('#A87A5A')
-    P.put(P.on(0) * P.spot(-54, 27, 7), '#E8C9A9')
-    P.put(P.frame(6) * P.soft(P.pol - 75, 2), '#E8C9A9')
-    P.put(P.rim(), '#7D573F')
 
 
 def cloud(P=None):
@@ -527,14 +450,38 @@ def cloud(P=None):
     P.put(P.rim(), '#9CC1DD')
 
 
+def frog(P=None):
+    """青蛙：头顶两只大眼睛（鼓包），绿色，眼白眼珠画上去，深绿卷边（4 色）"""
+    bumps = [E(-30, 22, 6, (14, 14, 13), blend=6)]
+    if P is None:
+        return bumps
+    P.fill('#86BE7E')
+    eye = P.on(0)
+    P.put(eye * P.spot(-30, 32, 9), '#F5F3EF')
+    P.put(eye * P.spot(-30, 34, 4.5), '#2B2320')
+    P.put(P.spot(-38, 58, 3.5), '#5E9757')
+    P.put(P.rim(), '#5E9757')
+
+
+
+def bear(P=None):
+    """小熊：两只圆耳朵，栗色，耳朵里浅色，窗口下面浅色嘴套"""
+    bumps = [E(-54, 27, 3, (14, 14, 8), blend=6)]
+    if P is None:
+        return bumps
+    P.fill('#A87A5A')
+    P.put(P.on(0) * P.spot(-54, 27, 7), '#E8C9A9')
+    P.put(P.frame(6) * P.soft(P.pol - 75, 2), '#E8C9A9')
+    P.put(P.rim(), '#7D573F')
+
+
+
 DESIGNS = [
     ('职业', 'chef', '小厨师', chef), ('职业', 'astronaut', '小宇航员', astronaut), ('职业', 'firefighter', '小消防员', firefighter),
     ('职业', 'police', '小警察', police), ('职业', 'nurse', '小护士', nurse), ('职业', 'pilot', '小飞行员', pilot),
     ('职业', 'wizard', '小魔法师', wizard), ('职业', 'pirate', '小海盗', pirate), ('职业', 'detective', '小侦探', detective),
-    ('职业', 'builder', '小建筑工', builder),
     ('动物', 'dino', '小恐龙', dino), ('动物', 'kitty', '小猫', kitty), ('动物', 'panda', '熊猫', panda), ('动物', 'dog', '小狗', dog),
-    ('动物', 'tiger', '小老虎', tiger), ('动物', 'piggy', '小猪', piggy), ('动物', 'penguin', '企鹅', penguin),
-    ('动物', 'chick', '小鸡', chick), ('动物', 'fox', '小狐狸', fox), ('动物', 'unicorn', '独角兽', unicorn), ('动物', 'frog', '青蛙', frog),
+    ('动物', 'piggy', '小猪', piggy), ('动物', 'chick', '小鸡', chick), ('动物', 'frog', '青蛙', frog),
     ('动物', 'bear', '小熊', bear), ('其他', 'cloud', '云朵', cloud),
 ]
 

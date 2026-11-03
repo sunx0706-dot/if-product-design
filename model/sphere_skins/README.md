@@ -18,5 +18,5 @@
 
 ## 头盔
 
-头盔另外放在 `model/helmets/`（23 款，3D 多色打印，`tools/helmet_models.py`）。这里早先的 3 个基础外壳（宇航员、安全帽、猫耳头盔）已经删掉。
+头盔另外放在 `model/helmets/`（18 款，3D 多色打印，`tools/helmet_models.py`）。这里早先的 3 个基础外壳（宇航员、安全帽、猫耳头盔）已经删掉。
 发箍顶上那片磁铁 **N 极朝里**，头盔顶上那片 **S 极朝里**，球顶的磁场小板（`hardware/hat-sensor`）靠这个分清戴的是哪个。

@@ -86,19 +86,19 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   };
   const COLS = [['燕麦', '#D9C9AE'], ['炭灰', '#4B4C52'], ['墨绿', '#3F5A4A'], ['雾蓝', '#8EA3B9'], ['鼠尾草', '#A3B18F'],
                 ['焦糖', '#A8683C'], ['藏青', '#2F3D5C'], ['芥末', '#C9A23F'], ['樱粉', '#E2B4AE']];
-  const HELMS = [['', '不戴'], ['bear', '小熊'], ['panda', '熊猫'], ['fox', '小狐狸'], ['astronaut', '小宇航员'], ['piggy', '小猪'], ['tiger', '小老虎'], ['penguin', '企鹅']];
+  const HELMS = [['', '不戴'], ['bear', '小熊'], ['panda', '熊猫'], ['dino', '小恐龙'], ['astronaut', '小宇航员'], ['piggy', '小猪'], ['dog', '小狗'], ['chick', '小鸡']];
   const PRESETS = [
     { name: '素颜', sub: '燕麦针织', helm: '', mat: 'knit', col: '燕麦' },
     { name: '小熊', sub: '燕麦针织', helm: 'bear', mat: 'knit', col: '燕麦' },
     { name: '熊猫', sub: '炭灰毛呢', helm: 'panda', mat: 'wool', col: '炭灰' },
-    { name: '小狐狸', sub: '墨绿毛呢', helm: 'fox', mat: 'wool', col: '墨绿' },
+    { name: '小恐龙', sub: '墨绿毛呢', helm: 'dino', mat: 'wool', col: '墨绿' },
     { name: '小宇航员', sub: '雾蓝硅胶', helm: 'astronaut', mat: 'silicone', col: '雾蓝' },
     { name: '小猪', sub: '鼠尾草硅胶', helm: 'piggy', mat: 'silicone', col: '鼠尾草' },
-    { name: '小老虎', sub: '焦糖皮革', helm: 'tiger', mat: 'leather', col: '焦糖' },
-    { name: '企鹅', sub: '芥末针织', helm: 'penguin', mat: 'knit', col: '芥末' },
+    { name: '小狗', sub: '焦糖皮革', helm: 'dog', mat: 'leather', col: '焦糖' },
+    { name: '小鸡', sub: '藏青针织', helm: 'chick', mat: 'knit', col: '藏青' },
   ];
-  const HCOL = { bear: ['#A87A5A', '#E8C9A9'], panda: ['#E4DCCD', '#2E2B2A'], fox: ['#E07B45', '#F5EBDD'], astronaut: ['#C5D0DC', '#F08A4B'],
-                 piggy: ['#F2BFC1', '#B86D74'], tiger: ['#E9954E', '#2E2B2A'], penguin: ['#33405A', '#EBA75A'] };
+  const HCOL = { bear: ['#A87A5A', '#E8C9A9'], panda: ['#E4DCCD', '#2E2B2A'], dino: ['#9CC98A', '#F0A35C'], astronaut: ['#C5D0DC', '#F08A4B'],
+                 piggy: ['#F2BFC1', '#B86D74'], dog: ['#EDD9B8', '#9C6B4A'], chick: ['#F2D57E', '#E8955A'] };
   const S = { mat: 'knit', col: '燕麦', helm: '', open: 50 };
 
   // ---------- 底座外形（毫米，球心在原点，y 朝上，z 朝前；和 tools/blender_template.py 一样） ----------

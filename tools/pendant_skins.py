@@ -1,4 +1,4 @@
-"""户外版挂坠的可换外壳（2026-11 第二版）：和家庭版 23 款头盔一一对应（同一个角色、同一套配色），多色 3D 打印。
+"""户外版挂坠的可换外壳（2026-11 第二版）：和家庭版 18 款头盔一一对应（同一个角色、同一套配色），多色 3D 打印。
 
 2026-11：整圈侧边都包住，只留背面（伊芙的脸、光圈、麦克风孔、背面不盖）；底座充电槽跟着加大，带着外壳直接放上去充电。
 和头盔一样的做法：一个光滑的整体，耳朵、角、帽顶只是从外圈「长出来」的柔和鼓包，
@@ -165,7 +165,7 @@ E = lambda th, out, size, **k: Bump('ell', th, out, size, **k)
 C = lambda th, out, size, **k: Bump('cone', th, out, size, **k)
 
 
-# ---------- 23 款（和 tools/helmet_models.py 一一对应，同一套颜色） ----------
+# ---------- 18 款（和 tools/helmet_models.py 一一对应，同一套颜色） ----------
 def chef(P=None):
     b = [E(0, RO + 1.5, (8.5, 1.9, 5.5), blend=1.6), E(-26, RO + 0.6, (5, 1.8, 4), blend=1.4)]
     if P is None:
@@ -212,14 +212,14 @@ def pilot(P=None):
 
 
 def wizard(P=None):
-    b = [C(0, RO - 2.5, (5.5, 0.9, 13), blend=1.5)]
+    b = [C(0, RO - 2.5, (5.8, 1.0, 7.5), blend=1.5)]   # 2026-11 压矮：帽尖 13 → 7.5 mm
     if P is None:
         return b
-    P.fill('#5B4A8B'); P.put(P.on(0) * P.soft(P.rho - 27, 0.4), '#6C59A3')
+    P.fill('#5B4A8B'); P.put(P.on(0) * P.soft(P.rho - 23.5, 0.4), '#6C59A3')
     for th, r in ((-60, 0.9), (-120, 0.9), (-170, 0.8), (0, 0.0)):
         if r:
             P.put(P.dot(th, 18.9, r), '#E8C766')
-    P.put(P.dot(0, RO + 6, 1.2), '#E8C766'); P.put(P.outer(), '#3F3363')
+    P.put(P.dot(0, RO + 2.2, 1.1), "#E8C766"); P.put(P.outer(), "#3F3363")
 
 
 def pirate(P=None):
@@ -240,12 +240,6 @@ def detective(P=None):
     P.put(lines * 0.8 + P.on(0), '#7A5A3F'); P.put(P.outer(), '#6A4C35')
 
 
-def builder(P=None):
-    b = [E(0, RO + 0.3, (2.6, 1.9, 2.8), blend=1.0)]
-    if P is None:
-        return b
-    P.fill('#EDBB3E'); P.put(P.on(0), '#D9A12C'); P.put(P.arc(125, 180) * P.soft(np.abs(P.rho - 19) - 0.0, 0.3) * 0 + P.arc(125, 180), '#F3F1EA')
-    P.put(P.outer(), '#4A4F59')
 
 
 def dino(P=None):
@@ -280,12 +274,6 @@ def dog(P=None):
     P.fill('#EDD9B8'); P.put(P.on(0), '#9C6B4A'); P.put(P.arc(0, 22), '#C49A70'); P.put(P.outer(), '#9C6B4A')
 
 
-def tiger(P=None):
-    b = [E(-40, RO + 0.8, (3.2, 1.9, 3.2), blend=1.0)]
-    if P is None:
-        return b
-    P.fill('#E9954E'); P.put(P.on(0) * P.dot(-40, RO + 1.3, 1.6) * P.soft(P.z - Z1 + 0.25, 0.3), '#F4E3C8')
-    P.put((np.abs(np.sin(P.th * DEG * 10)) < 0.16) * P.arc(30, 170), '#2E2B2A'); P.put(P.outer(), '#F4E3C8')
 
 
 def piggy(P=None):
@@ -295,11 +283,6 @@ def piggy(P=None):
     P.fill('#F2BFC1'); P.put(P.on(0), '#E9A3A8'); P.put(P.outer(), '#E9A3A8')
 
 
-def penguin(P=None):
-    b = [E(-100, RO + 0.2, (4.0, 1.6, 2.2), blend=1.0)]
-    if P is None:
-        return b
-    P.fill('#33405A'); P.put(P.arc(110, 180), '#E8E3D8'); P.put(P.dot(0, 18.9, 1.0), '#EBA75A'); P.put(P.outer(), '#26304A')
 
 
 def chick(P=None):
@@ -309,21 +292,8 @@ def chick(P=None):
     P.fill('#F2D57E'); P.put(P.dot(-110, 18.9, 1.1), '#F0A7A0'); P.put(P.dot(0, 18.9, 0.9), '#E8955A'); P.put(P.outer(), '#E3BE5C')
 
 
-def fox(P=None):
-    b = [C(-32, RO - 1.5, (4.2, 0.7, 9.0), blend=1.0)]
-    if P is None:
-        return b
-    P.fill('#E07B45'); P.put(P.on(0) * P.soft(P.rho - 27.5, 0.4), '#3B2F2C'); P.put(P.arc(120, 180), '#F5EBDD'); P.put(P.outer(), '#B85E33')
 
 
-def unicorn(P=None):
-    b = [C(0, RO - 1.0, (2.4, 0.5, 9.0), blend=0.9)]
-    if P is None:
-        return b
-    P.fill('#DED6EC'); P.put(P.on(0), '#E8C766')
-    for i, th in enumerate((-25, -45, -65, -85)):
-        P.put(P.arc(abs(th) - 8, abs(th) + 8) * (1 if True else 0), '#E9A3B2' if i % 2 == 0 else '#9DB8E3')
-    P.put(P.outer(), '#9DB8E3')
 
 
 def frog(P=None):
@@ -352,10 +322,8 @@ DESIGNS = [
     ('职业', 'chef', '小厨师', chef), ('职业', 'astronaut', '小宇航员', astronaut), ('职业', 'firefighter', '小消防员', firefighter),
     ('职业', 'police', '小警察', police), ('职业', 'nurse', '小护士', nurse), ('职业', 'pilot', '小飞行员', pilot),
     ('职业', 'wizard', '小魔法师', wizard), ('职业', 'pirate', '小海盗', pirate), ('职业', 'detective', '小侦探', detective),
-    ('职业', 'builder', '小建筑工', builder),
     ('动物', 'dino', '小恐龙', dino), ('动物', 'kitty', '小猫', kitty), ('动物', 'panda', '熊猫', panda), ('动物', 'dog', '小狗', dog),
-    ('动物', 'tiger', '小老虎', tiger), ('动物', 'piggy', '小猪', piggy), ('动物', 'penguin', '企鹅', penguin),
-    ('动物', 'chick', '小鸡', chick), ('动物', 'fox', '小狐狸', fox), ('动物', 'unicorn', '独角兽', unicorn), ('动物', 'frog', '青蛙', frog),
+    ('动物', 'piggy', '小猪', piggy), ('动物', 'chick', '小鸡', chick), ('动物', 'frog', '青蛙', frog),
     ('动物', 'bear', '小熊', bear), ('其他', 'cloud', '云朵', cloud),
 ]
 
