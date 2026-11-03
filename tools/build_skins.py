@@ -124,7 +124,7 @@ def build():
     body = (SHELL.format(gap=14)
             + f'<svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs>{DEFS}</defs></svg>\n'
             + header('工作页 · 配件', '脸不换，衣服随你换', '只换底座套和挂坠圈，头上不戴东西。', 560)
-            + f'<div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 4px">底座套 · 1–1.5 mm 软套，从上往下套</div><div style="display: flex; justify-content: space-between">{sleeves}</div></div>\n'
+            + f'<div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 4px">底座套 · 1–1.5 mm 软布，一圈围上、背后魔术贴（定稿见 X17）</div><div style="display: flex; justify-content: space-between">{sleeves}</div></div>\n'
             + f'''<div style="display: flex; gap: 48px; align-items: flex-start; margin-top: 10px">
 <div><div style="font-size: 15px; color: #8E9AAF; margin-bottom: 8px">挂坠圈 · 和底座套成对</div><div style="display: flex; gap: 12px">{rings}</div></div>
 <div style="flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; font-size: 13px; line-height: 1.6; color: #B7C1D1">{rules}</div>

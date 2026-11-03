@@ -1292,11 +1292,7 @@ def export_parts(shell, base):
     bpy.data.objects.remove(cutter, do_unlink=True)
     parts.append(mock)
     report.append(f'样机版底座：底板中间开 Ø{2 * hole_r * 10:.0f} mm 孔，16 cm 亚克力球放进去后球心在 {CENTER_Z:.1f} cm，和设计一致')
-    if 'pendant_profiles' in CTX:
-        for name, prof in zip(('挂坠机身_打印', '挂坠圆顶_打印'), CTX['pendant_profiles']):
-            ob = to_object(name, revolve(prof, 128), bpy.context.scene.collection, [], smooth=True)
-            ob.data.transform(Matrix.Scale(0.01, 4))
-            parts.append(ob)
+    # 挂坠的打印件不从这里出：以 tools/pendant_case.py 为准（机身带外壳卡槽、后盖、圆顶光圈三件）
     export_stl(parts)
     for ob in parts:
         if ob.name.endswith('_打印') or ob is mock:
