@@ -1,0 +1,434 @@
+<meta charset="utf-8">
+<title>伊芙底座套</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root { --bg: #F6F3EE; --ink: #26231F; --sub: #6F675E; --card: #FFFFFF; --line: #E2DCD3; --chip: #FFFFFF; --on: #26231F; --on-ink: #FFFFFF; --stage-a: #ECE8E2; --stage-b: #D9D5CF; --accent: #2F8FA8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #191816; --ink: #F1ECE5; --sub: #ABA298; --card: #23211E; --line: #3A3631; --chip: #23211E; --on: #F1ECE5; --on-ink: #191816; --stage-a: #2A2825; --stage-b: #1E1C1A; --accent: #6CC3D9; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #191816; --ink: #F1ECE5; --sub: #ABA298; --card: #23211E; --line: #3A3631; --chip: #23211E; --on: #F1ECE5; --on-ink: #191816; --stage-a: #2A2825; --stage-b: #1E1C1A; --accent: #6CC3D9; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; line-height: 1.6; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; }
+h1 { font-size: 26px; margin: 0; text-wrap: balance; }
+.lede { color: var(--sub); margin: 0; max-width: 68ch; }
+.main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.stage { position: relative; border-radius: 18px; overflow: hidden; background: radial-gradient(120% 90% at 50% 30%, var(--stage-a), var(--stage-b)); aspect-ratio: 4 / 4.4; max-width: 100%; touch-action: none; cursor: grab; }
+.stage canvas { width: 100%; height: 100%; display: block; }
+.hint { position: absolute; left: 14px; bottom: 10px; font-size: 12px; color: var(--sub); }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: grid; gap: 16px; min-width: 0; }
+.label { font-size: 12px; letter-spacing: .06em; color: var(--sub); margin-bottom: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+button.chip { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 999px; padding: 6px 13px; cursor: pointer; }
+button.chip[aria-pressed="true"] { background: var(--on); color: var(--on-ink); border-color: var(--on); }
+button.sw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--card); outline: 1px solid var(--line); cursor: pointer; padding: 0; }
+button.sw[aria-pressed="true"] { outline: 2px solid var(--on); outline-offset: 2px; }
+.swname { font-size: 13px; color: var(--sub); margin-top: 6px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.preset { font: inherit; text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 14px; padding: 10px 12px; cursor: pointer; display: grid; gap: 2px; }
+.preset[aria-pressed="true"] { border-color: var(--on); box-shadow: inset 0 0 0 1px var(--on); }
+.preset b { font-size: 14px; }
+.preset span { font-size: 12px; color: var(--sub); }
+.dots { display: flex; gap: 4px; margin-top: 4px; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.note { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.note h3 { margin: 0 0 6px; font-size: 15px; }
+.note p { margin: 0; font-size: 14px; color: var(--sub); }
+.status { font-size: 13px; color: var(--sub); min-height: 1.5em; }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <h1>伊芙的底座套 · 半包款</h1>
+    <p class="lede">只包住底座的背面和两侧，正面那一大片白色陶瓷照样露着；挂坠和指纹区都落在白色里，套子上不用开孔。头盔负责角色，底座套负责质感。</p>
+  </header>
+
+  <section>
+    <div class="label">搭配推荐（点一下换上）</div>
+    <div class="presets" id="presets"></div>
+  </section>
+
+  <div class="main">
+    <div class="stage" id="stage"><canvas id="cv"></canvas><div class="hint">拖动转着看</div></div>
+    <div class="panel">
+      <div><div class="label">材质</div><div class="row" id="mats"></div><div class="swname" id="matnote"></div></div>
+      <div><div class="label">颜色</div><div class="row" id="cols"></div><div class="swname" id="colname"></div></div>
+      <div><div class="label">球上戴的头盔</div><div class="row" id="helms"></div></div>
+      <div><div class="label">前面的开口边</div><div class="row" id="edges"></div></div>
+      <div>
+        <div class="label">正面露出多少白色：<span id="openv"></span></div>
+        <input type="range" id="open" min="45" max="80" step="1" value="60" aria-label="开口半角（度）">
+      </div>
+      <div class="status" id="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <section class="notes">
+    <div class="note"><h3>怎么套上、怎么不掉</h3><p>下沿是一圈松紧包边，往里勾住底座最下面那一圈 5 mm 宽的平台（像床笠勾住床垫）；底座上粗下细，套子包过背面一大半，自己就抱紧了。上沿停在碗沿下面 5 mm。</p></div>
+    <div class="note"><h3>什么都不挡</h3><p>正面的挂坠槽（已按带外壳的挂坠加大）和右前方的指纹区都在开口里；碗沿的状态灯和麦克风在上沿上面；出声孔和待机光在底脚缝里，下沿只勾到平台边，碰不到。</p></div>
+    <div class="note"><h3>四种材质</h3><p>针织（软、有毛衣感）、毛呢（哑光、秋冬）、皮革（压纹、包边走明线）、亲肤硅胶（好擦、适合厨房）。都是 1–1.5 mm 厚的一片布料，裁片 + 包边，不用开模。</p></div>
+    <div class="note"><h3>和头盔怎么搭</h3><p>不和头盔一一对应：出 6–9 个颜色，用户自己配。推荐的搭配见上面——同色系显得安静，撞色显得活泼。</p></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  const T = window.THREE, statusEl = document.getElementById('status');
+  if (!T) { statusEl.textContent = '3D 库没载入成功，刷新一下试试'; return; }
+
+  // ---------- 数据 ----------
+  const CALM = [[4,11,0.45],[4,12,0.45],[4,13,0.45],[5,10,0.5],[5,11,0.94],[5,12,1.0],[5,13,0.94],[5,14,0.5],[6,9,0.5],[6,10,1.0],[6,11,1.0],[6,12,1.0],[6,13,1.0],[6,14,1.0],[6,15,0.5],[7,9,0.88],[7,10,1.0],[7,11,1.0],[7,12,1.0],[7,13,1.0],[7,14,1.0],[7,15,0.88],[8,9,1.0],[8,10,1.0],[8,11,1.0],[8,12,1.0],[8,13,1.0],[8,14,1.0],[8,15,1.0],[9,9,1.0],[9,10,1.0],[9,11,1.0],[9,12,1.0],[9,13,1.0],[9,14,1.0],[9,15,1.0],[10,9,1.0],[10,10,1.0],[10,11,1.0],[10,12,1.0],[10,13,1.0],[10,14,1.0],[10,15,1.0],[11,9,0.88],[11,10,1.0],[11,11,1.0],[11,12,1.0],[11,13,1.0],[11,14,1.0],[11,15,0.88],[12,9,0.5],[12,10,1.0],[12,11,1.0],[12,12,1.0],[12,13,1.0],[12,14,1.0],[12,15,0.5],[13,10,0.5],[13,11,0.94],[13,12,1.0],[13,13,0.94],[13,14,0.5],[18,10,0.5],[18,11,0.94],[18,12,1.0],[18,13,0.94],[18,14,0.5],[19,9,0.5],[19,10,1.0],[19,11,1.0],[19,12,1.0],[19,13,1.0],[19,14,1.0],[19,15,0.5],[20,9,0.88],[20,10,1.0],[20,11,1.0],[20,12,1.0],[20,13,1.0],[20,14,1.0],[20,15,0.88],[21,9,1.0],[21,10,1.0],[21,11,1.0],[21,12,1.0],[21,13,1.0],[21,14,1.0],[21,15,1.0],[22,9,1.0],[22,10,1.0],[22,11,1.0],[22,12,1.0],[22,13,1.0],[22,14,1.0],[22,15,1.0],[23,9,1.0],[23,10,1.0],[23,11,1.0],[23,12,1.0],[23,13,1.0],[23,14,1.0],[23,15,1.0],[24,9,0.88],[24,10,1.0],[24,11,1.0],[24,12,1.0],[24,13,1.0],[24,14,1.0],[24,15,0.88],[25,9,0.5],[25,10,1.0],[25,11,1.0],[25,12,1.0],[25,13,1.0],[25,14,1.0],[25,15,0.5],[26,10,0.5],[26,11,0.94],[26,12,1.0],[26,13,0.94],[26,14,0.5],[27,11,0.45],[27,12,0.45],[27,13,0.45]];
+  const MATS = {
+    knit:    { name: '针织', note: '软软的，有毛衣感；开口和上沿是一圈罗纹包边' },
+    wool:    { name: '毛呢', note: '哑光、细绒，秋冬款' },
+    leather: { name: '皮革', note: '细压纹，包边走一道明线' },
+    silicone:{ name: '亲肤硅胶', note: '光滑好擦，适合放厨房' },
+  };
+  const COLS = [['燕麦', '#D9C9AE'], ['炭灰', '#4B4C52'], ['墨绿', '#3F5A4A'], ['雾蓝', '#8EA3B9'], ['鼠尾草', '#A3B18F'],
+                ['焦糖', '#A8683C'], ['藏青', '#2F3D5C'], ['芥末', '#C9A23F'], ['樱粉', '#E2B4AE']];
+  const HELMS = [['', '不戴'], ['bear', '小熊'], ['panda', '熊猫'], ['fox', '小狐狸'], ['astronaut', '小宇航员'], ['piggy', '小猪'], ['tiger', '小老虎'], ['penguin', '企鹅']];
+  const PRESETS = [
+    { name: '素颜', sub: '燕麦针织', helm: '', mat: 'knit', col: '燕麦' },
+    { name: '小熊', sub: '燕麦针织', helm: 'bear', mat: 'knit', col: '燕麦' },
+    { name: '熊猫', sub: '炭灰毛呢', helm: 'panda', mat: 'wool', col: '炭灰' },
+    { name: '小狐狸', sub: '墨绿毛呢', helm: 'fox', mat: 'wool', col: '墨绿' },
+    { name: '小宇航员', sub: '雾蓝硅胶', helm: 'astronaut', mat: 'silicone', col: '雾蓝' },
+    { name: '小猪', sub: '鼠尾草硅胶', helm: 'piggy', mat: 'silicone', col: '鼠尾草' },
+    { name: '小老虎', sub: '焦糖皮革', helm: 'tiger', mat: 'leather', col: '焦糖' },
+    { name: '企鹅', sub: '芥末针织', helm: 'penguin', mat: 'knit', col: '芥末' },
+  ];
+  const HCOL = { bear: ['#A87A5A', '#E8C9A9'], panda: ['#E4DCCD', '#2E2B2A'], fox: ['#E07B45', '#F5EBDD'], astronaut: ['#C5D0DC', '#F08A4B'],
+                 piggy: ['#F2BFC1', '#B86D74'], tiger: ['#E9954E', '#2E2B2A'], penguin: ['#33405A', '#EBA75A'] };
+  const S = { mat: 'knit', col: '燕麦', helm: '', open: 60, edge: 'straight' };
+
+  // ---------- 底座外形（毫米，球心在原点，y 朝上，z 朝前；和 tools/blender_template.py 一样） ----------
+  const bz = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
+  const WALL = [];
+  for (let i = 0; i <= 120; i++) { const t = i / 120; WALL.push([bz(t, 83, 87.5, 77, 60), bz(t, -20, -39, -66, -75)]); }
+  const wallAt = y => { for (let i = 1; i < WALL.length; i++) if (WALL[i][1] <= y) { const a = WALL[i - 1], b = WALL[i], k = (y - a[1]) / (b[1] - a[1]); return a[0] + (b[0] - a[0]) * k; } return 60; };
+  const slopeAt = y => (wallAt(y + 0.5) - wallAt(y - 0.5));          // dr/dy
+
+  // ---------- 渲染器、场景 ----------
+  const cv = document.getElementById('cv'), stage = document.getElementById('stage');
+  const R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  R.physicallyCorrectLights = false;
+  const scene = new T.Scene();
+  const cam = new T.PerspectiveCamera(26, 1, 10, 4000);
+
+  // 摄影棚环境（给亮面的球、陶瓷底座反光用）
+  (() => {
+    const env = new T.Scene(), room = new T.Mesh(new T.BoxGeometry(1000, 600, 1000), new T.MeshBasicMaterial({ color: 0x55585e, side: T.BackSide }));
+    env.add(room);
+    const panel = (w, h, pos, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k, k), side: T.DoubleSide })); m.position.set(...pos); m.lookAt(0, 0, 0); env.add(m); };
+    panel(260, 260, [-380, 260, 160], 9);       // 左上主光柔光箱：球上那颗小高光
+    panel(500, 160, [0, 290, -200], 2.2);        // 顶灯
+    panel(160, 300, [420, 60, 120], 1.6);        // 右侧补光
+    panel(800, 120, [0, -250, 400], 0.6);        // 地面反光
+    const pm = new T.PMREMGenerator(R);
+    scene.environment = pm.fromScene(env, 0.02).texture;
+  })();
+  scene.add(new T.HemisphereLight(0xffffff, 0x8a8580, 0.35));
+  const key = new T.DirectionalLight(0xfff3e6, 1.35);
+  key.position.set(-220, 380, 260); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.radius = 6;
+  Object.assign(key.shadow.camera, { left: -180, right: 180, top: 180, bottom: -180, near: 50, far: 1200 });
+  scene.add(key);
+  const fill = new T.DirectionalLight(0xe6eeff, 0.35); fill.position.set(300, 120, 200); scene.add(fill);
+  const rim = new T.DirectionalLight(0xffffff, 0.45); rim.position.set(80, 200, -300); scene.add(rim);
+
+  const floor = new T.Mesh(new T.PlaneGeometry(1600, 1600), new T.ShadowMaterial({ opacity: 0.22 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -82; floor.receiveShadow = true; scene.add(floor);
+
+  const rig = new T.Group(); scene.add(rig);
+
+  // 白色陶瓷底座（转一圈）
+  const prof = [[0.01, -20], [79, -20], ...WALL.slice(1).map(p => p.slice()), [50, -75], [50, -82], [0.01, -82]].reverse().map(([r, y]) => new T.Vector2(r, y));   // 从下往上排：面朝外
+  const ceramic = new T.MeshPhysicalMaterial({ color: 0xf4f3f0, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.9 });
+  const base = new T.Mesh(new T.LatheGeometry(prof, 180), ceramic);
+  base.castShadow = true; base.receiveShadow = true; rig.add(base);
+  const foot = new T.Mesh(new T.CylinderGeometry(49.5, 49.5, 6.5, 96), new T.MeshStandardMaterial({ color: 0xcfd2d4, roughness: 0.5 }));
+  foot.position.y = -78.5; rig.add(foot);
+  const glow = new T.Mesh(new T.RingGeometry(40, 66, 96), new T.MeshBasicMaterial({ color: 0x56deff, transparent: true, opacity: 0.18, depthWrite: false }));
+  glow.rotation.x = -Math.PI / 2; glow.position.y = -81.8; rig.add(glow);
+  const statusRing = new T.Mesh(new T.TorusGeometry(80.6, 0.45, 8, 180), new T.MeshBasicMaterial({ color: 0x7fe6ff }));
+  statusRing.rotation.x = Math.PI / 2; statusRing.position.y = -20.2; rig.add(statusRing);
+
+  // 球：深色亮面，眼睛用和真机一样的灯点（平静）
+  const eyeTex = (() => {
+    const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    const RD = 3.7694591784922578, px = 2.7 / 360 * W;
+    g.shadowColor = 'rgba(86,222,255,0.9)'; g.shadowBlur = 10;
+    for (const [col, row, v] of CALM) {
+      const az = (col - 15.5) * 3.75, pol = (row + 9) * RD;
+      const x = (0.25 + az / 360) * W, y = pol / 180 * H, sx = px / Math.max(Math.sin(pol * Math.PI / 180), 0.3);
+      g.fillStyle = `rgba(86,222,255,${0.35 + 0.65 * v})`;
+      g.fillRect(x - sx / 2, y - px / 2, sx, px);
+    }
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t;
+  })();
+  const ball = new T.Mesh(new T.SphereGeometry(80, 160, 120), new T.MeshPhysicalMaterial({
+    color: 0x040507, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0xffffff, emissiveMap: eyeTex, emissiveIntensity: 1.25, envMapIntensity: 1.1 }));
+  ball.castShadow = true; rig.add(ball);
+
+  // 挂坠：正面、离桌面 26 mm、槽口朝下 30°，半嵌在加大过的槽里
+  (() => {
+    const y = -56, r = wallAt(y), t = 30 * Math.PI / 180, n = new T.Vector3(0, -Math.sin(t), Math.cos(t));
+    const g = new T.Group(); g.position.set(0, y, r).addScaledVector(n, 0.5);
+    g.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), n);
+    const slot = new T.Mesh(new T.RingGeometry(20.2, 21.6, 96), new T.MeshBasicMaterial({ color: 0x8d8e8f }));
+    slot.position.z = -0.4; g.add(slot);
+    const body = new T.Mesh(new T.CylinderGeometry(20, 20, 6, 96), ceramic);
+    body.rotation.x = Math.PI / 2; body.position.z = 2.5; body.castShadow = true; g.add(body);
+    const bezel = new T.Mesh(new T.TorusGeometry(17.2, 1.3, 16, 96), new T.MeshStandardMaterial({ color: 0xb7b9bb, roughness: 0.35, metalness: 0.6 }));
+    bezel.position.z = 5.6; g.add(bezel);
+    const dome = new T.Mesh(new T.SphereGeometry(15.5, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshPhysicalMaterial({ color: 0x050607, roughness: 0.06, clearcoat: 1 }));
+    dome.rotation.x = Math.PI / 2; dome.scale.set(1, 0.32, 1); dome.position.z = 5.4; g.add(dome);
+    const ic = document.createElement('canvas'); ic.width = ic.height = 64;
+    const q = ic.getContext('2d'); q.fillStyle = '#5ff5c8';
+    q.fillRect(26, 14, 12, 4); q.strokeStyle = '#5ff5c8'; q.lineWidth = 3; q.strokeRect(21, 18, 22, 32);
+    for (let k = 0; k < 4; k++) q.fillRect(25, 42 - k * 7, 14, 4);
+    const icon = new T.Mesh(new T.PlaneGeometry(9, 9), new T.MeshBasicMaterial({ map: new T.CanvasTexture(ic), transparent: true }));
+    icon.position.z = 10.4; g.add(icon);
+    rig.add(g);
+  })();
+  // 指纹区：右前方 40°、离桌面 33 mm
+  (() => {
+    const y = -49, a = 40 * Math.PI / 180, r = wallAt(y), sl = slopeAt(y);
+    const rad = new T.Vector3(Math.sin(a), 0, Math.cos(a)), n = new T.Vector3(rad.x, -sl, rad.z).normalize();
+    const g = new T.Group(); g.position.set(rad.x * r, y, rad.z * r).addScaledVector(n, 0.2);
+    g.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), n);
+    const ring = new T.Mesh(new T.CircleGeometry(9, 64), new T.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.3, metalness: 0.7 }));
+    const pad = new T.Mesh(new T.CircleGeometry(8, 64), new T.MeshPhysicalMaterial({ color: 0x0b0c0e, roughness: 0.25, clearcoat: 0.6 }));
+    pad.position.z = 0.15; g.add(ring, pad); rig.add(g);
+  })();
+
+  // ---------- 底座套 ----------
+  function noiseCanvas(N, draw) { const c = document.createElement('canvas'); c.width = c.height = N; draw(c.getContext('2d'), N); return c; }
+  function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+  const TEX = {};
+  function matTextures(kind) {
+    if (TEX[kind]) return TEX[kind];
+    let bump, tile;
+    if (kind === 'knit') {                 // 一列列的 V 字针脚：每针 4 mm 宽、3 mm 高
+      tile = 64; bump = noiseCanvas(512, (g, N) => {
+        g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
+        const cw = N / 16, ch = N / 21.33;
+        for (let i = 0; i < 16; i++) for (let j = -1; j < 23; j++) {
+          const x = i * cw, y = j * ch;
+          for (const s of [-1, 1]) {
+            g.save(); g.translate(x + cw / 2 + s * cw * 0.22, y + ch * 0.6); g.rotate(s * 0.55); g.scale(0.55, 1.15);
+            const gr = g.createRadialGradient(0, 0, 0, 0, 0, cw * 0.36);            // 渐变要在变换之后、按局部坐标建
+            gr.addColorStop(0, '#fff'); gr.addColorStop(0.7, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = gr; g.beginPath(); g.arc(0, 0, cw * 0.36, 0, 7); g.fill(); g.restore();
+          }
+        }
+      });
+    } else if (kind === 'wool') {          // 细绒：很密的小噪点，糊一点
+      tile = 40; bump = noiseCanvas(512, (g, N) => {
+        const r = rnd(7), d = g.createImageData(N, N);
+        for (let i = 0; i < N * N; i++) { const v = 110 + r() * 110; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
+        g.putImageData(d, 0, 0); g.filter = 'blur(1.2px)'; g.drawImage(g.canvas, 0, 0);
+      });
+    } else if (kind === 'leather') {       // 压纹：一颗颗小鼓包
+      tile = 50; bump = noiseCanvas(512, (g, N) => {
+        g.fillStyle = '#555'; g.fillRect(0, 0, N, N); const r = rnd(11);
+        for (let k = 0; k < 2600; k++) {
+          const x = r() * N, y = r() * N, rr = 3 + r() * 6, gr = g.createRadialGradient(x, y, 0, x, y, rr);
+          gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+          g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+        }
+      });
+    } else {                               // 硅胶：几乎光滑
+      tile = 60; bump = noiseCanvas(256, (g, N) => {
+        const r = rnd(3), d = g.createImageData(N, N);
+        for (let i = 0; i < N * N; i++) { const v = 120 + r() * 16; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
+        g.putImageData(d, 0, 0);
+      });
+    }
+    const t = new T.CanvasTexture(bump); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / tile, 1 / tile); t.anisotropy = 8;
+    const m = new T.CanvasTexture(bump); m.wrapS = m.wrapT = T.RepeatWrapping; m.repeat.set(1 / tile, 1 / tile); m.anisotropy = 8;
+    return (TEX[kind] = { bump: t, map: m });
+  }
+  function sleeveMaterial(kind, hex, hem) {
+    const tx = matTextures(kind), col = new T.Color(hex).convertSRGBToLinear();   // 色卡是 sRGB，渲染在线性空间算
+    if (hem) col.multiplyScalar(kind === 'knit' ? 0.9 : 0.85);
+    const p = {
+      knit:     { roughness: 0.95, bumpScale: 1.2, sheen: 0.3, mapK: 0.45 },
+      wool:     { roughness: 1.0, bumpScale: 0.35, sheen: 0.45, mapK: 0.3 },
+      leather:  { roughness: 0.5, bumpScale: 0.25, sheen: 0, mapK: 0.1, clearcoat: 0.15 },
+      silicone: { roughness: 0.42, bumpScale: 0.04, sheen: 0, mapK: 0.02, clearcoat: 0.25 },
+    }[kind];
+    const m = new T.MeshPhysicalMaterial({ color: col, roughness: p.roughness, bumpMap: tx.bump, bumpScale: p.bumpScale, clearcoat: p.clearcoat || 0, clearcoatRoughness: 0.4, envMapIntensity: 0.6, side: T.DoubleSide });
+    if (p.sheen) m.sheen = col.clone().lerp(new T.Color(1, 1, 1), 0.5).multiplyScalar(p.sheen);
+    if (p.mapK) { m.map = tx.map; m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `vec4 texelColor = texture2D( map, vUv ); diffuseColor.rgb *= mix(1.0, 0.55 + 0.9 * texelColor.r, ${p.mapK.toFixed(2)});`); }; m.customProgramCacheKey = () => kind; }
+    return m;
+  }
+
+  const OFF = 1.3;                         // 布料离陶瓷面 1.3 mm（厚度一半 + 一点松量）
+  // 剖面上一串点：从上沿（y = -25）顺着外壁往下，到最下面再往里折进平台 6 mm
+  function sleeveProfile() {
+    const pts = [];
+    for (let i = 0; i < WALL.length; i++) if (WALL[i][1] <= -25) pts.push(WALL[i]);
+    if (pts[0][1] < -25) pts.unshift([wallAt(-25), -25]);
+    for (let k = 1; k <= 6; k++) pts.push([60 - k, -75]);
+    const out = []; let s = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+      const nx = -ty, ny = tx;             // 往外的法线（剖面从上往下走：外侧在左手边）
+      if (i) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      out.push({ r: pts[i][0] + nx * OFF, y: pts[i][1] + ny * OFF, s, under: pts[i][1] <= -74.9 && i > 0 && pts[i][0] < 60 });
+    }
+    return out;
+  }
+  const PROF = sleeveProfile(), SMAX = PROF.filter(p => !p.under).slice(-1)[0].s;
+  function openAt(p) {                     // 这一高度开口的半角（度）：弧边 = 中间开得更大一点
+    if (S.edge === 'straight') return S.open;
+    const k = Math.min(1, p.s / SMAX);
+    return S.open + 13 * Math.sin(Math.PI * Math.min(k, 1));
+  }
+  let sleeve = null;
+  function buildSleeve() {
+    if (sleeve) { rig.remove(sleeve); sleeve.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    if (!S.mat) { sleeve = null; return; }
+    sleeve = new T.Group();
+    const NU = 220, NV = PROF.length, P = [], UV = [], I = [];
+    const lastA = openAt(PROF.filter(p => !p.under).slice(-1)[0]);
+    for (let j = 0; j < NV; j++) {
+      const p = PROF[j], A = p.under ? lastA : openAt(p);
+      for (let i = 0; i <= NU; i++) {
+        const az = (A + (360 - 2 * A) * i / NU) * Math.PI / 180;
+        P.push(p.r * Math.sin(az), p.y, p.r * Math.cos(az));
+        UV.push(az * p.r, -p.s);
+      }
+    }
+    for (let j = 0; j < NV - 1; j++) for (let i = 0; i < NU; i++) {
+      const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
+      I.push(a, c, b, b, c, d);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(UV, 2));
+    geo.setIndex(I); geo.computeVertexNormals();
+    const hex = COLS.find(c => c[0] === S.col)[1];
+    const body = new T.Mesh(geo, sleeveMaterial(S.mat, hex, false)); body.castShadow = true; body.receiveShadow = true;
+    sleeve.add(body);
+    // 包边：上沿 + 两条开口边，一根 1.5 mm 粗的圆滚边
+    const hemMat = sleeveMaterial(S.mat, hex, true), vis = PROF.filter(p => !p.under);
+    const edgeCurve = side => new T.CatmullRomCurve3(vis.map(p => { const az = (side < 0 ? openAt(p) : 360 - openAt(p)) * Math.PI / 180; return new T.Vector3((p.r + 0.4) * Math.sin(az), p.y, (p.r + 0.4) * Math.cos(az)); }));
+    const top = vis[0], A0 = openAt(top), topPts = [];
+    for (let i = 0; i <= 120; i++) { const az = (A0 + (360 - 2 * A0) * i / 120) * Math.PI / 180; topPts.push(new T.Vector3((top.r + 0.4) * Math.sin(az), top.y, (top.r + 0.4) * Math.cos(az))); }
+    for (const c of [edgeCurve(-1), edgeCurve(1), new T.CatmullRomCurve3(topPts)]) {
+      const m = new T.Mesh(new T.TubeGeometry(c, 160, S.mat === 'knit' ? 1.6 : 1.2, 10, false), hemMat); m.castShadow = true; sleeve.add(m);
+    }
+    if (S.mat === 'leather') {             // 皮革：离边 4 mm 走一道明线
+      const stitch = new T.MeshBasicMaterial({ color: new T.Color(hex).lerp(new T.Color(1, 0.96, 0.88), 0.65).convertSRGBToLinear() });
+      const line = pts => { for (let i = 0; i < pts.length - 1; i += 2) { const c = new T.LineCurve3(pts[i], pts[i + 1]); sleeve.add(new T.Mesh(new T.TubeGeometry(c, 1, 0.35, 4, false), stitch)); } };
+      const sideLine = side => { const out = []; for (let s = 0; s <= SMAX; s += 2.2) { let k = 0; while (k < vis.length - 2 && vis[k + 1].s < s) k++; const a = vis[k], b = vis[k + 1], f = Math.min(1, Math.max(0, (s - a.s) / ((b.s - a.s) || 1))); const r = a.r + (b.r - a.r) * f + 0.2, y = a.y + (b.y - a.y) * f; const A = openAt(a) + (openAt(b) - openAt(a)) * f + 4 / r * 180 / Math.PI; const az = (side < 0 ? A : 360 - A) * Math.PI / 180; out.push(new T.Vector3(r * Math.sin(az), y, r * Math.cos(az))); } return out; };
+      line(sideLine(-1)); line(sideLine(1));
+    }
+    rig.add(sleeve);
+  }
+
+  // ---------- 头盔（tools/helmet_models.py 的模型，和演示页一样的读法） ----------
+  const HCACHE = {};
+  let helmMesh = null;
+  const helmMat = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, sheen: new T.Color(0.32, 0.31, 0.3), envMapIntensity: 0.55 });
+  function helmGeom(part) {
+    const dec = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
+    const v = dec(part.v, Int16Array), t = dec(part.t, Uint32Array), nv = v.length / 3, nt = t.length / 3;
+    const cc = dec(part.c, Uint8Array), lin = x => Math.pow(x / 255, 2.2);
+    const fn = new Float32Array(nt * 3), P = new Float32Array(nt * 9), Nn = new Float32Array(nt * 9), Cc = new Float32Array(nt * 9), adj = Array.from({ length: nv }, () => []);
+    for (let f = 0; f < nt; f++) {
+      const a = t[f * 3] * 3, b = t[f * 3 + 1] * 3, c = t[f * 3 + 2] * 3;
+      const ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2], wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];
+      fn[f * 3] = uy * wz - uz * wy; fn[f * 3 + 1] = uz * wx - ux * wz; fn[f * 3 + 2] = ux * wy - uy * wx;
+      adj[t[f * 3]].push(f); adj[t[f * 3 + 1]].push(f); adj[t[f * 3 + 2]].push(f);
+    }
+    const cosT = Math.cos(35 * Math.PI / 180);
+    for (let f = 0; f < nt; f++) {
+      const fx = fn[f * 3], fy = fn[f * 3 + 1], fz = fn[f * 3 + 2], fl = Math.hypot(fx, fy, fz) || 1;
+      for (let k = 0; k < 3; k++) {
+        const vi = t[f * 3 + k]; let sx = 0, sy = 0, sz = 0;
+        for (const h of adj[vi]) { const gx = fn[h * 3], gy = fn[h * 3 + 1], gz = fn[h * 3 + 2]; if ((fx * gx + fy * gy + fz * gz) / (fl * (Math.hypot(gx, gy, gz) || 1)) > cosT) { sx += gx; sy += gy; sz += gz; } }
+        const l = Math.hypot(sx, sy, sz) || 1, o = f * 9 + k * 3;
+        P[o] = v[vi * 3] * .02; P[o + 1] = v[vi * 3 + 1] * .02; P[o + 2] = v[vi * 3 + 2] * .02;
+        Nn[o] = sx / l; Nn[o + 1] = sy / l; Nn[o + 2] = sz / l;
+        Cc[o] = lin(cc[vi * 3]); Cc[o + 1] = lin(cc[vi * 3 + 1]); Cc[o + 2] = lin(cc[vi * 3 + 2]);
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(Nn, 3)); geo.setAttribute('color', new T.BufferAttribute(Cc, 3));
+    return geo;
+  }
+  let helmToken = 0;
+  async function setHelm(key) {
+    const my = ++helmToken;
+    if (helmMesh) { rig.remove(helmMesh); helmMesh = null; }
+    if (!key) { statusEl.textContent = ''; fitCam(0); render(); return; }
+    try {
+      if (!HCACHE[key]) { statusEl.textContent = '头盔载入中…'; const d = await (await fetch(`helmets3d/${key}.json`)).json(); HCACHE[key] = helmGeom(d); }
+    } catch (e) { statusEl.textContent = '头盔模型没载入成功'; return; }
+    if (my !== helmToken) return;
+    helmMesh = new T.Mesh(HCACHE[key], helmMat); helmMesh.castShadow = true; rig.add(helmMesh);
+    statusEl.textContent = '';
+    fitCam(1); render();
+  }
+
+  // ---------- 相机、拖动 ----------
+  let yaw = -38, pitch = 10, camH = 0;
+  function fitCam(h) { camH = h; }
+  function placeCam() {
+    const w = stage.clientWidth, hgt = stage.clientHeight;
+    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R.setSize(w, hgt, false);
+    cam.aspect = w / hgt;
+    const top = camH ? 112 : 84, bot = -86, cy = (top + bot) / 2, half = (top - bot) / 2 * 1.18;
+    const fovV = cam.fov * Math.PI / 180, dist = Math.max(half / Math.tan(fovV / 2), half * 1.0 / (Math.tan(fovV / 2) * cam.aspect));
+    const D = Math.PI / 180, cp = Math.cos(pitch * D);
+    cam.position.set(dist * cp * Math.sin(yaw * D), cy + dist * Math.sin(pitch * D), dist * cp * Math.cos(yaw * D));
+    cam.lookAt(0, cy, 0); cam.updateProjectionMatrix();
+  }
+  let raf = 0;
+  function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { placeCam(); R.render(scene, cam); }); }
+  let drag = null;
+  stage.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch }; stage.setPointerCapture(e.pointerId); stage.style.cursor = 'grabbing'; });
+  stage.addEventListener('pointermove', e => { if (!drag) return; yaw = drag.yaw - (e.clientX - drag.x) * 0.45; pitch = Math.max(-5, Math.min(40, drag.pitch + (e.clientY - drag.y) * 0.3)); render(); });
+  const end = () => { drag = null; stage.style.cursor = ''; };
+  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+  new ResizeObserver(render).observe(stage);
+
+  // ---------- 面板 ----------
+  const $ = id => document.getElementById(id);
+  function chip(parent, label, on, click) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = label; b.setAttribute('aria-pressed', String(on)); b.onclick = click; parent.appendChild(b); return b; }
+  function sync() {
+    $('mats').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.mat)));
+    $('cols').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.col)));
+    $('helms').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.helm)));
+    $('edges').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.edge)));
+    $('presets').querySelectorAll('button').forEach((b, i) => { const p = PRESETS[i]; b.setAttribute('aria-pressed', String(p.helm === S.helm && p.mat === S.mat && p.col === S.col)); });
+    $('matnote').textContent = S.mat ? MATS[S.mat].note : '不穿：纯白陶瓷';
+    $('colname').textContent = S.col;
+    const frontPct = Math.round((2 * S.open) / 360 * 100);
+    $('openv').textContent = `开口 ±${S.open}°${S.edge === 'arc' ? `（中间 ±${S.open + 13}°）` : ''}，白色约占一圈的 ${frontPct}%`;
+  }
+  for (const [k, m] of [...Object.entries(MATS), ['', { name: '不穿' }]]) chip($('mats'), m.name, false, () => { S.mat = k; buildSleeve(); sync(); render(); }).dataset.k = k;
+  for (const [n, hex] of COLS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.style.background = hex; b.title = n; b.setAttribute('aria-label', n); b.dataset.k = n; b.onclick = () => { S.col = n; if (!S.mat) S.mat = 'knit'; buildSleeve(); sync(); render(); }; $('cols').appendChild(b); }
+  for (const [k, n] of HELMS) chip($('helms'), n, false, () => { S.helm = k; setHelm(k); sync(); }).dataset.k = k;
+  for (const [k, n] of [['straight', '直边'], ['arc', '弧边（中间开得大一点）']]) chip($('edges'), n, false, () => { S.edge = k; buildSleeve(); sync(); render(); }).dataset.k = k;
+  $('open').oninput = e => { S.open = +e.target.value; buildSleeve(); sync(); render(); };
+  PRESETS.forEach(p => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'preset';
+    const hc = p.helm ? HCOL[p.helm] : [];
+    b.innerHTML = `<b>${p.name}</b><span>${p.sub}</span><div class="dots">${hc.map(c => `<i style="background:${c}"></i>`).join('')}<i style="background:${COLS.find(c => c[0] === p.col)[1]}"></i><i style="background:#F4F3F0"></i></div>`;
+    b.onclick = () => applyPreset(p);
+    $('presets').appendChild(b);
+  });
+  function applyPreset(p) { Object.assign(S, { mat: p.mat, col: p.col, helm: p.helm }); buildSleeve(); setHelm(p.helm); sync(); render(); }
+  window.__sleeve = { applyPreset: i => applyPreset(PRESETS[i]), set: o => { Object.assign(S, o); buildSleeve(); sync(); render(); }, view: (y, p) => { yaw = y; pitch = p; render(); }, ready: () => !statusEl.textContent };
+
+  applyPreset(PRESETS[1]);
+})();
+</script>
