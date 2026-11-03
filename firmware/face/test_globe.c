@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "globe.h"
 
 static uint8_t out[GLOBE_TOTAL * 3];
@@ -285,6 +286,30 @@ int main(void) {
         int dots = 0;
         for (int k = 0; k < GLOBE_TOTAL; k++) if (GLOBE_LEDS[k].polar < 9 * GLOBE_ROW_DEG && lit(k)) dots++;
         assert(dots > 5);
+    }
+
+    /* 戴着头盔放封面：封面固定在脸的窗口里，不转——过几秒，封面角度不变，窗口里的画面也不变（只差节拍的那点亮暗，这里没节拍） */
+    {
+        static globe_t h;
+        static uint8_t cov[GLOBE_COVER_N * GLOBE_COVER_N * 3], a[GLOBE_TOTAL * 3], b2[GLOBE_TOTAL * 3];
+        globe_init(&h, 9);
+        globe_wake(&h, 0);
+        for (int i = 0; i < GLOBE_COVER_N * GLOBE_COVER_N * 3; i++) cov[i] = (uint8_t)(i * 37);
+        globe_set_cover(&h, cov);
+        globe_set_mode(&h, GLOBE_COVER);
+        globe_set_accessory(&h, GLOBE_ACC_HELMET);
+        for (int k = 0; k < 100; k++) globe_tick(&h, 20);
+        float az0 = h.cover_az;
+        globe_render(&h, a);
+        for (int k = 0; k < 250; k++) globe_tick(&h, 20);            /* 再过 5 秒 */
+        globe_render(&h, b2);
+        assert(h.cover_az == az0);
+        int diff = 0, shown = 0;
+        for (int k = 0; k < GLOBE_TOTAL; k++) {
+            if (a[k * 3] | a[k * 3 + 1] | a[k * 3 + 2]) shown++;
+            for (int j = 0; j < 3; j++) if (abs(a[k * 3 + j] - b2[k * 3 + j]) > 20) { diff++; break; }
+        }
+        assert(shown > 100 && diff < shown / 20);
     }
 
     printf("球面层测试通过\n");

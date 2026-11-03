@@ -869,7 +869,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   function draw() {
     let src = bytes.subarray(f * FRAME, (f + 1) * FRAME), full = G.full;
     if (MUS.on) {
-      src = musicLeds(); full = G.full;                                 // 和固件算的画面同一个曝光
+      src = HELM.key ? helmetMusicLeds() : musicLeds(); full = G.full;  // 和固件算的画面同一个曝光；戴着头盔时封面固定在窗口里，不转
       if (MUS.win > 0) {
         const eyes = gridToLeds(engine.render(), liveLeds), out = MUS.out;
         const radius = MUS.win * (70 + 8) - 8, duck = 1 - 0.35 * MUS.win, ek = G.full / 255 * MUS.win;
@@ -1032,11 +1032,11 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     return Math.max(0, Math.min(1, m / edge + 0.3));
   }
   const sm = x => x * x * (3 - 2 * x);
-  function seaColor(az, polar, rgb) {
-    const t = MUS.t / 1000, P2 = 2 * Math.PI;
+  function seaColor(az, polar, rgb, still) {
+    const t = MUS.t / 1000, P2 = 2 * Math.PI, tm = still ? 0 : t;          // still：戴着头盔，海不漂（和 globe.c 一样）
     let u = az / 360 + 0.5, v = Math.max(0, Math.min(1, polar / ROWS_DEG));
-    u += -t / 150 + 0.07 * Math.sin(P2 * (v * 1.3 + t / 23)) + 0.04 * Math.sin(P2 * (v * 2.7 - t / 17));
-    v += 0.09 * Math.sin(P2 * (u * 2 + t / 31));
+    u += -tm / 150 + 0.07 * Math.sin(P2 * (v * 1.3 + tm / 23)) + 0.04 * Math.sin(P2 * (v * 2.7 - tm / 17));
+    v += 0.09 * Math.sin(P2 * (u * 2 + tm / 31));
     let fu = u * SEA_N; const fv = Math.max(0, Math.min(SEA_N - 1.001, v * (SEA_N - 1)));
     fu -= Math.floor(fu / SEA_N) * SEA_N;
     const c0 = fu | 0, r0 = fv | 0, a = sm(fu - c0), b = sm(fv - r0), c1 = (c0 + 1) % SEA_N, sw = MUS.swap / SWAP_MS;
@@ -1075,6 +1075,42 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     }
     const mw = sum * 12 * 5 / 255;                                        // 和固件一样：整球最多 13 W（电机不转、挂坠没在充时）
     if (mw > 13000) { const f = 13000 / mw; for (let i = 0; i < out.length; i++) out[i] *= f; }
+    return out;
+  }
+
+  // 戴着头盔放歌（和 globe.c 的 helmet_music 一样）：封面固定在脸的窗口里，高 = 窗口的高、宽一样，放在正中，不转；
+  // 两边化开成封面颜色的海（不漂）；下沿下面一圈裙边跟着节拍闪
+  const HW_AZ = 50, HW_TOP = 58, HW_EDGE = 97.5, HW_OVER = 4, HW_H = HW_EDGE - HW_TOP, HW_MID = (HW_EDGE + HW_TOP) / 2;
+  function helmetMusicLeds() {
+    const out = MUS.leds, rgb = [0, 0, 0], cov = [0, 0, 0];
+    const pulse = 0.85 + 0.15 * MUS.beat, D = Math.PI / 180;
+    for (let k = 0; k < N; k++) {
+      const az = LED_AZ[k], pol = LED_POLAR[k];
+      const win = Math.abs(az) <= HW_AZ + HW_OVER && pol >= HW_TOP - HW_OVER && pol < HW_EDGE + 1.5;
+      const skirt = !win && pol >= HW_EDGE - HW_OVER;
+      rgb[0] = rgb[1] = rgb[2] = 0;
+      if (win || skirt) {
+        seaColor(az, pol, rgb, true);
+        if (skirt) {
+          for (let j = 0; j < 3; j++) rgb[j] *= 0.25 + 0.75 * MUS.beat;
+        } else {
+          const cu = 0.5 + az * Math.max(Math.sin(pol * D), 0.2) / Math.max(Math.sin(HW_MID * D), 0.2) / HW_H;
+          const cv = Math.max(0, Math.min(0.999, (pol - HW_TOP) / HW_H));
+          if (cu >= 0 && cu < 1) {
+            texel(cu, cv, cov);
+            for (let j = 0; j < 3; j++) rgb[j] = cov[j] * pulse;
+          } else {
+            const d = cu < 0 ? -cu : cu - 1, melt = 0.9 * Math.exp(-d * 2.5);
+            texel(Math.max(0, Math.min(0.999, cu)), cv, cov);
+            for (let j = 0; j < 3; j++) rgb[j] = (rgb[j] * SEA_K * 0.8 * (1 - melt) + cov[j] * 0.85 * melt) * pulse;
+          }
+        }
+      }
+      for (let j = 0; j < 3; j++) {
+        const s = Math.max(0, Math.min(1, rgb[j]));
+        out[k * 3 + j] = s * s * Math.sqrt(s) * 255;
+      }
+    }
     return out;
   }
 

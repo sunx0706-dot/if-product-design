@@ -206,10 +206,11 @@ static float smooth01(float x) { return x * x * (3 - 2 * x); }
 
 static void sea_color(const globe_t *g, float az, float polar, float rgb[3]) {
     float t = g->t_ms / 1000.0f;
+    float tm = g->accessory == GLOBE_ACC_HELMET ? 0.0f : t;   /* 戴着头盔：海不漂（封面固定在窗口里，两边的颜色也别转），只留一起一伏 */
     float u = az / 360.0f + 0.5f, v = clampf(polar / (GLOBE_ROWS * GLOBE_ROW_DEG), 0, 1);
     /* 流动：海面整体慢慢往封面相反的方向漂，再加两层慢慢扭动的波 */
-    u += -t / 150.0f + 0.07f * sinf(2 * PI * (v * 1.3f + t / 23.0f)) + 0.04f * sinf(2 * PI * (v * 2.7f - t / 17.0f));
-    v += 0.09f * sinf(2 * PI * (u * 2.0f + t / 31.0f));
+    u += -tm / 150.0f + 0.07f * sinf(2 * PI * (v * 1.3f + tm / 23.0f)) + 0.04f * sinf(2 * PI * (v * 2.7f - tm / 17.0f));
+    v += 0.09f * sinf(2 * PI * (u * 2.0f + tm / 31.0f));
     float fu = u * GLOBE_SEA_N, fv = clampf(v * (GLOBE_SEA_N - 1), 0, GLOBE_SEA_N - 1.001f);
     fu -= floorf(fu / GLOBE_SEA_N) * GLOBE_SEA_N;                  /* 绕一圈接起来 */
     int c0 = (int)fu, r0 = (int)fv;
@@ -489,7 +490,8 @@ void globe_tick(globe_t *g, uint32_t dt_ms) {
     g->beat *= expf(-(float)dt_ms / 180.0f);
     g->music_hue = fmodf(g->music_hue + dt_ms * 0.012f, 360.0f);     /* 30 秒转一圈色相 */
     if (g->has_cover && (g->mode == GLOBE_COVER || g->prev_mode == GLOBE_COVER)) {
-        g->cover_az = wrap180(g->cover_az + dt_ms * 0.36f / GLOBE_COVER_TURN_S);     /* 360° / 转一圈的秒数 */
+        if (g->accessory != GLOBE_ACC_HELMET)                                       /* 戴着头盔：封面固定在脸的窗口里，不转 */
+            g->cover_az = wrap180(g->cover_az + dt_ms * 0.36f / GLOBE_COVER_TURN_S);     /* 360° / 转一圈的秒数 */
         g->cover_swap_ms = dt_ms >= g->cover_swap_ms ? 0 : g->cover_swap_ms - dt_ms;
     }
     int scene = g->mode != GLOBE_FACE;
