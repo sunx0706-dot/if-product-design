@@ -99,6 +99,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   ];
   const HCOL = { bear: ['#A87A5A', '#E8C9A9'], panda: ['#E4DCCD', '#2E2B2A'], dino: ['#9CC98A', '#F0A35C'], astronaut: ['#C5D0DC', '#F08A4B'],
                  piggy: ['#F2BFC1', '#B86D74'], dog: ['#EDD9B8', '#9C6B4A'], chick: ['#F2D57E', '#E8955A'] };
+  let PEND = null;
   const S = { mat: 'knit', col: '燕麦', helm: '', open: 50 };
 
   // ---------- 底座外形（毫米，球心在原点，y 朝上，z 朝前；和 tools/blender_template.py 一样） ----------
@@ -176,7 +177,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   // 挂坠：正面、离桌面 26 mm、槽口朝下 30°，半嵌在加大过的槽里
   (() => {
     const y = -56, r = wallAt(y), t = 30 * Math.PI / 180, n = new T.Vector3(0, -Math.sin(t), Math.cos(t));
-    const g = new T.Group(); g.position.set(0, y, r).addScaledVector(n, 0.5);
+    const g = new T.Group(); g.position.set(0, y, r).addScaledVector(n, 0.5); PEND = g;
     g.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), n);
     const slot = new T.Mesh(new T.RingGeometry(20.2, 21.6, 96), new T.MeshBasicMaterial({ color: 0x8d8e8f }));
     slot.position.z = -0.4; g.add(slot);
@@ -350,6 +351,31 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
     rig.add(sleeve);
   }
 
+  // ---------- 挂坠外壳（tools/pendant_skins.py，和头盔一一对应）：底座槽里的挂坠也套上同款 ----------
+  const PCACHE = {};
+  let skinMesh = null;
+  async function setSkin(key, my) {
+    if (skinMesh) { PEND.remove(skinMesh); skinMesh = null; }
+    if (!key) return;
+    try {
+      if (!PCACHE[key]) {
+        const d = await (await fetch(`pendant3d/${key}.json`)).json();
+        const dec = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
+        const v = dec(d.v, Int16Array), t = dec(d.t, Uint32Array), cc = dec(d.c, Uint8Array);
+        const P = new Float32Array(v.length), C = new Float32Array(cc.length);
+        for (let i = 0; i < v.length; i++) P[i] = v[i] * d.s;
+        for (let i = 0; i < cc.length; i++) C[i] = Math.pow(cc[i] / 255, 2.2);
+        const geo = new T.BufferGeometry();
+        geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('color', new T.BufferAttribute(C, 3));
+        geo.setIndex(new T.BufferAttribute(t, 1)); geo.computeVertexNormals();
+        PCACHE[key] = geo;
+      }
+    } catch (e) { return; }
+    if (my !== helmToken) return;
+    skinMesh = new T.Mesh(PCACHE[key], helmMat); skinMesh.position.z = -0.6; skinMesh.castShadow = true;   // 挂坠坐标：背面 z = 0，往前是 +z
+    PEND.add(skinMesh);
+  }
+
   // ---------- 头盔（tools/helmet_models.py 的模型，和演示页一样的读法） ----------
   const HCACHE = {};
   let helmMesh = null;
@@ -385,10 +411,12 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   async function setHelm(key) {
     const my = ++helmToken;
     if (helmMesh) { rig.remove(helmMesh); helmMesh = null; }
-    if (!key) { statusEl.textContent = ''; fitCam(0); render(); return; }
+    if (!key) { setSkin('', my); statusEl.textContent = ''; fitCam(0); render(); return; }
     try {
       if (!HCACHE[key]) { statusEl.textContent = '头盔载入中…'; const d = await (await fetch(`helmets3d/${key}.json`)).json(); HCACHE[key] = helmGeom(d); }
     } catch (e) { statusEl.textContent = '头盔模型没载入成功'; return; }
+    if (my !== helmToken) return;
+    await setSkin(key, my);
     if (my !== helmToken) return;
     helmMesh = new T.Mesh(HCACHE[key], helmMat); helmMesh.castShadow = true; rig.add(helmMesh);
     statusEl.textContent = '';
@@ -442,7 +470,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
     $('presets').appendChild(b);
   });
   function applyPreset(p) { Object.assign(S, { mat: p.mat, col: p.col, helm: p.helm }); buildSleeve(); setHelm(p.helm); sync(); render(); }
-  window.__sleeve = { applyPreset: i => applyPreset(PRESETS[i]), set: o => { Object.assign(S, o); buildSleeve(); sync(); render(); }, view: (y, p) => { yaw = y; pitch = p; render(); }, ready: () => !statusEl.textContent };
+  window.__sleeve = { applyPreset: i => applyPreset(PRESETS[i]), set: o => { Object.assign(S, o); buildSleeve(); sync(); render(); }, view: (y, p) => { yaw = y; pitch = p; render(); }, ready: () => !statusEl.textContent, helm: k => setHelm(k), shot: () => R.domElement.toDataURL('image/png') };
 
   applyPreset(PRESETS[1]);
 })();
