@@ -97,6 +97,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 .helm .row .vlabel { min-width: 2.6em; }
 .helm button { font-size: 0.85rem; padding: 4px 10px; }
 .helm button[aria-pressed="true"] { border-color: var(--eye); color: var(--eye); }
+.helm button.swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid transparent; outline: 1px solid rgba(128,128,128,0.35); }
+.helm button.swatch[aria-pressed="true"] { border-color: var(--bg, #fff); outline: 2px solid var(--eye); }
 </style>
 
 <div class="wrap">
@@ -117,6 +119,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         <button type="button" id="v-cam" aria-pressed="false">显示摄像头位置</button>
       </div>
       <div class="helm" role="group" aria-label="头盔" id="helm"></div>
+      <div class="helm" role="group" aria-label="底座套" id="sleeve"></div>
       <p class="note" id="helm-note">戴上头盔：整个球包住，正面只露眼睛这一条，被盖住的灯自动不点（球顶的感应芯片认出头盔）。23 款都是能直接 3D 多色打印的一整块、左右对称。</p>
       <div class="readout">
         <div><span>灯珠亮着</span><b id="r-lit">0</b></div>
@@ -329,6 +332,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const img = c.getContext('2d').createImageData(x1 - x0, y1 - y0), d = img.data, pix = 1 / R, sdf = BASE.sdf;
     const glowW = Math.max(0.005, 1.3 * pix);
     const rimPx = [];                                               // 碗沿状态光照到的像素：颜色每帧按状态另外画
+    const wallPx = [];                                              // 外壁上的像素（位置、方位角、高度、明暗）：底座套按当前视角另外上色
     for (let py = y0; py < y1; py++) for (let px = x0; px < x1; px++) {
       const X = (px + 0.5 - cx) / R, Y = (cy - py - 0.5) / R;
       const q = X * X + Y * Y, zs = q < 1 ? Math.sqrt(1 - q) : -9;   // 球面在这个像素的深度：球在前面就不画底座
@@ -355,6 +359,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       if (wy > BASE.top - 0.05) lum *= 1 - 0.3 * Math.exp(-(rho - BASE.open) / 0.02);      // 口沿靠近黑球的一圈
       const spec = gloss * (0.3 * Math.pow(dot(H1), 36) + 0.22 * Math.pow(dot(H2), 70) + 0.05 * Math.pow(1 - Math.max(0, vz), 3));
       const o = ((py - y0) * (x1 - x0) + px - x0) * 4;
+      if (alb[0] === 250 && rho > 0.7 && wy < BASE.top - 0.03 && wy > BASE.bodyBot - 0.02) wallPx.push(px - x0, py - y0, Math.atan2(X, wz) * 180 / Math.PI, wy, lum, spec, alpha, rho);
       const rim = rho > 1 ? Math.exp(-(((wy + 0.265) / glowW) ** 2)) : 0;            // 碗沿状态光：口沿下面一道细光
       if (rim > 0.02) rimPx.push(px - x0, py - y0, Math.atan2(X, wz) * 180 / Math.PI, rim * alpha);
       d[o] = Math.min(255, alb[0] * lum + 255 * spec);
@@ -363,6 +368,10 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       d[o + 3] = 255 * alpha;
     }
     c.getContext('2d').putImageData(img, x0, y0);
+    if (wallPx.length) {
+      const ov = document.createElement('canvas'); ov.width = x1 - x0; ov.height = y1 - y0;
+      c.wall = { P: Float32Array.from(wallPx), ov, img: ov.getContext('2d').createImageData(ov.width, ov.height), x: x0 / scale, y: y0 / scale, scale, key: '' };
+    }
     // 碗沿灯这一层：只记下那一圈像素（位置、方位角、强度），画的时候按当前状态上色
     if (rimPx.length) {
       let ax = 1e9, ay = 1e9, bx = 0, by = 0;
@@ -488,6 +497,57 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const k = rimK(st.mode, st.t, ((az / 15) % 24 + 24) % 24) * st.b / 255;
     return [c[0] * k, c[1] * k, c[2] * k];
   }
+  // ---------- 底座套（半包款：只包背面和两侧，正面 ±50° 露白，右边离指纹区留一点距离；static-html/X17-BaseSleeve.html 是 3D 版） ----------
+  const SLEEVE_MATS = { knit: '针织', wool: '毛呢', leather: '皮革', silicone: '亲肤硅胶' };
+  const SLEEVE_COLS = [['燕麦', '#D9C9AE'], ['炭灰', '#4B4C52'], ['墨绿', '#3F5A4A'], ['雾蓝', '#8EA3B9'], ['鼠尾草', '#A3B18F'],
+                       ['焦糖', '#A8683C'], ['藏青', '#2F3D5C'], ['芥末', '#C9A23F'], ['樱粉', '#E2B4AE']];
+  const SLV = { mat: '', col: '燕麦', open: 50 };
+  const SLV_TOP = -25 / 80;                                          // 上沿：碗沿下面 5 mm
+  const hash2 = (a, b) => { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); };
+  function sleeveTex(mat, u, v) {                                    // u、v：毫米（u 绕一圈、v 往上）；返回 -1…1 的明暗起伏
+    if (mat === 'knit') {                                            // 一列列 V 字针脚：每针 4 mm 宽、3 mm 高
+      const cu = u / 4, x = cu - Math.floor(cu) - 0.5;
+      const chev = Math.cos(2 * Math.PI * (v / 3 + Math.abs(x) * 1.3));
+      return 0.55 * chev - 0.6 * Math.max(0, Math.abs(x) * 2 - 0.82) / 0.18;
+    }
+    if (mat === 'wool') return (hash2(Math.floor(u * 3), Math.floor(v * 3)) - 0.5) * 0.5;
+    if (mat === 'leather') {
+      const gx = Math.floor(u / 1.6), gy = Math.floor(v / 1.6), fx = u / 1.6 - gx - 0.5, fy = v / 1.6 - gy - 0.5;
+      return 0.35 * (1 - 2 * Math.hypot(fx + (hash2(gx, gy) - 0.5) * 0.4, fy + (hash2(gy, gx) - 0.5) * 0.4)) + (hash2(gx, gy) - 0.5) * 0.2;
+    }
+    return 0;
+  }
+  function drawSleeve(ctx, bimg, sl, yaw) {
+    const o = bimg.wall; if (!o || !sl || !sl.mat) return;
+    const key = `${sl.mat}|${sl.col}|${sl.open}|${Math.round(yaw * 2) / 2}`;
+    if (o.key !== key) {
+      o.key = key;
+      const d = o.img.data, P = o.P, W = o.img.width, A = sl.open, D = Math.PI / 180;
+      d.fill(0);
+      const hex = SLEEVE_COLS.find(c => c[0] === sl.col)[1], alb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+      const gloss = { knit: 0.08, wool: 0.04, leather: 0.4, silicone: 0.55 }[sl.mat], tk = { knit: 0.22, wool: 0.12, leather: 0.1, silicone: 0 }[sl.mat];
+      const HEM = sl.mat === 'knit' ? 3 : 2.4, SH = 1.6;              // 包边宽、包边在白陶瓷上投的那道影子宽（毫米）
+      for (let i = 0; i < P.length; i += 8) {
+        const az = ((P[i + 2] + yaw + 540) % 360) - 180, aa = Math.abs(az), wy = P[i + 3], lum = P[i + 4], spec = P[i + 5], al = P[i + 6], rho = P[i + 7];
+        const q = (P[i + 1] * W + P[i]) * 4, mmA = (aa - A) * D * rho * 80, mmY = (SLV_TOP - wy) * 80;
+        if (mmA >= 0 && mmY >= 0) {                                   // 布料上
+          const e = Math.min(mmA, mmY), u = az * D * rho * 80, v = wy * 80;
+          let k = lum, sp = spec * gloss;
+          if (e < HEM) { const h = Math.sin(Math.PI * Math.min(1, (e + 0.4) / (HEM + 0.4))); k *= 0.8 + 0.28 * h; sp *= 0.6 + 0.6 * h; }   // 圆滚滚的包边
+          else k *= 1 + tk * sleeveTex(sl.mat, u, v);
+          if (sl.mat === 'leather' && Math.abs(e - 4.2) < 0.35 && (Math.floor((mmA < mmY ? v : u) / 2.2) & 1)) k *= 1.35;   // 皮革：离边 4 mm 一道明线
+          d[q] = Math.min(255, alb[0] * k * 0.98 + 255 * sp); d[q + 1] = Math.min(255, alb[1] * k * 0.98 + 255 * sp); d[q + 2] = Math.min(255, alb[2] * k * 0.98 + 255 * sp);
+          d[q + 3] = 255 * al;
+        } else {                                                      // 白陶瓷上，紧挨着开口边：布料边投下的一道浅影
+          const sd = mmY >= 0 ? -mmA : mmA >= 0 ? -mmY : 9;
+          if (sd < SH) { d[q] = d[q + 1] = d[q + 2] = 20; d[q + 3] = 255 * al * 0.22 * (1 - sd / SH); }
+        }
+      }
+      o.ov.getContext('2d').putImageData(o.img, 0, 0);
+    }
+    ctx.drawImage(o.ov, o.x, o.y, o.ov.width / o.scale, o.ov.height / o.scale);
+  }
+
   function drawRim(ctx, bimg, W, st, yaw) {
     const o = bimg.rim; if (!o || !st || st.mode === 'off') return;
     const d = o.img.data, P = o.px, cache = {};
@@ -628,6 +688,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const bimg = baseImage(W, R, cx, cy, pitch, opts.fast ? 0.5 : 1);
     ctx.drawImage(bimg, 0, 0, W, W);
     if (zoom === 1) {                                           // 表情库的小图只看眼睛，底座上的东西在画面外
+      drawSleeve(ctx, bimg, opts.sleeve, yaw);
       drawRim(ctx, bimg, W, opts.rim, yaw);
       drawFingerprint(ctx, rot, R, cx, cy);
       drawPendant(ctx, rot, R, cx, cy, opts.pend || 'base');
@@ -856,6 +917,15 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     for (const g of [...new Set(list.map(x => x.group))]) row(g, list.filter(x => x.group === g).map(x => [x.key, x.name]));
     helmMark();
   }).catch(() => { helmNote.textContent = '头盔模型没找到（helmets3d/）'; });
+  (() => {                                            // 底座套：材质 + 颜色
+    const box = document.getElementById('sleeve');
+    const mark = () => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mat !== undefined ? b.dataset.mat === SLV.mat : b.dataset.col === SLV.col && !!SLV.mat)));
+    const r1 = document.createElement('div'); r1.className = 'row'; r1.innerHTML = '<span class="vlabel">底座套</span>';
+    for (const [k, n] of [['', '不穿'], ...Object.entries(SLEEVE_MATS)]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.mat = k; b.textContent = n; b.onclick = () => { SLV.mat = k; mark(); draw(); }; r1.append(b); }
+    const r2 = document.createElement('div'); r2.className = 'row'; r2.innerHTML = '<span class="vlabel">颜色</span>';
+    for (const [n, hex] of SLEEVE_COLS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.col = n; b.title = n; b.setAttribute('aria-label', n); b.className = 'swatch'; b.style.background = hex; b.onclick = () => { SLV.col = n; if (!SLV.mat) SLV.mat = 'knit'; mark(); draw(); }; r2.append(b); }
+    box.append(r1, r2); mark();
+  })();
   let dragging = false;                               // 正在拖动转视角
   let showDots = false, showCam = false, playing = true, f = 0, acc = 0, last = performance.now();
   let live = false;                                   // true：表情库里点了表情，球由网页里的表情引擎实时算
@@ -900,7 +970,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       src = gridToLeds(engine.render(), liveLeds); full = 255;
       if (SIM.eyes < 0.999) for (let i = 0; i < src.length; i++) src[i] *= SIM.eyes;     // 睡着：眼睛慢慢灭
     }
-    const extra = { spin: live ? SIM.ball : 0, rim: rimState(), pend: pendFace === 'charging' ? 'charge' : pendFace === 'charged' ? 'charged' : 'away' };
+    const extra = { spin: live ? SIM.ball : 0, rim: rimState(), sleeve: SLV.mat ? SLV : null, pend: pendFace === 'charging' ? 'charge' : pendFace === 'charged' ? 'charged' : 'away' };
     if (HELM.key) {                                                     // 戴着头盔：被盖住的灯不点（和固件 helmet_where 一样）
       const out = HELM.out;
       for (let i = 0; i < N * 3; i++) out[i] = src[i] * HELM.mask[(i / 3) | 0];
