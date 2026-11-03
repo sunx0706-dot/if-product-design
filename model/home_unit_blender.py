@@ -964,18 +964,27 @@ def setup_render(stage):
         bg.inputs[0].default_value = (0.004, 0.005, 0.008, 1)
         bg.inputs[1].default_value = 1.0
 
-    def light(name, loc, energy, size, color=(1, 1, 1)):
+    def light(name, loc, energy, size, color=(1, 1, 1), mirror=True):
         ld = bpy.data.lights.new(name, 'AREA')
         ld.energy, ld.size, ld.color = energy, size, color
         ld.shape = 'DISK'                           # 圆形灯：球面上的高光是柔和的圆点，不像窗户
         ob = bpy.data.objects.new(name, ld)
         ob.location = loc
         ob.rotation_euler = (Vector((0, 0, 0.08)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        if not mirror:                              # 只照亮东西，不在亮面球壳上映出灯的样子
+            try:
+                ob.visible_glossy = False
+            except AttributeError:
+                pass
+            try:
+                ld.specular_factor = 0.0             # EEVEE 用这个：这盏灯不出高光倒影
+            except AttributeError:
+                pass
         stage.objects.link(ob)
 
     light('主光', (-0.75, -0.25, 1.25), 110, 0.3)      # 高、偏侧：球上的倒影落在左上方，不压在眼睛上
     light('轮廓光', (0.35, 0.4, 0.35), 30, 0.3, (0.8, 0.9, 1.0))
-    light('补光', (0.85, 0.05, 0.55), 14, 0.9)      # 放到侧上方：不在正面低处，球面上的倒影不会压在右眼上
+    light('补光', (0.85, 0.05, 0.55), 14, 0.9, mirror=False)   # 侧上方的大柔光：只照亮，不在球壳上映出一块灰色大圆片（以前右上角那块「像零件」的就是它）
 
     cd = bpy.data.cameras.new('相机')
     cd.lens = 85
