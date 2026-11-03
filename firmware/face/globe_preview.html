@@ -497,7 +497,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const k = rimK(st.mode, st.t, ((az / 15) % 24 + 24) % 24) * st.b / 255;
     return [c[0] * k, c[1] * k, c[2] * k];
   }
-  // ---------- 底座套（半包款：只包背面和两侧，正面 ±50° 露白，右边离指纹区留一点距离；static-html/X17-BaseSleeve.html 是 3D 版） ----------
+  // ---------- 底座套：一圈围上去、背后魔术贴合上；正面上沿一条 8 mm 横带把两边连起来，横带下面 ±50° 露白（右边离指纹区留一点距离）。3D 版：static-html/X17-BaseSleeve.html ----------
   const SLEEVE_MATS = { knit: '针织', wool: '毛呢', leather: '皮革', silicone: '亲肤硅胶' };
   const SLEEVE_COLS = [['燕麦', '#D9C9AE'], ['炭灰', '#4B4C52'], ['墨绿', '#3F5A4A'], ['雾蓝', '#8EA3B9'], ['鼠尾草', '#A3B18F'],
                        ['焦糖', '#A8683C'], ['藏青', '#2F3D5C'], ['芥末', '#C9A23F'], ['樱粉', '#E2B4AE']];
@@ -527,19 +527,27 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       const hex = SLEEVE_COLS.find(c => c[0] === sl.col)[1], alb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
       const gloss = { knit: 0.08, wool: 0.04, leather: 0.4, silicone: 0.55 }[sl.mat], tk = { knit: 0.22, wool: 0.12, leather: 0.1, silicone: 0 }[sl.mat];
       const HEM = sl.mat === 'knit' ? 3 : 2.4, SH = 1.6;              // 包边宽、包边在白陶瓷上投的那道影子宽（毫米）
+      const BAND = 8, RC = 6, FLAP = 14;                              // 前面上沿那条横带的高、开口两个上角的圆角、背后魔术贴搭扣的宽（毫米）
+      const azFlap = 180 - FLAP / (0.8 * 80) / D;                     // 搭扣的边在背后正中偏右一点
       for (let i = 0; i < P.length; i += 8) {
         const az = ((P[i + 2] + yaw + 540) % 360) - 180, aa = Math.abs(az), wy = P[i + 3], lum = P[i + 4], spec = P[i + 5], al = P[i + 6], rho = P[i + 7];
-        const q = (P[i + 1] * W + P[i]) * 4, mmA = (aa - A) * D * rho * 80, mmY = (SLV_TOP - wy) * 80;
-        if (mmA >= 0 && mmY >= 0) {                                   // 布料上
-          const e = Math.min(mmA, mmY), u = az * D * rho * 80, v = wy * 80;
+        const q = (P[i + 1] * W + P[i]) * 4, mmTop = (SLV_TOP - wy) * 80;
+        // 正面开口 = 横带下面、±A 之间、上面两个角磨圆：到开口边的有向距离（毫米，开口里为负）
+        const x = (aa - A) * D * rho * 80, y = mmTop - BAND, ax = x + RC, ay = RC - y;
+        const sdOpen = Math.hypot(Math.max(ax, 0), Math.max(ay, 0)) + Math.min(Math.max(ax, ay), 0) - RC;
+        if (sdOpen >= 0 && mmTop >= 0) {                              // 布料上
+          const e = Math.min(sdOpen, mmTop), u = az * D * rho * 80, v = wy * 80;
           let k = lum, sp = spec * gloss;
-          if (e < HEM) { const h = Math.sin(Math.PI * Math.min(1, (e + 0.4) / (HEM + 0.4))); k *= 0.8 + 0.28 * h; sp *= 0.6 + 0.6 * h; }   // 圆滚滚的包边
+          const fl = (az - azFlap) * D * rho * 80;                   // 离魔术贴搭扣边多远（搭扣盖在上面，边也是一道包边）
+          const ee = fl > -0.5 && fl < HEM ? Math.min(e, fl + 0.5) : e;
+          if (ee < HEM) { const h = Math.sin(Math.PI * Math.min(1, (ee + 0.4) / (HEM + 0.4))); k *= 0.8 + 0.28 * h; sp *= 0.6 + 0.6 * h; }   // 圆滚滚的包边
           else k *= 1 + tk * sleeveTex(sl.mat, u, v);
-          if (sl.mat === 'leather' && Math.abs(e - 4.2) < 0.35 && (Math.floor((mmA < mmY ? v : u) / 2.2) & 1)) k *= 1.35;   // 皮革：离边 4 mm 一道明线
+          if (fl < -0.5 && fl > -2.5) k *= 0.82;                      // 搭扣边投在底下那片上的一道影子
+          if (sl.mat === 'leather' && Math.abs(e - 4.2) < 0.35 && (Math.floor((sdOpen < mmTop ? (aa < A + 2 ? v : u) : u) / 2.2) & 1)) k *= 1.35;   // 皮革：离边 4 mm 一道明线
           d[q] = Math.min(255, alb[0] * k * 0.98 + 255 * sp); d[q + 1] = Math.min(255, alb[1] * k * 0.98 + 255 * sp); d[q + 2] = Math.min(255, alb[2] * k * 0.98 + 255 * sp);
           d[q + 3] = 255 * al;
-        } else {                                                      // 白陶瓷上，紧挨着开口边：布料边投下的一道浅影
-          const sd = mmY >= 0 ? -mmA : mmA >= 0 ? -mmY : 9;
+        } else {                                                      // 白陶瓷上，紧挨着布边：布边投下的一道浅影
+          const sd = mmTop >= 0 ? -sdOpen : -mmTop;
           if (sd < SH) { d[q] = d[q + 1] = d[q + 2] = 20; d[q + 3] = 255 * al * 0.22 * (1 - sd / SH); }
         }
       }

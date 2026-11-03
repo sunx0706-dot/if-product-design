@@ -39,8 +39,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 
 <div class="wrap">
   <header style="display:grid;gap:6px">
-    <h1>伊芙的底座套 · 半包款</h1>
-    <p class="lede">只包住底座的背面和两侧，正面那一大片白色陶瓷照样露着；挂坠和指纹区都落在白色里，套子上不用开孔。头盔负责角色，底座套负责质感。</p>
+    <h1>伊芙的底座套</h1>
+    <p class="lede">一圈围在底座上，背后用魔术贴合上；正面上沿一条 8 mm 的横带把左右连起来，横带下面开一个大口，挂坠和指纹区都露在白色陶瓷里。头盔负责角色，底座套负责质感。</p>
   </header>
 
   <section>
@@ -54,7 +54,6 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
       <div><div class="label">材质</div><div class="row" id="mats"></div><div class="swname" id="matnote"></div></div>
       <div><div class="label">颜色</div><div class="row" id="cols"></div><div class="swname" id="colname"></div></div>
       <div><div class="label">球上戴的头盔</div><div class="row" id="helms"></div></div>
-      <div><div class="label">前面的开口边</div><div class="row" id="edges"></div></div>
       <div>
         <div class="label">正面露出多少白色：<span id="openv"></span></div>
         <input type="range" id="open" min="45" max="80" step="1" value="50" aria-label="开口半角（度）">
@@ -64,8 +63,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   </div>
 
   <section class="notes">
-    <div class="note"><h3>怎么套上、怎么不掉</h3><p>下沿是一圈松紧包边，往里勾住底座最下面那一圈 5 mm 宽的平台（像床笠勾住床垫）；底座上粗下细，套子包过背面一大半，自己就抱紧了。上沿停在碗沿下面 5 mm。</p></div>
-    <div class="note"><h3>什么都不挡</h3><p>正面的挂坠槽（已按带外壳的挂坠加大）和右前方的指纹区都在开口里；碗沿的状态灯和麦克风在上沿上面；出声孔和待机光在底脚缝里，下沿只勾到平台边，碰不到。</p></div>
+    <div class="note"><h3>怎么穿上</h3><p>摊开是一长条：从正面把横带对准碗沿下面贴好，两边往后包，在背后正中偏右用魔术贴合上（14 mm 宽的搭扣，勾面朝里缝在搭扣下面，碰不到陶瓷）。下沿往里折进底座最下面那圈 5 mm 的平台，不会往上翻。</p></div>
+    <div class="note"><h3>什么都不挡</h3><p>开口 ±50°，上面两个角磨圆：挂坠槽（已按带外壳的挂坠加大）在开口里、离横带约 5 mm；右边离指纹区约 6 mm。碗沿的状态灯和麦克风在上沿上面；出声孔和待机光在底脚缝里，下沿碰不到。</p></div>
     <div class="note"><h3>四种材质</h3><p>针织（软、有毛衣感）、毛呢（哑光、秋冬）、皮革（压纹、包边走明线）、亲肤硅胶（好擦、适合厨房）。都是 1–1.5 mm 厚的一片布料，裁片 + 包边，不用开模。</p></div>
     <div class="note"><h3>和头盔怎么搭</h3><p>不和头盔一一对应：出 6–9 个颜色，用户自己配。推荐的搭配见上面——同色系显得安静，撞色显得活泼。</p></div>
   </section>
@@ -100,7 +99,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   ];
   const HCOL = { bear: ['#A87A5A', '#E8C9A9'], panda: ['#E4DCCD', '#2E2B2A'], fox: ['#E07B45', '#F5EBDD'], astronaut: ['#C5D0DC', '#F08A4B'],
                  piggy: ['#F2BFC1', '#B86D74'], tiger: ['#E9954E', '#2E2B2A'], penguin: ['#33405A', '#EBA75A'] };
-  const S = { mat: 'knit', col: '燕麦', helm: '', open: 50, edge: 'straight' };
+  const S = { mat: 'knit', col: '燕麦', helm: '', open: 50 };
 
   // ---------- 底座外形（毫米，球心在原点，y 朝上，z 朝前；和 tools/blender_template.py 一样） ----------
   const bz = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
@@ -286,28 +285,46 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
     return out;
   }
   const PROF = sleeveProfile(), SMAX = PROF.filter(p => !p.under).slice(-1)[0].s;
-  function openAt(p) {                     // 这一高度开口的半角（度）：弧边 = 中间开得更大一点
-    if (S.edge === 'straight') return S.open;
-    const k = Math.min(1, p.s / SMAX);
-    return S.open + 13 * Math.sin(Math.PI * Math.min(k, 1));
+  // 一圈围上去、背后魔术贴合上；正面上沿一条横带把两边连起来，横带下面开口（上面两个角磨圆）
+  const BAND = 8, RC = 6, FLAP = 14, D = Math.PI / 180;
+  function profAt(s) {                     // 剖面上弧长 s（毫米，从上沿量）处的半径、高度
+    let k = 0; while (k < PROF.length - 2 && PROF[k + 1].s < s) k++;
+    const a = PROF[k], b = PROF[k + 1], f = Math.max(0, Math.min(1, (s - a.s) / ((b.s - a.s) || 1)));
+    return { r: a.r + (b.r - a.r) * f, y: a.y + (b.y - a.y) * f };
   }
+  function sdOpen(azDeg, s, r) {           // 到正面开口边的有向距离（毫米，开口里为负）
+    const x = (Math.abs(azDeg) - S.open) * D * r, y = s - BAND, ax = x + RC, ay = RC - y;
+    return Math.hypot(Math.max(ax, 0), Math.max(ay, 0)) + Math.min(Math.max(ax, ay), 0) - RC;
+  }
+  function openPath(d) {                   // 开口边（往布料里偏 d 毫米）：左边从下往上 → 横带下沿 → 右边往下；返回 [方位角, s]
+    const half = [], s0 = SMAX;
+    for (let s = s0; s > BAND + RC; s -= 1.5) half.push([d, s - BAND]);
+    for (let k = 0; k <= 16; k++) { const t = k / 16 * Math.PI / 2; half.push([-RC + (RC + d) * Math.cos(t), RC - (RC + d) * Math.sin(t)]); }
+    const toAz = ([x, y]) => { const s = y + BAND, r = profAt(s).r; return [S.open + x / (D * r), s]; };
+    const right = half.map(toAz), left = right.map(([az, s]) => [-az, s]);
+    const [a0, sTop] = right[right.length - 1], across = [];
+    for (let k = 1; k < 40; k++) across.push([-a0 + 2 * a0 * k / 40, sTop]);
+    return [...left, ...across, ...right.slice().reverse()];
+  }
+  const at = (azDeg, s, lift) => { const p = profAt(s), a = azDeg * D, r = p.r + lift; return new T.Vector3(r * Math.sin(a), p.y, r * Math.cos(a)); };
   let sleeve = null;
   function buildSleeve() {
     if (sleeve) { rig.remove(sleeve); sleeve.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     if (!S.mat) { sleeve = null; return; }
     sleeve = new T.Group();
-    const NU = 220, NV = PROF.length, P = [], UV = [], I = [];
-    const lastA = openAt(PROF.filter(p => !p.under).slice(-1)[0]);
+    const NU = 720, NV = PROF.length, P = [], UV = [], I = [], SD = [];
     for (let j = 0; j < NV; j++) {
-      const p = PROF[j], A = p.under ? lastA : openAt(p);
+      const p = PROF[j];
       for (let i = 0; i <= NU; i++) {
-        const az = (A + (360 - 2 * A) * i / NU) * Math.PI / 180;
+        const azd = -180 + 360 * i / NU, az = azd * D;
         P.push(p.r * Math.sin(az), p.y, p.r * Math.cos(az));
         UV.push(az * p.r, -p.s);
+        SD.push(sdOpen(azd, p.under ? 1e3 : p.s, p.r));
       }
     }
     for (let j = 0; j < NV - 1; j++) for (let i = 0; i < NU; i++) {
       const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
+      if (Math.min(SD[a], SD[b], SD[c], SD[d]) < -0.4) continue;       // 开口里没有布
       I.push(a, c, b, b, c, d);
     }
     const geo = new T.BufferGeometry();
@@ -316,19 +333,19 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
     const hex = COLS.find(c => c[0] === S.col)[1];
     const body = new T.Mesh(geo, sleeveMaterial(S.mat, hex, false)); body.castShadow = true; body.receiveShadow = true;
     sleeve.add(body);
-    // 包边：上沿 + 两条开口边，一根 1.5 mm 粗的圆滚边
-    const hemMat = sleeveMaterial(S.mat, hex, true), vis = PROF.filter(p => !p.under);
-    const edgeCurve = side => new T.CatmullRomCurve3(vis.map(p => { const az = (side < 0 ? openAt(p) : 360 - openAt(p)) * Math.PI / 180; return new T.Vector3((p.r + 0.4) * Math.sin(az), p.y, (p.r + 0.4) * Math.cos(az)); }));
-    const top = vis[0], A0 = openAt(top), topPts = [];
-    for (let i = 0; i <= 120; i++) { const az = (A0 + (360 - 2 * A0) * i / 120) * Math.PI / 180; topPts.push(new T.Vector3((top.r + 0.4) * Math.sin(az), top.y, (top.r + 0.4) * Math.cos(az))); }
-    for (const c of [edgeCurve(-1), edgeCurve(1), new T.CatmullRomCurve3(topPts)]) {
-      const m = new T.Mesh(new T.TubeGeometry(c, 160, S.mat === 'knit' ? 1.6 : 1.2, 10, false), hemMat); m.castShadow = true; sleeve.add(m);
-    }
+    // 包边：上沿一整圈、正面开口一圈、背后魔术贴搭扣的边
+    const hemMat = sleeveMaterial(S.mat, hex, true), hr = S.mat === 'knit' ? 1.6 : 1.2;
+    const tube = (pts, closed) => { const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, closed), Math.max(60, pts.length * 3), hr, 10, closed), hemMat); m.castShadow = true; sleeve.add(m); };
+    const ring = []; for (let k = 0; k < 180; k++) ring.push(at(-180 + 2 * k, 0, 0.4));
+    tube(ring, true);
+    tube(openPath(0).map(([a, s]) => at(a, s, 0.4)), false);
+    const azF = 180 - FLAP / (0.8 * 80) / D, flap = []; for (let s = 0; s <= SMAX; s += 1.5) flap.push(at(azF, s, 0.9));
+    tube(flap, false);
     if (S.mat === 'leather') {             // 皮革：离边 4 mm 走一道明线
       const stitch = new T.MeshBasicMaterial({ color: new T.Color(hex).lerp(new T.Color(1, 0.96, 0.88), 0.65).convertSRGBToLinear() });
-      const line = pts => { for (let i = 0; i < pts.length - 1; i += 2) { const c = new T.LineCurve3(pts[i], pts[i + 1]); sleeve.add(new T.Mesh(new T.TubeGeometry(c, 1, 0.35, 4, false), stitch)); } };
-      const sideLine = side => { const out = []; for (let s = 0; s <= SMAX; s += 2.2) { let k = 0; while (k < vis.length - 2 && vis[k + 1].s < s) k++; const a = vis[k], b = vis[k + 1], f = Math.min(1, Math.max(0, (s - a.s) / ((b.s - a.s) || 1))); const r = a.r + (b.r - a.r) * f + 0.2, y = a.y + (b.y - a.y) * f; const A = openAt(a) + (openAt(b) - openAt(a)) * f + 4 / r * 180 / Math.PI; const az = (side < 0 ? A : 360 - A) * Math.PI / 180; out.push(new T.Vector3(r * Math.sin(az), y, r * Math.cos(az))); } return out; };
-      line(sideLine(-1)); line(sideLine(1));
+      const dash = pts => { const curve = new T.CatmullRomCurve3(pts), n = Math.floor(curve.getLength() / 2.2); for (let k = 0; k < n - 1; k += 2) sleeve.add(new T.Mesh(new T.TubeGeometry(new T.LineCurve3(curve.getPointAt(k / n), curve.getPointAt((k + 1) / n)), 1, 0.35, 4, false), stitch)); };
+      dash(openPath(4).map(([a, s]) => at(a, s, 0.25)));
+      const top4 = []; for (let k = 0; k <= 180; k++) top4.push(at(-180 + 2 * k, 4, 0.25)); dash(top4);
     }
     rig.add(sleeve);
   }
@@ -407,17 +424,15 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
     $('mats').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.mat)));
     $('cols').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.col)));
     $('helms').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.helm)));
-    $('edges').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.edge)));
     $('presets').querySelectorAll('button').forEach((b, i) => { const p = PRESETS[i]; b.setAttribute('aria-pressed', String(p.helm === S.helm && p.mat === S.mat && p.col === S.col)); });
     $('matnote').textContent = S.mat ? MATS[S.mat].note : '不穿：纯白陶瓷';
     $('colname').textContent = S.col;
     const frontPct = Math.round((2 * S.open) / 360 * 100);
-    $('openv').textContent = `开口 ±${S.open}°${S.edge === 'arc' ? `（中间 ±${S.open + 13}°）` : ''}，白色约占一圈的 ${frontPct}%`;
+    $('openv').textContent = `开口 ±${S.open}°（上面一条 8 mm 横带连着），白色约占一圈的 ${frontPct}%`;
   }
   for (const [k, m] of [...Object.entries(MATS), ['', { name: '不穿' }]]) chip($('mats'), m.name, false, () => { S.mat = k; buildSleeve(); sync(); render(); }).dataset.k = k;
   for (const [n, hex] of COLS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.style.background = hex; b.title = n; b.setAttribute('aria-label', n); b.dataset.k = n; b.onclick = () => { S.col = n; if (!S.mat) S.mat = 'knit'; buildSleeve(); sync(); render(); }; $('cols').appendChild(b); }
   for (const [k, n] of HELMS) chip($('helms'), n, false, () => { S.helm = k; setHelm(k); sync(); }).dataset.k = k;
-  for (const [k, n] of [['straight', '直边'], ['arc', '弧边（中间开得大一点）']]) chip($('edges'), n, false, () => { S.edge = k; buildSleeve(); sync(); render(); }).dataset.k = k;
   $('open').oninput = e => { S.open = +e.target.value; buildSleeve(); sync(); render(); };
   PRESETS.forEach(p => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'preset';
