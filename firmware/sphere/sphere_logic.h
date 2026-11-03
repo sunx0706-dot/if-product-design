@@ -109,6 +109,7 @@ void eve_person(eve_t *e, int present, float az_deg);
  * 摄像头已经看到人时不管声音；没看到时：眼睛先看过去，偏得多就转身朝那边。 */
 void eve_voice(eve_t *e, float az_base_deg);
 void eve_music(eve_t *e, int on);
+/* 8 段频谱（低音 → 高音），每 20–30 ms 一次。按 dB 换算：0 = -90 dB，255 = -12 dB（找拍子靠它，见 globe_music_levels） */
 void eve_music_levels(eve_t *e, const uint8_t levels[GLOBE_BANDS]);
 void eve_cover(eve_t *e, const uint8_t rgb[GLOBE_COVER_N * GLOBE_COVER_N * 3]);   /* 放歌 + 这首歌的封面（换歌再调一次） */
 void eve_ambient(eve_t *e, int on, uint8_t r, uint8_t g, uint8_t b, ambient_style_t style);

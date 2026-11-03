@@ -101,16 +101,34 @@ void globe_set_ambient(globe_t *g, uint8_t r, uint8_t gg, uint8_t b, ambient_sty
 }
 
 void globe_music_levels(globe_t *g, const uint8_t levels[GLOBE_BANDS]) {
-    float bass_before = g->bands[0] + g->bands[1];
     for (int i = 0; i < GLOBE_BANDS; i++) {
         float v = levels[i] / 255.0f;
         g->bands[i] += (v - g->bands[i]) * (v > g->bands[i] ? 0.6f : 0.15f);   /* 起得快、落得慢 */
     }
-    float bass = g->bands[0] + g->bands[1];
-    if (bass - bass_before > 0.25f && g->beat < 0.4f) {   /* 低音突然变大 = 一拍 */
+    /* 找拍子（和网页预览一样的思路）：鼓点一敲，很多频段同时「新冒出来」能量。
+     * 每段算比上一帧多出来多少（换成线性能量，低音两段算两倍），加起来 = 这一帧的「冒头量」；
+     * 比这首歌最近一秒的平常冒头量高出一截、又占得到此刻音量的一定比例，就是一拍。
+     * 跟歌自己比：混音很满、低音一直顶着的流行歌也认得出，没有鼓的慢歌不会乱闪。
+     * levels 按 dB 来：0 = -90 dB，255 = -12 dB（球里做频谱时就这么换算）。 */
+    float flux = 0, total = 1e-9f;
+    for (int i = 0; i < GLOBE_BANDS; i++) {
+        float amp = powf(10.0f, (levels[i] / 255.0f * 78.0f - 78.0f) / 20.0f), w = i < 2 ? 2.0f : 1.0f;
+        float d = amp - g->band_amp[i];
+        total += w * amp;
+        if (d > 0) flux += w * d;
+        g->band_amp[i] = amp;
+    }
+    float dt = g->last_levels_ms ? (float)(g->t_ms - g->last_levels_ms) : 20.0f;
+    g->last_levels_ms = g->t_ms ? g->t_ms : 1;
+    float sd = sqrtf(fmaxf(g->flux_var, 0));
+    if (g->t_ms - g->last_beat_ms > 280 && flux > g->flux_avg + 1.5f * sd && flux > 1.6f * g->flux_avg && flux > 0.06f * total) {
         g->beat = 1;
         g->music_hue += 10;
+        g->last_beat_ms = g->t_ms;
     }
+    float k = 1 - expf(-fmaxf(dt, 1) / 1000.0f);                                       /* 约 1 秒的记性 */
+    g->flux_avg += (flux - g->flux_avg) * k;
+    g->flux_var += ((flux - g->flux_avg) * (flux - g->flux_avg) - g->flux_var) * k;
 }
 
 void globe_wake(globe_t *g, int on) { g->awake = on ? 1 : 0; }
@@ -136,16 +154,69 @@ static void cover_sea(const uint8_t *rgb, float sea[GLOBE_SEA_N][GLOBE_SEA_N][3]
         }
 }
 
+/* 头盔窗口只有 10×10 颗灯：封面先按面积缩成 10×10（一颗灯正好一格，不再在格子之间插值糊开），
+ * 再锐化一下、把明暗拉开、颜色提鲜——小图上轮廓和色块才看得清 */
+static void cover_small(const uint8_t *src, uint8_t *dst) {
+    const int N = GLOBE_COVER_N, M = GLOBE_HCOV_N;
+    const float k = (float)N / M;
+    float a[GLOBE_HCOV_N * GLOBE_HCOV_N][3];
+    for (int y = 0; y < M; y++)
+        for (int x = 0; x < M; x++) {
+            float s[3] = {0, 0, 0}, ws = 0;
+            for (int ty = (int)(y * k); ty < N && ty < (y + 1) * k; ty++)
+                for (int tx = (int)(x * k); tx < N && tx < (x + 1) * k; tx++) {
+                    float wy = fminf(ty + 1, (y + 1) * k) - fmaxf(ty, y * k), wx = fminf(tx + 1, (x + 1) * k) - fmaxf(tx, x * k);
+                    if (wx <= 0 || wy <= 0) continue;
+                    for (int j = 0; j < 3; j++) s[j] += wx * wy * src[(ty * N + tx) * 3 + j];
+                    ws += wx * wy;
+                }
+            for (int j = 0; j < 3; j++) a[y * M + x][j] = s[j] / ws / 255.0f;
+        }
+    float b[GLOBE_HCOV_N * GLOBE_HCOV_N][3], lo = 1, hi = 0;
+    for (int y = 0; y < M; y++)                                                    /* 锐化：减掉一点周围的平均 */
+        for (int x = 0; x < M; x++) {
+            float m[3] = {0, 0, 0};
+            int n = 0;
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++) {
+                    int yy = y + dy, xx = x + dx;
+                    if ((dx || dy) && yy >= 0 && yy < M && xx >= 0 && xx < M) {
+                        for (int j = 0; j < 3; j++) m[j] += a[yy * M + xx][j];
+                        n++;
+                    }
+                }
+            for (int j = 0; j < 3; j++) b[y * M + x][j] = clampf(a[y * M + x][j] + 0.6f * (a[y * M + x][j] - m[j] / n), 0, 1);
+            float l = 0.3f * b[y * M + x][0] + 0.59f * b[y * M + x][1] + 0.11f * b[y * M + x][2];
+            lo = fminf(lo, l);
+            hi = fmaxf(hi, l);
+        }
+    float gain = fminf(1.0f / fmaxf(hi - lo, 0.05f), 1.8f);                       /* 明暗拉开（最多 1.8 倍，灰蒙蒙的封面也不会被拉爆） */
+    for (int i = 0; i < M * M; i++) {
+        float l = 0.3f * b[i][0] + 0.59f * b[i][1] + 0.11f * b[i][2];
+        float nl = clampf((l - lo) * gain, 0, 1);
+        for (int j = 0; j < 3; j++) {
+            float c = l + 1.3f * (b[i][j] - l);                                         /* 提鲜 */
+            c = c - l + nl;
+            dst[i * 3 + j] = (uint8_t)(clampf(c, 0, 1) * 255.0f + 0.5f);
+        }
+    }
+}
+
 void globe_set_cover(globe_t *g, const uint8_t rgb[GLOBE_COVER_N * GLOBE_COVER_N * 3]) {
     const int n = GLOBE_COVER_N * GLOBE_COVER_N;
     if (g->has_cover) {
         memcpy(g->cover_old, g->cover, sizeof(g->cover));
         memcpy(g->sea_old, g->sea, sizeof(g->sea));
+        memcpy(g->hcov_old, g->hcov, sizeof(g->hcov));
         g->cover_swap_ms = GLOBE_COVER_SWAP_MS;
     }
     memcpy(g->cover, rgb, sizeof(g->cover));
     cover_sea(rgb, g->sea);
-    if (!g->has_cover) memcpy(g->sea_old, g->sea, sizeof(g->sea));
+    cover_small(rgb, g->hcov);
+    if (!g->has_cover) {
+        memcpy(g->sea_old, g->sea, sizeof(g->sea));
+        memcpy(g->hcov_old, g->hcov, sizeof(g->hcov));
+    }
     /* 主色：按「鲜艳 × 亮」加权的平均（眼睛用它） */
     float w[3] = {0, 0, 0}, wsum = 1e-6f;
     for (int i = 0; i < n; i++) {
@@ -561,6 +632,12 @@ static float shutdown_light(const globe_t *g, const globe_led_info_t *L, float *
  *   窗口：整个都是封面（高 = 窗口的高，宽一样，放在正中），两边淡进封面颜色的海；跟着节拍一亮。
  *         这首没有封面：8 根跳动的柱子。
  *   裙边：封面颜色的海（没封面就是音乐的颜色），跟着节拍闪。 */
+static void helmet_texel(const globe_t *g, int x, int y, float rgb[3]) {
+    float swap = (float)g->cover_swap_ms / GLOBE_COVER_SWAP_MS;
+    int i = (y * GLOBE_HCOV_N + x) * 3;
+    for (int j = 0; j < 3; j++) rgb[j] = (g->hcov[i + j] * (1 - swap) + g->hcov_old[i + j] * swap) / 255.0f;
+}
+
 static int helmet_music(const globe_t *g, globe_mode_t m, const globe_led_info_t *L, float rgb[3]) {
     float u = 0, v = 0, az = atan2f(L->x, L->z) / DEG;
     int w = helmet_where(L, &u, &v);
@@ -585,14 +662,14 @@ static int helmet_music(const globe_t *g, globe_mode_t m, const globe_led_info_t
     }
     float h = GLOBE_HELMET_EDGE - GLOBE_HELMET_WIN_TOP, mid = (GLOBE_HELMET_EDGE + GLOBE_HELMET_WIN_TOP) / 2;
     float cu = 0.5f + az * fmaxf(sinf(L->polar * DEG), 0.2f) / fmaxf(sinf(mid * DEG), 0.2f) / h;
-    float cv = clampf((L->polar - GLOBE_HELMET_WIN_TOP) / h, 0, 0.999f);
     float pulse = 0.85f + 0.15f * g->beat, cov[3];
+    int row = (int)clampf(lroundf(L->gv) + GLOBE_GRID_ROW0 - GLOBE_HCOV_RING0, 0, GLOBE_HCOV_N - 1);
     if (cu >= 0 && cu < 1) {
-        cover_texel(g, cu, cv, cov);
+        helmet_texel(g, (int)(cu * GLOBE_HCOV_N), row, cov);                   /* 一颗灯一格，不插值 */
         for (int i = 0; i < 3; i++) rgb[i] = cov[i] * pulse;
     } else {
         float d = cu < 0 ? -cu : cu - 1, melt = 0.9f * expf(-d * 2.5f);               /* 两边：封面边上的颜色化开 */
-        cover_texel(g, clampf(cu, 0, 0.999f), cv, cov);
+        helmet_texel(g, cu < 0 ? 0 : GLOBE_HCOV_N - 1, row, cov);
         for (int i = 0; i < 3; i++) rgb[i] = (sea[i] * GLOBE_SEA_K * 0.8f * (1 - melt) + cov[i] * 0.85f * melt) * pulse;
     }
     return 1;

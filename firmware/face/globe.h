@@ -66,6 +66,8 @@ extern "C" {
 #define GLOBE_HELMET_WIN_TOP 58.0f    /* 窗口上沿（极角，度）：2026-11 改小，只露出眼睛这一条（第 16–25 圈；眼睛在第 17–25 圈） */
 #define GLOBE_HELMET_EDGE 97.5f       /* 头盔下沿（极角，度）：第 25 圈还在窗口里 */
 #define GLOBE_ACC_MARGIN 1.5f         /* 边上被盖住一半的灯也算盖住 */
+#define GLOBE_HCOV_N 10              /* 戴头盔时窗口里的封面：10×10 颗灯（第 16–25 圈，每圈正中 10 颗），一颗灯一格 */
+#define GLOBE_HCOV_RING0 16          /* 窗口里封面最上一行是第几圈 */
 #define GLOBE_HELMET_OVERLAP 4.0f     /* 戴头盔时，窗口和裙边往头盔下面多亮一圈（约一颗灯）：头盔边上不露黑缝，戴歪一点也不怕 */
 /* 戴着头盔放歌时，脸的整个窗口都是封面（2026-11 定：不放歌词）；没有封面时窗口里是跳动的柱子。 */
 #define GLOBE_BAND_DEG 46.0f
@@ -117,6 +119,8 @@ typedef struct {
     float bands[GLOBE_BANDS];         /* 平滑后的频谱 0–1 */
     float beat;                       /* 节拍冲击，打一下跳到 1 再衰减 */
     float music_hue;                  /* 音乐此刻的主色（度） */
+    float band_amp[GLOBE_BANDS], flux_avg, flux_var;   /* 找拍子用：上一帧每段的能量、这首歌最近一秒的平常「冒头量」和它的起伏 */
+    uint32_t last_beat_ms, last_levels_ms;
     int awake;                        /* 1 = 显示眼睛 */
     float window;                     /* 窗口张开程度 0–1 */
     float eyes;                       /* 眼睛亮度 0–1（醒来 / 睡去时渐变） */
@@ -136,7 +140,8 @@ typedef struct {
     uint32_t cover_swap_ms;           /* 换封面的渐变还剩多久 */
     float cover_az;                   /* 封面中心现在转到哪个方位（度，0 = 正前方） */
     float cover_hue;                  /* 封面的主色（度）：眼睛用它 */
-    float sea[GLOBE_SEA_N][GLOBE_SEA_N][3], sea_old[GLOBE_SEA_N][GLOBE_SEA_N][3];   /* 颜色的海（新、旧封面） */
+    float sea[GLOBE_SEA_N][GLOBE_SEA_N][3], sea_old[GLOBE_SEA_N][GLOBE_SEA_N][3];
+    uint8_t hcov[GLOBE_HCOV_N * GLOBE_HCOV_N * 3], hcov_old[GLOBE_HCOV_N * GLOBE_HCOV_N * 3];   /* 头盔窗口用的 10×10 小封面（新、旧） */   /* 颜色的海（新、旧封面） */
     /* 待机：时钟 + 天气 */
     standby_style_t standby;
     uint8_t clock_hh, clock_mm;       /* 现在几点（球里的程序每分钟设一次；没对过时就不显示时钟） */

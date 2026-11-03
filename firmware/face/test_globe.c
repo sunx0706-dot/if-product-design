@@ -312,6 +312,32 @@ int main(void) {
         assert(shown > 100 && diff < shown / 20);
     }
 
+    /* 找拍子：混音很满（低音一直顶在高处，鼓点只让它多冒一点）的歌也要认得出；没有鼓的慢歌不能乱闪 */
+    {
+        static globe_t m;
+        uint8_t lv[GLOBE_BANDS];
+        for (int song = 0; song < 2; song++) {
+            globe_init(&m, 3);
+            globe_wake(&m, 1);
+            globe_set_mode(&m, GLOBE_MUSIC);
+            int beats = 0;
+            for (int f = 0; f < 500; f++) {                                   /* 10 秒，每 20 ms 一帧；120 BPM = 每 25 帧一拍 */
+                globe_tick(&m, 20);
+                int ph = f % 25;
+                for (int i = 0; i < GLOBE_BANDS; i++) {
+                    float base = 215 - i * 6 + 4 * sinf(f * 0.37f + i) + 3 * sinf(f * 0.11f * (i + 1));
+                    float kick = song == 0 && ph < 3 ? (i < 3 ? 22 : 8) * (1 - ph / 3.0f) : 0;
+                    lv[i] = (uint8_t)fminf(255, base + kick);
+                }
+                float before = m.beat;
+                globe_music_levels(&m, lv);
+                if (m.beat >= 0.999f && before < 0.9f && f > 50) beats++;   /* 头一秒在熟悉这首歌，不算 */
+            }
+            if (song == 0) assert(beats >= 16 && beats <= 19);                 /* 9 秒 ≈ 18 拍 */
+            else assert(beats <= 1);
+        }
+    }
+
     printf("球面层测试通过\n");
     return 0;
 }
