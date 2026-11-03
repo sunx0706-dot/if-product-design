@@ -35,7 +35,7 @@ def hex_rgb(h):
     return tuple((int(h[i:i + 2], 16) / 255) ** 2.2 for i in (1, 3, 5))
 
 
-def mat(name, hexcol, rough=0.85, sheen=0.25, bump=None):
+def mat(name, hexcol, rough=0.8, sheen=0.08, bump=None):
     """哑光软触感（头盔、挂坠外壳）/ 布料（底座套，bump = 纹理大小，米）"""
     m = bpy.data.materials.get(name)
     if m:
