@@ -197,8 +197,15 @@ def main_parts():
     if not MAIN_PCB.exists():
         return out
     text = MAIN_PCB.read_text(encoding='utf-8')
-    for m in re.finditer(r'\(footprint "([^"]+)".*?\(at ([-\d.]+) ([-\d.]+)(?: ([-\d.]+))?\).*?\(property "Reference" "([^"]+)"', text, re.S):
-        lib, x, y, rot, ref = m.group(1), float(m.group(2)), float(m.group(3)), float(m.group(4) or 0), m.group(5)
+    starts = [m.start() for m in re.finditer(r'\(footprint "', text)] + [len(text)]
+    for a, b in zip(starts, starts[1:]):                      # 一个元件一段地找（整份 2 MB 的板子一次用 .*? 去匹配会慢到跑不完）
+        blk = text[a:b]
+        m = re.match(r'\(footprint "([^"]+)"', blk)
+        at = re.search(r'\(at ([-\d.]+) ([-\d.]+)(?: ([-\d.]+))?\)', blk)
+        rf = re.search(r'\(fp_text reference "([^"]+)"|\(property "Reference" "([^"]+)"', blk)   # KiCad 7 / 8 两种写法
+        if not (m and at and rf):
+            continue
+        lib, x, y, rot, ref = m.group(1), float(at.group(1)), float(at.group(2)), float(at.group(3) or 0), rf.group(1) or rf.group(2)
         if ref[:2] in ('TP', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'H1', 'H2') or ref in ('J1', 'SW1'):
             continue
         h = next((v for k, v in HEIGHT.items() if k in lib), 1.0)
