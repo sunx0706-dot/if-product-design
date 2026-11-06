@@ -17,7 +17,7 @@ bpy.ops.wm.open_mainfile(filepath=BLEND)
 sc = bpy.context.scene
 sc.render.engine = 'CYCLES'
 sc.cycles.device = 'CPU'
-sc.cycles.samples = 24 if FAST else 128
+sc.cycles.samples = 24 if FAST else 64
 sc.cycles.use_denoising = True
 sc.render.film_transparent = True                      # 背景透明，网页上自己配底色
 sc.render.image_settings.file_format = 'PNG'
@@ -56,7 +56,7 @@ def dress(helm='', sleeve=''):
             ch.hide_render = not on
 
 
-def shoot(name, yaw, height, dist, target, size=(1600, 1600), exposure=0.0, lens=85):
+def shoot(name, yaw, height, dist, target, size=(1200, 1200), exposure=0.0, lens=85):
     if ONLY and name not in ONLY:
         return
     a = math.radians(yaw)
@@ -80,7 +80,7 @@ shoot('整机-左前', -35, 0.15, 0.5, C)
 shoot('整机-侧面', -90, 0.1, 0.5, C)
 shoot('整机-背面', 180, 0.13, 0.5, C)
 shoot('整机-俯视', -20, 0.42, 0.24, (0, 0, 0.06))
-shoot('挂坠特写', -15, 0.03, 0.27, (0, -0.075, 0.03), size=(1600, 1200), lens=100)
+shoot('挂坠特写', -15, 0.03, 0.27, (0, -0.075, 0.03), size=(1200, 900), lens=100)
 # 穿戴：头盔 + 同款挂坠外壳 + 底座套（头盔颜色在这套很亮的灯下会发白，曝光压一点）
 for helm, sleeve in (('小熊', '针织'), ('熊猫', '毛呢'), ('小宇航员', '亲肤硅胶'), ('小恐龙', '皮革'), ('小厨师', '针织'), ('小猫', '亲肤硅胶')):
     dress(helm, sleeve)

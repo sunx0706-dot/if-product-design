@@ -1,0 +1,460 @@
+<title>伊芙 iF</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="伊芙 iF：一个代理，两个身体。家里一颗会看着你的球，出门一枚挂在胸前的小圆饼。说一声，她替你办。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 版式：陶瓷白的纸面 + 黑色亮面的大块 + 伊芙眼睛的青色只在“亮着”的地方出现；左文右图交替，规格用等宽小字 */
+:root {
+  --paper: #EDEFF0;        /* 底座陶瓷的冷白 */
+  --paper-2: #E3E6E8;
+  --ink: #0C0E11;          /* 黑色亮面球 */
+  --ink-2: #4A5058;
+  --line: #CDD2D6;
+  --eye: #18A9C9;          /* 眼睛青：浅底上压深一点才读得清 */
+  --eye-glow: #56DEFF;     /* 真机的眼睛色 */
+  --night: #0C0E11;        /* 黑色区块（表情、夜里） */
+  --night-ink: #E9EEF1;
+  --night-sub: #8F99A3;
+  --amber: #C98A1A;        /* 确认（琥珀）——安全色，只在说确认时用 */
+  --display: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #121417; --paper-2: #181B1F; --ink: #ECEFF1; --ink-2: #A4ACB4; --line: #2A2F35;
+  --eye: #56DEFF; --night: #07080A; --night-ink: #E9EEF1; --night-sub: #8F99A3; --amber: #E3A93A; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #121417; --paper-2: #181B1F; --ink: #ECEFF1; --ink-2: #A4ACB4; --line: #2A2F35;
+  --eye: #56DEFF; --night: #07080A; --night-ink: #E9EEF1; --night-sub: #8F99A3; --amber: #E3A93A; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.75; -webkit-font-smoothing: antialiased; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--eye); outline-offset: 3px; border-radius: 4px; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.band { padding-block: clamp(64px, 9vw, 120px); }
+.band + .band { border-top: 1px solid var(--line); }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); display: flex; align-items: center; gap: 10px; }
+.eyebrow::before { content: ""; width: 8px; height: 8px; background: var(--eye); box-shadow: 0 0 10px var(--eye-glow); }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: clamp(30px, 4.4vw, 52px); font-weight: 900; line-height: 1.18; }
+h3 { font-size: 20px; font-weight: 700; line-height: 1.4; }
+p { margin: 0; }
+.lede { font-size: clamp(17px, 1.6vw, 20px); color: var(--ink-2); max-width: 36em; }
+.mono { font-family: var(--mono); font-size: 13px; color: var(--ink-2); letter-spacing: .02em; }
+.stack { display: grid; gap: 18px; }
+
+/* 顶栏 */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper); }
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; }
+.mark { display: flex; align-items: baseline; gap: 10px; text-decoration: none; }
+.mark b { font-family: var(--display); font-weight: 900; font-size: 20px; }
+.mark i { font-style: normal; font-family: var(--mono); font-size: 14px; color: var(--eye); }
+nav.links { display: flex; gap: 20px; font-size: 14px; color: var(--ink-2); overflow-x: auto; scrollbar-width: none; }
+nav.links a { text-decoration: none; white-space: nowrap; }
+nav.links a:hover { color: var(--ink); }
+@media (max-width: 720px) { nav.links { display: none; } }
+
+/* 开头 */
+.hero { padding-block: clamp(40px, 6vw, 80px) clamp(48px, 7vw, 96px); }
+.hero .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
+@media (max-width: 860px) { .hero .grid { grid-template-columns: minmax(0, 1fr); } }
+.hero h1 { font-size: clamp(44px, 7.4vw, 96px); font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; }
+.hero h1 .glow { color: var(--eye); text-shadow: 0 0 28px color-mix(in srgb, var(--eye-glow) 45%, transparent); }
+.hero .lede { margin-top: 22px; }
+.hero figure { margin: 0; position: relative; }
+.hero figure img { width: 100%; filter: drop-shadow(0 30px 40px color-mix(in srgb, var(--ink) 10%, transparent)); }
+.specs { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 10px 24px; border-top: 1px solid var(--line); padding-top: 16px; }
+.specs span b { font-family: var(--mono); font-weight: 500; color: var(--ink); margin-right: 6px; }
+.cta { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; font-weight: 700; font-size: 15px; text-decoration: none; border: 1.5px solid var(--ink); }
+.btn.solid { background: var(--ink); color: var(--paper); }
+.btn:hover { transform: translateY(-1px); }
+
+/* 她能做什么 */
+.say { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); }
+@media (max-width: 860px) { .say { grid-template-columns: minmax(0, 1fr); } }
+.verbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+.verbs span { font-family: var(--display); font-weight: 700; font-size: clamp(18px, 2vw, 22px); padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 999px; }
+.verbs span.on { border-color: var(--eye); color: var(--eye); }
+.rules { counter-reset: r; display: grid; gap: 0; }
+.rules li { list-style: none; counter-increment: r; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 12px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.rules li:first-child { border-top: 1px solid var(--line); }
+.rules li::before { content: counter(r); font-family: var(--mono); font-size: 13px; color: var(--ink-2); grid-row: span 2; padding-top: 4px; }
+.rules li b { font-size: 17px; }
+.rules li span { color: var(--ink-2); font-size: 15px; }
+.rules { margin: 0; padding: 0; }
+
+/* 两个身体 */
+.bodies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 3vw, 40px); margin-top: 44px; }
+@media (max-width: 860px) { .bodies { grid-template-columns: minmax(0, 1fr); } }
+.body-card { background: var(--paper-2); border-radius: 28px; padding: clamp(20px, 3vw, 36px); display: grid; gap: 18px; align-content: start; }
+.body-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+.body-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.body-card li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; color: var(--ink-2); font-size: 15px; }
+.body-card li::before { content: ""; width: 6px; height: 6px; margin-top: 11px; background: var(--eye); }
+.body-card li b { color: var(--ink); font-weight: 700; }
+.relay { margin-top: 28px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; padding: 22px 26px; border: 1.5px dashed var(--line); border-radius: 22px; }
+.relay .mono { white-space: nowrap; }
+
+/* 表情（黑色区块） */
+.night { background: var(--night); color: var(--night-ink); }
+.night .eyebrow, .night .lede, .night .mono { color: var(--night-sub); }
+.faces { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); align-items: center; }
+@media (max-width: 860px) { .faces { grid-template-columns: minmax(0, 1fr); } }
+.orb { position: relative; width: min(100%, 480px); aspect-ratio: 1; margin: 0 auto; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #2a3036 0%, #0d0f12 34%, #030405 70%); box-shadow: inset -18px -24px 60px rgba(0,0,0,.8), 0 40px 80px rgba(0,0,0,.45); overflow: hidden; }
+.orb canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.orb::after { content: ""; position: absolute; left: 22%; top: 13%; width: 22%; height: 9%; border-radius: 50%; background: radial-gradient(ellipse, rgba(255,255,255,.55), rgba(255,255,255,0) 70%); transform: rotate(-24deg); }
+.moods { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+.moods button { font: inherit; font-size: 14px; color: var(--night-ink); background: transparent; border: 1px solid #2D333A; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.moods button[aria-pressed="true"] { border-color: var(--eye-glow); color: var(--eye-glow); }
+.night .facts { margin-top: 30px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; border-top: 1px solid #22272D; padding-top: 20px; }
+.night .facts b { display: block; font-family: var(--mono); font-weight: 500; font-size: 26px; color: var(--night-ink); }
+@media (max-width: 520px) { .night .facts { grid-template-columns: minmax(0, 1fr); } }
+
+/* 一天 */
+.day { margin-top: 44px; display: grid; gap: 0; }
+.day li { list-style: none; display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px 28px; padding: 22px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.day li:last-child { border-bottom: 1px solid var(--line); }
+.day time { font-family: var(--mono); font-size: 20px; color: var(--eye); }
+.day h3 { font-size: 19px; }
+.day p { color: var(--ink-2); font-size: 15px; }
+.day { padding: 0; margin-bottom: 0; }
+@media (max-width: 720px) { .day li { grid-template-columns: 72px minmax(0, 1fr); } .day li p { grid-column: 2; } }
+
+/* 出门 */
+.out { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 72px); align-items: start; }
+@media (max-width: 860px) { .out { grid-template-columns: minmax(0, 1fr); } }
+.out figure { margin: 0; position: sticky; top: 90px; }
+@media (max-width: 860px) { .out figure { position: static; } }
+.feat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; margin-top: 36px; }
+@media (max-width: 560px) { .feat { grid-template-columns: minmax(0, 1fr); } }
+.feat div { display: grid; gap: 6px; }
+.feat p { color: var(--ink-2); font-size: 15px; }
+.sos { grid-column: 1 / -1; padding: 20px 22px; border-radius: 18px; background: var(--paper-2); }
+
+/* 在家 / 在外 对照 */
+.compare { margin-top: 40px; overflow-x: auto; }
+.compare table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 15px; }
+.compare th, .compare td { text-align: left; vertical-align: top; padding: 16px 14px; border-bottom: 1px solid var(--line); }
+.compare thead th { font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: .1em; color: var(--ink-2); text-transform: uppercase; }
+.compare tbody th { font-weight: 700; width: 18%; }
+.compare td { color: var(--ink-2); width: 41%; }
+
+/* 换装 */
+.dress { margin-top: 40px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 720px) { .dress { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dress figure { margin: 0; background: var(--paper-2); border-radius: 22px; padding: 10px 10px 14px; display: grid; gap: 6px; }
+.dress figcaption { font-size: 14px; padding-inline: 8px; display: flex; justify-content: space-between; gap: 8px; }
+.dress figcaption span { color: var(--ink-2); font-family: var(--mono); font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; }
+.chips span { font-size: 13px; padding: 3px 11px; border-radius: 999px; background: var(--paper-2); color: var(--ink-2); }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 44px; }
+@media (max-width: 760px) { .three { grid-template-columns: minmax(0, 1fr); } }
+.three p { color: var(--ink-2); font-size: 15px; margin-top: 6px; }
+
+/* 安全 */
+.trust { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 40px; border-top: 1px solid var(--line); }
+@media (max-width: 760px) { .trust { grid-template-columns: minmax(0, 1fr); } }
+.trust div { padding: 26px 24px 26px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.trust p { color: var(--ink-2); font-size: 15px; }
+.trust .confirm b { color: var(--amber); }
+
+/* 进度 */
+.status { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); }
+@media (max-width: 860px) { .status { grid-template-columns: minmax(0, 1fr); } }
+.progress { margin: 0; padding: 0; display: grid; }
+.progress li { list-style: none; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.progress li::before { content: ""; width: 12px; height: 12px; margin-top: 7px; border-radius: 50%; background: var(--eye); box-shadow: 0 0 10px var(--eye-glow); }
+.progress li.todo::before { background: transparent; box-shadow: none; border: 1.5px solid var(--ink-2); }
+.progress li span { color: var(--ink-2); font-size: 15px; }
+footer { padding-block: 40px 56px; border-top: 1px solid var(--line); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+@media (prefers-reduced-motion: reduce) { .btn:hover { transform: none; } }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="#top"><b>伊芙</b><i>iF</i></a>
+    <nav class="links" aria-label="页面目录">
+      <a href="#do">能做什么</a><a href="#bodies">两个身体</a><a href="#faces">表情</a><a href="#home">在家</a><a href="#out">出门</a><a href="#dress">换装</a><a href="#trust">安全</a><a href="#now">进度</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap grid">
+      <div>
+        <p class="eyebrow">一个代理 · 两个身体</p>
+        <h1 style="margin-top:18px">说一声，<br><span class="glow">她替你办。</span></h1>
+        <p class="lede">伊芙是一个住在云端的代理。在家，她是桌上一颗会转过来看着你的球；出门，她是挂在胸前的一枚小圆饼。要上网、要在电脑手机上弄的事，你开口就行。</p>
+        <div class="cta">
+          <a class="btn solid" href="#faces">看她的表情</a>
+          <a class="btn" href="#now">现在做到哪了</a>
+        </div>
+        <div class="specs mono">
+          <span><b>Ø16 cm</b>像素球</span>
+          <span><b>1830</b>颗灯珠</span>
+          <span><b>360°</b>转向说话的人</span>
+          <span><b>Ø40 × 13.15 mm</b>挂坠</span>
+        </div>
+      </div>
+      <figure><img src="landing/hero.webp" width="1200" height="1200" alt="伊芙家庭版：黑色亮面球体坐在白色陶瓷底座上，球上亮着一双青色像素眼睛，底座正面嵌着挂坠"></figure>
+    </div>
+  </section>
+
+  <section class="band" id="do">
+    <div class="wrap say">
+      <div>
+        <p class="eyebrow">能做什么</p>
+        <h2 style="margin-top:16px">平时得你自己打开电脑或手机去弄的，都算。</h2>
+        <div class="verbs" aria-label="举例">
+          <span class="on">查</span><span>比</span><span class="on">订</span><span>买</span><span>付</span><span>填表</span><span class="on">预约</span><span>缴费</span><span>发消息</span><span>发邮件</span><span>管日程</span><span>开关家电</span>
+        </div>
+        <p class="lede" style="margin-top:26px">云端的代理替你操作网页和各家服务的接口；只有手机上才能做的一步，交给 App 在你手机上完成，或者请你点一下。账号开始时授权一次，之后不用再登录。</p>
+      </div>
+      <div class="stack">
+        <h3>边界只有三条</h3>
+        <ol class="rules">
+          <li><b>花钱按指纹，发消息说「确认」。</b><span>小事直接办；付款在家按底座上的指纹，在外面用手机面容。可以设「一百元以内直接办」这样的额度。</span></li>
+          <li><b>必须本人到场的，最后一步留给你。</b><span>线下签字、刷脸核验、去柜台：能准备的她都准备好。</span></li>
+          <li><b>违法、伤害别人、替你冒充别人的，不做。</b><span>做不到时如实说卡在哪一步，请你帮一下，然后接着办。</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="bodies">
+    <div class="wrap">
+      <p class="eyebrow">两个身体</p>
+      <h2 style="margin-top:16px">同一个账号、同一份记忆，<br>在家话多一点，出门话少一点。</h2>
+      <div class="bodies">
+        <article class="body-card">
+          <img src="landing/front.webp" width="1200" height="1200" alt="家庭版正面：球上一双青色眼睛，底座右前方是指纹区" loading="lazy">
+          <p class="mono">家庭版 · 插电 · 放在桌上</p>
+          <h3>会转过来看你的球</h3>
+          <ul>
+            <li><span><b>整颗球都是屏幕。</b>1830 颗灯珠，平时只有一双柔和的眼睛，说话时有一张一合的小嘴。</span></li>
+            <li><span><b>谁说话就转向谁。</b>碗沿 4 个麦克风找声音方向，两眼之间藏着摄像头认人，画面只在本地识别。</span></li>
+            <li><span><b>底座右前方是指纹。</b>付款就按这里；碰一下也能开机。</span></li>
+          </ul>
+        </article>
+        <article class="body-card">
+          <img src="landing/pendant.webp" width="1200" height="900" alt="挂坠特写：白色小圆饼半嵌在底座正面，黑色圆顶上亮着绿色的小电池" loading="lazy">
+          <p class="mono">外出版 · 电池 · 挂在胸前</p>
+          <h3>挂在胸前的小圆饼</h3>
+          <ul>
+            <li><span><b>家庭版的缩小版。</b>白色机身、黑色亮面圆顶，圆顶本身就是按键；外面一圈 23 颗状态灯告诉旁人「它在听」。</span></li>
+            <li><span><b>平时没有脸。</b>圆顶后面藏着 17×17 的小点阵，拿起来看时才睁眼几秒，和家里那颗球是同一双眼睛。</span></li>
+            <li><span><b>三种充电。</b>回家半嵌进底座的槽里；手机用的无线充电板；底部 USB-C 插线（也能插耳机）。</span></li>
+          </ul>
+        </article>
+      </div>
+      <div class="relay">
+        <span class="mono">底座即交接站</span>
+        <p>挂坠放上底座就开始充电，同时把今天没办完的事交给家里的球：「有几件事等你确认，哪些已经办完」。拿起来出门，就带着最新的进度走。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band night" id="faces">
+    <div class="wrap faces">
+      <div class="orb" role="img" aria-label="伊芙的像素眼睛动画"><canvas id="orb"></canvas></div>
+      <div>
+        <p class="eyebrow">表情</p>
+        <h2 style="margin-top:16px">她用眼睛说话。</h2>
+        <p class="lede" style="margin-top:18px">表情不是一套固定的图，而是眼睛、眼皮、视线和小符号实时组合：心情在「开心—低落」「兴奋—困」两条轴上慢慢漂移，有惯性；会眨眼、会走神、想通时眼睛一亮。左边这双眼睛用的就是真机的灯点数据。</p>
+        <div class="moods" id="moods" role="group" aria-label="换一种表情"></div>
+        <div class="facts">
+          <div><b>58</b><span class="mono">种表情</span></div>
+          <div><b>3</b><span class="mono">种安全色从不挪用</span></div>
+          <div><b>15</b><span class="mono">帧每秒连续变形</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="home">
+    <div class="wrap">
+      <p class="eyebrow">在家</p>
+      <h2 style="margin-top:16px">家里的一天。</h2>
+      <p class="lede" style="margin-top:14px">下面的时间是举例，每一项都能在 App 里改或者关掉。</p>
+      <ol class="day">
+        <li><time>07:00</time><h3>晨间唤醒</h3><p>球上的光像日出一样慢慢变亮，醒来后用一两句话说今天的日程、天气和最重要的待办。</p></li>
+        <li><time>09:30</time><h3>专注陪伴</h3><p>工作或学习时用表情陪你计时，表情收敛到几乎只有眼神，基本不打扰；碗沿一圈光是进度条。</p></li>
+        <li><time>18:40</time><h3>回家复盘</h3><p>挂坠放上底座，球汇总外出时办了什么、还有什么等你确认。</p></li>
+        <li><time>19:10</time><h3>做饭助手</h3><p>一步步念菜谱、设计时、换算用量，手上有油也不用碰手机。</p></li>
+        <li><time>20:30</time><h3>放一首歌</h3><p>整颗球变成专辑封面化开的一片颜色的海，封面浮在上面慢慢绕着球转，跟着鼓点起伏。</p></li>
+        <li><time>23:00</time><h3>睡前</h3><p>光慢慢变暗，可以放白噪音、讲个短故事、定好闹钟；闹钟在球里跑，断网也照常响。</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band" id="out">
+    <div class="wrap out">
+      <figure><img src="landing/side.webp" width="1200" height="1200" alt="家庭版侧面：球、底座和嵌在底座上的挂坠" loading="lazy"></figure>
+      <div>
+        <p class="eyebrow">出门</p>
+        <h2 style="margin-top:16px">出门只说结论。</h2>
+        <p class="lede" style="margin-top:14px">挂坠借手机上网和定位，自己只负责听和说。戴着耳机时完整说出来；没戴耳机，外放只给一句提示，详情推到手机锁屏。</p>
+        <div class="feat">
+          <div><h3>步行导航</h3><p>到路口在耳机里说「前面右转」，灯圈亮那一边。</p></div>
+          <div><h3>消息与回复</h3><p>iPhone 通知不用装 App 也能收到；回消息前先复述收件人，你说确认才发。</p></div>
+          <div><h3>随口记</h3><p>走路时说一句，自动整理成待办，回家后球接着提醒。</p></div>
+          <div><h3>按地点提醒</h3><p>「路过药店提醒我买创可贴」，到了附近就提醒你。</p></div>
+          <div><h3>忘带提醒</h3><p>手机落下了、挂坠留在家里了，都会提醒你。</p></div>
+          <div><h3>打车、订位、排号</h3><p>花钱的那一步在手机上确认。</p></div>
+          <div class="sos"><h3>紧急求助</h3><p>按住圆顶 10 秒：5 秒起灯圈一格格变红，满 10 秒把你的位置发给紧急联系人，服务器直接发短信，手机不在身边也发得出去。30 秒内按两下就取消，告诉对方是误报。</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <p class="eyebrow">同一件事</p>
+      <h2 style="margin-top:16px">同一个大脑，差别只在怎么告诉你、怎么确认。</h2>
+      <div class="compare">
+        <table>
+          <thead><tr><th scope="col">事务</th><th scope="col">在家 · 球</th><th scope="col">在外 · 挂坠</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">办完怎么告诉你</th><td>说完整，球上用表情配合；比价、行程单推到手机</td><td>耳机里一两句话说结论，详情推到手机锁屏</td></tr>
+            <tr><th scope="row">付款确认</th><td>按底座右前方的指纹</td><td>手机锁屏通知上面容或指纹确认</td></tr>
+            <tr><th scope="row">谁能让它办事</th><td>按声纹分主人、家人、访客；访客不能付款、不能查个人信息</td><td>只认主人</td></tr>
+            <tr><th scope="row">地址和位置</th><td>用家里的地址：外卖、买菜、快递、上门维修</td><td>用手机定位：附近的店、导航、打车上车点</td></tr>
+            <tr><th scope="row">花时间的事</th><td>慢慢办，几个选项一起摆出来让你挑</td><td>先回一句「好，我去办」，办完一句话报结果</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="dress">
+    <div class="wrap">
+      <p class="eyebrow">换装</p>
+      <h2 style="margin-top:16px">衣服可以换，脸不换。</h2>
+      <p class="lede" style="margin-top:14px">头盔管角色，底座套管质感。头盔戴上后，球顶的磁场芯片自动认出来，被盖住的灯不点，正面只露出眼睛这一条。</p>
+      <div class="dress">
+        <figure><img src="landing/dress-bear.webp" width="1200" height="1200" alt="戴小熊头盔、穿燕麦色针织底座套的伊芙" loading="lazy"><figcaption>小熊<span>燕麦针织</span></figcaption></figure>
+        <figure><img src="landing/dress-panda.webp" width="1200" height="1200" alt="戴熊猫头盔、穿炭灰毛呢底座套的伊芙" loading="lazy"><figcaption>熊猫<span>炭灰毛呢</span></figcaption></figure>
+        <figure><img src="landing/dress-astronaut.webp" width="1200" height="1200" alt="戴小宇航员头盔、穿雾蓝硅胶底座套的伊芙" loading="lazy"><figcaption>小宇航员<span>雾蓝硅胶</span></figcaption></figure>
+        <figure><img src="landing/dress-dino.webp" width="1200" height="1200" alt="戴小恐龙头盔、穿焦糖皮革底座套的伊芙" loading="lazy"><figcaption>小恐龙<span>焦糖皮革</span></figcaption></figure>
+        <figure><img src="landing/dress-chef.webp" width="1200" height="1200" alt="戴小厨师头盔、穿燕麦针织底座套的伊芙" loading="lazy"><figcaption>小厨师<span>燕麦针织</span></figcaption></figure>
+        <figure><img src="landing/dress-kitty.webp" width="1200" height="1200" alt="戴小猫头盔、穿雾蓝硅胶底座套的伊芙" loading="lazy"><figcaption>小猫<span>雾蓝硅胶</span></figcaption></figure>
+      </div>
+      <div class="three">
+        <div><h3>头盔 · 18 款</h3><p>一个光滑的整体，耳朵和帽顶从壳上长出来；靠配色出角色，哑光软触感，和白色陶瓷底座分得开。3D 多色打印。</p>
+          <div class="chips"><span>小厨师</span><span>小宇航员</span><span>小消防员</span><span>小警察</span><span>小护士</span><span>小飞行员</span><span>小魔法师</span><span>小海盗</span><span>小侦探</span><span>小恐龙</span><span>小猫</span><span>熊猫</span><span>小狗</span><span>小猪</span><span>小鸡</span><span>青蛙</span><span>小熊</span><span>云朵</span></div></div>
+        <div><h3>底座套 · 4 种材质</h3><p>针织、毛呢、皮革、亲肤硅胶。一圈围上，背后魔术贴合上；正面开口，挂坠和指纹区露在陶瓷里，什么都不挡。</p></div>
+        <div><h3>挂坠外壳 · 和头盔同款</h3><p>按上去「咔」一声卡住，侧边整圈包住，黑色圆顶和灯圈不盖；带着外壳直接放回底座充电。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="trust">
+    <div class="wrap">
+      <p class="eyebrow">安全</p>
+      <h2 style="margin-top:16px">让你敢把事交给她。</h2>
+      <div class="trust">
+        <div><h3>硬件静音</h3><p>静音开关直接把麦克风电路断开，不是软件里关掉。静音时整球亮固定的红色图案，从哪个角度都看得见。</p></div>
+        <div><h3>画面不外传</h3><p>家里那颗球的摄像头只在本地认人，画面不上传、不保存。</p></div>
+        <div class="confirm"><h3>先问再做</h3><p>付款和发消息一定停在<b>待确认</b>；还在等授权时，她不会摆出已经办好的神情。</p></div>
+        <div><h3>行动记录</h3><p>随时问「你刚才做了什么」，她能一步步说清楚，球上能看完整记录。</p></div>
+        <div><h3>能撤就标出来</h3><p>能撤销的操作明确标出，你可以放心让她先试。</p></div>
+        <div><h3>记忆归你</h3><p>记忆、历史和声纹随时能看、能删；可以选择不让对话用于训练。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="now">
+    <div class="wrap status">
+      <div>
+        <p class="eyebrow">现在做到哪了</p>
+        <h2 style="margin-top:16px">都在电脑上跑通了，下一步上真机。</h2>
+        <p class="lede" style="margin-top:14px">设计、电路板、固件、云端大脑和手机 App 都已经做出来，并在电脑上测过；还没有任何东西在真的硬件上跑过。</p>
+      </div>
+      <ol class="progress">
+        <li><span><b>外观与 3D 模型</b> · 整机、18 款头盔、挂坠外壳、底座套，3D 打印文件已全部导出</span></li>
+        <li><span><b>电路板 7 块</b> · 全部布通、可以下单；灯珠测试板已下单</span></li>
+        <li><span><b>固件</b> · 球、底座、挂坠、测试板，每次修改自动编译、自动测试</span></li>
+        <li><span><b>云端大脑</b> · 对话、记忆、付款确认、智能家居、日历邮箱、放歌、声纹认人</span></li>
+        <li><span><b>手机 App</b> · iPhone 和安卓一套代码，第一版完成</span></li>
+        <li class="todo"><span><b>打样、焊接、上电</b> · 下一步</span></li>
+        <li class="todo"><span><b>真人试用</b> · 唤醒词、声纹、表情的灵敏度用真人调</span></li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap mono">
+    <span>伊芙 iF · 2026</span>
+    <span>页面里的产品图由 3D 模型渲染，不是实物照片</span>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const FACES = {"calm":{"c":["#56DEFF"],"p":[[4,11,0.45,0],[4,12,0.45,0],[4,13,0.45,0],[5,10,0.5,0],[5,11,0.94,0],[5,12,1.0,0],[5,13,0.94,0],[5,14,0.5,0],[6,9,0.5,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,1.0,0],[6,14,1.0,0],[6,15,0.5,0],[7,9,0.88,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.88,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,1.0,0],[11,9,0.88,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.88,0],[12,9,0.5,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,1.0,0],[12,14,1.0,0],[12,15,0.5,0],[13,10,0.5,0],[13,11,0.94,0],[13,12,1.0,0],[13,13,0.94,0],[13,14,0.5,0],[18,10,0.5,0],[18,11,0.94,0],[18,12,1.0,0],[18,13,0.94,0],[18,14,0.5,0],[19,9,0.5,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,1.0,0],[19,15,0.5,0],[20,9,0.88,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.88,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,1.0,0],[24,9,0.88,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.88,0],[25,9,0.5,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,1.0,0],[25,14,1.0,0],[25,15,0.5,0],[26,10,0.5,0],[26,11,0.94,0],[26,12,1.0,0],[26,13,0.94,0],[26,14,0.5,0],[27,11,0.45,0],[27,12,0.45,0],[27,13,0.45,0]]},"blink":{"c":["#56DEFF"],"p":[[4,12,0.06,0],[4,13,0.12,0],[5,12,0.25,0],[5,13,0.5,0],[6,12,0.5,0],[6,13,0.62,0],[7,12,0.5,0],[7,13,0.75,0],[8,12,0.5,0],[8,13,0.75,0],[9,12,0.5,0],[9,13,0.75,0],[10,12,0.5,0],[10,13,0.75,0],[11,12,0.5,0],[11,13,0.75,0],[12,12,0.5,0],[12,13,0.62,0],[13,12,0.25,0],[13,13,0.5,0],[14,12,0.06,0],[14,13,0.12,0],[17,12,0.06,0],[17,13,0.12,0],[18,12,0.25,0],[18,13,0.5,0],[19,12,0.5,0],[19,13,0.62,0],[20,12,0.5,0],[20,13,0.75,0],[21,12,0.5,0],[21,13,0.75,0],[22,12,0.5,0],[22,13,0.75,0],[23,12,0.5,0],[23,13,0.75,0],[24,12,0.5,0],[24,13,0.75,0],[25,12,0.5,0],[25,13,0.62,0],[26,12,0.25,0],[26,13,0.5,0],[27,12,0.06,0],[27,13,0.12,0]]},"happy":{"c":["#FFB38A"],"p":[[5,10,0.25,0],[5,11,0.81,0],[5,12,1.0,0],[5,13,0.62,0],[6,9,0.19,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,0.12,0],[7,9,0.69,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,0.69,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,0.5,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,0.5,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,0.5,0],[11,9,0.69,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,0.69,0],[12,9,0.19,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,0.12,0],[13,10,0.25,0],[13,11,0.81,0],[13,12,1.0,0],[13,13,0.62,0],[18,10,0.25,0],[18,11,0.81,0],[18,12,1.0,0],[18,13,0.62,0],[19,9,0.19,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,0.12,0],[20,9,0.69,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,0.69,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,0.5,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,0.5,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,0.5,0],[24,9,0.69,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,0.69,0],[25,9,0.19,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,0.12,0],[26,10,0.25,0],[26,11,0.81,0],[26,12,1.0,0],[26,13,0.62,0]]},"curious":{"c":["#6FD0FF"],"p":[[6,11,0.19,0],[6,12,0.69,0],[6,13,0.75,0],[6,14,0.44,0],[7,10,0.06,0],[7,11,0.94,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.38,0],[8,10,0.25,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,0.75,0],[9,10,0.5,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,0.75,0],[10,10,0.25,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,0.75,0],[11,10,0.06,0],[11,11,0.94,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.38,0],[12,11,0.19,0],[12,12,0.69,0],[12,13,0.75,0],[12,14,0.44,0],[17,9,0.25,0],[17,10,0.56,0],[17,11,0.75,0],[17,12,0.62,0],[17,13,0.38,0],[18,8,0.56,0],[18,9,1.0,0],[18,10,1.0,0],[18,11,1.0,0],[18,12,1.0,0],[18,13,1.0,0],[18,14,0.62,0],[19,7,0.19,0],[19,8,1.0,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,1.0,0],[19,15,0.38,0],[20,7,0.5,0],[20,8,1.0,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.75,0],[21,7,0.75,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,0.88,0],[22,7,0.75,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[23,7,0.75,0],[23,8,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,0.88,0],[24,7,0.5,0],[24,8,1.0,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.75,0],[25,7,0.19,0],[25,8,1.0,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,1.0,0],[25,14,1.0,0],[25,15,0.38,0],[26,8,0.56,0],[26,9,1.0,0],[26,10,1.0,0],[26,11,1.0,0],[26,12,1.0,0],[26,13,1.0,0],[26,14,0.62,0],[27,9,0.25,0],[27,10,0.56,0],[27,11,0.75,0],[27,12,0.62,0],[27,13,0.38,0]]},"love":{"c":["#FF9EB8"],"p":[[5,9,0.06,0],[5,10,0.44,0],[5,11,0.5,0],[5,12,0.44,0],[5,13,0.06,0],[6,9,0.75,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,0.94,0],[6,14,0.38,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.38,0],[8,9,0.88,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,1.0,0],[8,16,0.19,0],[9,9,0.5,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,1.0,0],[9,16,0.62,0],[10,9,0.88,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,1.0,0],[10,16,0.19,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.38,0],[12,9,0.75,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,0.94,0],[12,14,0.38,0],[13,9,0.06,0],[13,10,0.44,0],[13,11,0.5,0],[13,12,0.44,0],[13,13,0.06,0],[18,9,0.06,0],[18,10,0.44,0],[18,11,0.5,0],[18,12,0.44,0],[18,13,0.06,0],[19,9,0.75,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,0.94,0],[19,14,0.38,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.38,0],[21,9,0.88,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,1.0,0],[21,16,0.19,0],[22,9,0.5,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[22,16,0.62,0],[23,9,0.88,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,1.0,0],[23,16,0.19,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.38,0],[25,9,0.75,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,0.94,0],[25,14,0.38,0],[26,9,0.06,0],[26,10,0.44,0],[26,11,0.5,0],[26,12,0.44,0],[26,13,0.06,0]]},"surprised":{"c":["#E6FBFF"],"p":[[5,9,0.25,0],[5,10,0.81,0],[5,11,1.0,0],[5,12,1.0,0],[5,13,0.88,0],[5,14,0.31,0],[6,8,0.19,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,1.0,0],[6,14,1.0,0],[6,15,0.38,0],[7,8,0.69,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.88,0],[8,8,0.88,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,1.0,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,1.0,0],[9,16,0.25,0],[10,8,0.88,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,1.0,0],[11,8,0.69,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.88,0],[12,8,0.19,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,1.0,0],[12,14,1.0,0],[12,15,0.38,0],[13,9,0.25,0],[13,10,0.81,0],[13,11,1.0,0],[13,12,1.0,0],[13,13,0.88,0],[13,14,0.31,0],[18,9,0.25,0],[18,10,0.81,0],[18,11,1.0,0],[18,12,1.0,0],[18,13,0.88,0],[18,14,0.31,0],[19,8,0.19,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,1.0,0],[19,15,0.38,0],[20,8,0.69,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.88,0],[21,8,0.88,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,1.0,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[22,16,0.25,0],[23,8,0.88,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,1.0,0],[24,8,0.69,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.88,0],[25,8,0.19,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,1.0,0],[25,14,1.0,0],[25,15,0.38,0],[26,9,0.25,0],[26,10,0.81,0],[26,11,1.0,0],[26,12,1.0,0],[26,13,0.88,0],[26,14,0.31,0]]},"thinking":{"c":["#C9A7FF"],"p":[[2,9,0.17,0],[2,10,0.34,0],[2,11,0.34,0],[2,12,0.17,0],[3,8,0.06,0],[3,9,0.06,0],[3,9,0.62,0],[3,10,0.11,0],[3,10,0.75,0],[3,11,0.11,0],[3,11,0.75,0],[3,12,0.06,0],[3,12,0.5,0],[3,13,0.06,0],[4,7,0.06,0],[4,8,0.81,0],[4,9,1.0,0],[4,10,1.0,0],[4,11,1.0,0],[4,12,1.0,0],[4,13,0.75,0],[5,7,0.38,0],[5,8,1.0,0],[5,9,1.0,0],[5,10,1.0,0],[5,11,1.0,0],[5,12,1.0,0],[5,13,1.0,0],[5,14,0.19,0],[6,7,0.62,0],[6,8,1.0,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,1.0,0],[6,14,0.5,0],[7,7,0.75,0],[7,8,1.0,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,0.5,0],[8,7,0.75,0],[8,8,1.0,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,0.5,0],[9,7,0.5,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,0.31,0],[10,7,0.12,0],[10,8,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,0.94,0],[10,14,0.06,0],[11,8,0.38,0],[11,9,0.94,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,0.88,0],[11,13,0.19,0],[12,10,0.25,0],[12,11,0.19,0],[16,8,0.06,0],[16,9,0.62,0],[16,10,0.75,0],[16,11,0.75,0],[16,12,0.5,0],[16,13,0.06,0],[17,7,0.06,0],[17,8,0.81,0],[17,9,1.0,0],[17,10,1.0,0],[17,11,1.0,0],[17,12,1.0,0],[17,13,0.75,0],[18,7,0.38,0],[18,8,1.0,0],[18,9,1.0,0],[18,10,1.0,0],[18,11,1.0,0],[18,12,1.0,0],[18,13,1.0,0],[18,14,0.19,0],[19,7,0.62,0],[19,8,1.0,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,0.5,0],[20,7,0.75,0],[20,8,1.0,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,0.5,0],[21,7,0.75,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,0.5,0],[22,7,0.5,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,0.31,0],[23,7,0.12,0],[23,8,0.06,0],[23,8,1.0,0],[23,9,0.17,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,0.94,0],[23,14,0.06,0],[24,7,0.11,0],[24,8,0.17,0],[24,8,0.38,0],[24,9,0.23,0],[24,9,0.94,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,0.88,0],[24,13,0.19,0],[25,6,0.11,0],[25,7,0.9,0],[25,8,0.11,0],[25,9,0.17,0],[25,10,0.25,0],[25,10,0.34,0],[25,11,0.19,0],[25,11,0.34,0],[25,12,0.17,0],[26,4,0.11,0],[26,5,0.56,0],[26,6,0.11,0],[26,7,0.11,0],[26,9,0.06,0],[26,10,0.11,0],[26,11,0.11,0],[26,12,0.06,0],[27,4,0.39,0],[27,5,0.9,0],[27,6,0.39,0],[28,5,0.23,0]]},"sleepy":{"c":["#7E86E8"],"p":[[4,13,0.06,0],[5,13,0.62,0],[5,14,0.44,0],[6,13,0.88,0],[6,14,0.69,0],[7,13,1.0,0],[7,14,0.75,0],[8,13,1.0,0],[8,14,0.88,0],[9,13,1.0,0],[9,14,1.0,0],[10,13,1.0,0],[10,14,0.88,0],[11,13,1.0,0],[11,14,0.75,0],[12,13,0.88,0],[12,14,0.69,0],[13,13,0.62,0],[13,14,0.44,0],[14,13,0.06,0],[17,13,0.06,0],[18,13,0.62,0],[18,14,0.44,0],[19,13,0.88,0],[19,14,0.69,0],[20,13,1.0,0],[20,14,0.75,0],[21,13,1.0,0],[21,14,0.88,0],[22,13,1.0,0],[22,14,1.0,0],[23,13,1.0,0],[23,14,0.88,0],[24,13,1.0,0],[24,14,0.75,0],[25,13,0.88,0],[25,14,0.69,0],[26,13,0.62,0],[26,14,0.44,0],[27,13,0.06,0]]},"joy":{"c":["#C6F68D"],"p":[[4,11,0.25,0],[4,12,0.12,0],[5,9,0.38,0],[5,10,0.94,0],[5,11,1.0,0],[5,12,1.0,0],[5,13,0.44,0],[6,8,0.25,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,0.75,0],[7,8,0.75,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,0.31,0],[8,7,0.06,0],[8,8,1.0,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,0.06,0],[9,7,0.25,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[10,7,0.06,0],[10,8,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,0.06,0],[11,8,0.75,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,0.31,0],[12,8,0.25,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,0.75,0],[13,9,0.38,0],[13,10,0.94,0],[13,11,1.0,0],[13,12,1.0,0],[13,13,0.44,0],[14,11,0.25,0],[14,12,0.12,0],[17,11,0.25,0],[17,12,0.12,0],[18,9,0.38,0],[18,10,0.94,0],[18,11,1.0,0],[18,12,1.0,0],[18,13,0.44,0],[19,8,0.25,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,0.75,0],[20,8,0.75,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,0.31,0],[21,7,0.06,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,0.06,0],[22,7,0.25,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[23,7,0.06,0],[23,8,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,0.06,0],[24,8,0.75,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,0.31,0],[25,8,0.25,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,0.75,0],[26,9,0.38,0],[26,10,0.94,0],[26,11,1.0,0],[26,12,1.0,0],[26,13,0.44,0],[27,11,0.25,0],[27,12,0.12,0]]},"shy":{"c":["#FF9E80","#FFC4A8"],"p":[[6,10,0.06,1],[6,11,0.62,1],[6,12,1.0,1],[6,13,0.94,1],[6,14,0.12,1],[6,17,0.21,0],[6,18,0.03,0],[7,10,0.75,1],[7,11,1.0,1],[7,12,1.0,1],[7,13,0.5,1],[7,17,0.55,0],[7,18,0.24,0],[8,9,0.31,1],[8,10,1.0,1],[8,11,1.0,1],[8,12,1.0,1],[8,13,0.12,1],[8,17,0.55,0],[8,18,0.28,0],[9,9,0.62,1],[9,10,1.0,1],[9,11,1.0,1],[9,12,0.88,1],[9,17,0.48,0],[9,18,0.17,0],[10,9,0.75,1],[10,10,1.0,1],[10,11,1.0,1],[10,12,0.75,1],[10,17,0.07,0],[11,9,0.62,1],[11,10,1.0,1],[11,11,1.0,1],[11,12,0.88,1],[12,9,0.31,1],[12,10,1.0,1],[12,11,1.0,1],[12,12,1.0,1],[12,13,0.12,1],[13,10,0.75,1],[13,11,1.0,1],[13,12,1.0,1],[13,13,0.5,1],[14,10,0.06,1],[14,11,0.62,1],[14,12,1.0,1],[14,13,0.94,1],[14,14,0.12,1],[19,10,0.06,1],[19,11,0.62,1],[19,12,1.0,1],[19,13,0.94,1],[19,14,0.12,1],[20,10,0.75,1],[20,11,1.0,1],[20,12,1.0,1],[20,13,0.5,1],[21,9,0.31,1],[21,10,1.0,1],[21,11,1.0,1],[21,12,1.0,1],[21,13,0.12,1],[21,17,0.07,0],[22,9,0.62,1],[22,10,1.0,1],[22,11,1.0,1],[22,12,0.88,1],[22,17,0.48,0],[22,18,0.17,0],[23,9,0.75,1],[23,10,1.0,1],[23,11,1.0,1],[23,12,0.75,1],[23,17,0.55,0],[23,18,0.28,0],[24,9,0.62,1],[24,10,1.0,1],[24,11,1.0,1],[24,12,0.88,1],[24,17,0.55,0],[24,18,0.24,0],[25,9,0.31,1],[25,10,1.0,1],[25,11,1.0,1],[25,12,1.0,1],[25,13,0.12,1],[25,17,0.21,0],[25,18,0.03,0],[26,10,0.75,1],[26,11,1.0,1],[26,12,1.0,1],[26,13,0.5,1],[27,10,0.06,1],[27,11,0.62,1],[27,12,1.0,1],[27,13,0.94,1],[27,14,0.12,1]]}};
+  const ORDER = [['calm', '平静'], ['happy', '开心'], ['curious', '好奇'], ['love', '喜欢'], ['surprised', '惊讶'], ['thinking', '在想'], ['sleepy', '困了'], ['joy', '大笑'], ['shy', '害羞']];
+  const cv = document.getElementById('orb'), box = document.getElementById('moods');
+  const ctx = cv.getContext('2d');
+  const COLS = 32, ROWS = 24;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 把一个表情变成 32×24 的格子：每格 [r, g, b, 亮度]
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  function grid(name) {
+    const g = new Float32Array(COLS * ROWS * 4), f = FACES[name], cols = f.c.map(hex);
+    for (const [c, r, v, ci] of f.p) {
+      const rr = r + 1; if (c < 0 || c >= COLS || rr < 0 || rr >= ROWS) continue;
+      const k = (rr * COLS + c) * 4, col = cols[ci];
+      g[k] = col[0]; g[k + 1] = col[1]; g[k + 2] = col[2]; g[k + 3] = Math.min(1, g[k + 3] + v);
+    }
+    return g;
+  }
+  const G = {}; for (const [k] of ORDER) G[k] = grid(k); G.blink = grid('blink');
+  let cur = new Float32Array(G.calm), target = G.calm, mood = 'calm', auto = !reduce, last = 0, nextSwap = 0, nextBlink = 0, blinkUntil = 0;
+  function size() { const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); cv.width = r.width * d; cv.height = r.height * d; }
+  function draw() {
+    const W = cv.width, H = cv.height; ctx.clearRect(0, 0, W, H);
+    const cell = W / 36, x0 = W / 2 - COLS / 2 * cell, y0 = H / 2 - 13 * cell, s = cell * 0.78;   // 两只眼睛约占球宽的一半，和真机差不多
+    ctx.globalCompositeOperation = 'lighter';
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const k = (r * COLS + c) * 4, a = cur[k + 3]; if (a < 0.02) continue;
+      // 球面：离中心越远越扁、越暗
+      const dx = (c - 15.5) / 15, dy = (r - 12.5) / 14, fall = Math.max(0, 1 - 0.55 * (dx * dx + dy * dy));
+      const x = x0 + c * cell + cell / 2, y = y0 + r * cell + cell / 2, sw = s * (0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - dx * dx * 0.7)));
+      const col = `rgba(${cur[k] | 0},${cur[k + 1] | 0},${cur[k + 2] | 0},`;
+      ctx.fillStyle = col + (0.16 * a * fall) + ')'; ctx.fillRect(x - sw, y - s, sw * 2, s * 2);              // 光晕
+      ctx.fillStyle = col + (0.95 * a * fall) + ')'; ctx.fillRect(x - sw / 2, y - s / 2, sw, s);            // 灯珠
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  function step(t) {
+    const dt = Math.min(64, t - last || 16); last = t;
+    if (auto && t > nextSwap) { const i = (ORDER.findIndex(o => o[0] === mood) + 1) % ORDER.length; setMood(ORDER[i][0], false); nextSwap = t + 2600; }
+    if (!reduce && t > nextBlink && mood !== 'sleepy') { blinkUntil = t + 140; nextBlink = t + 2200 + Math.random() * 2600; }
+    const tg = t < blinkUntil ? G.blink : target, k = 1 - Math.exp(-dt / (t < blinkUntil ? 40 : 110));
+    for (let i = 0; i < cur.length; i++) cur[i] += (tg[i] - cur[i]) * k;
+    draw();
+    requestAnimationFrame(step);
+  }
+  function setMood(m, user) {
+    mood = m; target = G[m];
+    if (user) auto = false;
+    box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
+    if (reduce) { cur.set(target); draw(); }
+  }
+  for (const [k, n] of ORDER) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.m = k; b.onclick = () => setMood(k, true); box.append(b); }
+  size(); addEventListener('resize', size);
+  setMood('calm', false); draw();
+  if (!reduce) { nextSwap = performance.now() + 2600; requestAnimationFrame(step); }
+})();
+</script>
