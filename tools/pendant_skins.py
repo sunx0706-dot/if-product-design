@@ -28,7 +28,7 @@ WEB = ROOT / 'static-html' / 'pendant3d'
 
 # 和 tools/pendant_case.py 对上的尺寸（mm）：挂坠正面朝 +z，上 = +y
 R_OUT = 20.0            # 机身外径 Ø40
-Z_FRONT = 9.95          # 机身前沿（光圈顶面）离背面的高度
+Z_FRONT = 10.15         # 机身前沿（光圈顶面）离背面的高度（和 tools/pendant_case.py 一样；2026-11 挂坠加厚 0.2 mm）
 LIP_IN = 17.0           # 壳前沿内径 Ø34
 FIT = 0.1
 WALL = 0.8

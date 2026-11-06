@@ -29,6 +29,7 @@ BAT = (-10.0, -6.0, 10.0, 14.0)       # 电池 20×20（x0, y0, x1, y1）：靠�
 BAT_T = 5.0                           # 502020 电池 5 mm
 LOW_PARTS = 1.2         # 主板上电池那片区域元件最高 1.2 mm（build_main.py 的 BATTERY 区）
 TRAVEL = 0.3            # 按键行程：整块「圆顶 + 两块板」往里按 0.3 mm 就压到 SW1（PTS810 按下去约 0.2 mm 出声）
+PRESS_GAP = 0.2         # 按到底以后，主板元件离电池还留的空（2026-11 加：原来 0 余量，按到底元件正好顶到电池；挂坠因此厚 0.2 mm）
 BOARD_T = 0.6           # 灯板 0.6 mm
 MB_T = 0.8              # 主板 6 层，0.8 mm（6 层板最薄）
 LED_H = 0.35            # 1010 灯珠高
@@ -59,7 +60,7 @@ LANYARD_Z, LANYARD_D = 5.0, 1.2
 # 由上面推出来的高度
 Z_COIL = BACK_T
 Z_BAT = Z_COIL + COIL_T
-Z_MB = Z_BAT + BAT_T + TRAVEL + LOW_PARTS      # 主板背面（元件面）
+Z_MB = Z_BAT + BAT_T + TRAVEL + PRESS_GAP + LOW_PARTS      # 主板背面（元件面）
 Z_LB = Z_MB + MB_T                             # 灯板背面
 Z_LED = Z_LB + BOARD_T                         # 灯板正面
 Z_FL = Z_LED + LED_H + LED_GAP                 # 光圈底面
@@ -465,7 +466,7 @@ def main():
          'coil': material('线圈', (0.45, 0.2, 0.06), 0.35, 0.8), 'bat': material('电池', (0.7, 0.72, 0.75), 0.35, 0.6),
          'metal': material('金属', (0.6, 0.6, 0.62), 0.3, 0.9), 'chip': material('芯片', (0.05, 0.05, 0.06), 0.5)}
     report.append(f'整体：Ø{R_OUT * 2:.0f} mm，厚 {Z_TOP:.2f} mm（机身 {Z_FRONT:.2f} + 圆顶 {DOME_H}）')
-    report.append(f'从背面往前：后盖 {BACK_T} → 线圈 {COIL_T} → 电池 {BAT_T} → 按键行程 {TRAVEL} → 主板元件 {LOW_PARTS} → 主板 {MB_T} → 灯板 {BOARD_T} '
+    report.append(f'从背面往前：后盖 {BACK_T} → 线圈 {COIL_T} → 电池 {BAT_T} → 按键行程 {TRAVEL} → 按到底的余量 {PRESS_GAP} → 主板元件 {LOW_PARTS} → 主板 {MB_T} → 灯板 {BOARD_T} '
                   f'→ 灯珠 {LED_H} → 间隙 {LED_GAP} → 光圈 {FLANGE_T} → 圆顶 {DOME_H}')
     back_cover(M['white'])
     body(M['white'])
