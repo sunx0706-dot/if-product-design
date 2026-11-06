@@ -1,6 +1,6 @@
 # 家庭版 3D 打印文件（STL，毫米）
 
-2026-11-03 用 Blender 5.2.3 跑 `model/home_unit_blender.py` 导出（检查报告：内部结构件没有碰撞、转动件间隙都够；挂坠槽背面离球 2.1 mm）。
+2026-11-06 用 Blender 5.2.3 跑（挂坠 13.15 mm 之后） `model/home_unit_blender.py` 导出（检查报告：内部结构件没有碰撞、转动件间隙都够；挂坠槽背面离球 2.1 mm）。
 改了 `tools/blender_template.py` 以后要重新导出：`python3 tools/build_blender.py`，再在 Blender 里打开 `model/home_unit_blender.py`、填 `EXPORT_DIR` 运行。
 
 | 文件 | 是什么 | 尺寸（mm） | 打不打 |
