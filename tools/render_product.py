@@ -7,7 +7,7 @@ import math
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 FAST = '--fast' in sys.argv
@@ -73,6 +73,19 @@ def shoot(name, yaw, height, dist, target, size=(1200, 1200), exposure=0.0, lens
 
 
 C = (0, 0, 0.075)
+if '--turntable' in sys.argv:
+    # 转台：24 张，每 15° 一张。灯跟着相机一起绕，效果等于机器放在转盘上转（背面也一样亮）
+    dress()
+    lights = [(o, o.location.copy(), o.rotation_euler.copy()) for o in sc.objects if o.type == 'LIGHT']
+    sc.cycles.samples = 12 if FAST else 32
+    for i in range(24):
+        yaw = i * 15
+        rot = Matrix.Rotation(math.radians(yaw), 4, 'Z')
+        for o, loc, re in lights:
+            o.location = rot @ loc
+            o.rotation_euler = (rot.to_3x3() @ re.to_matrix()).to_euler()
+        shoot(f'turn-{i:02d}', yaw, 0.12, 0.52, C, size=(900, 900))
+    sys.exit(0)
 # 不穿戴：整机几个角度
 dress()
 shoot('整机-正面', 0, 0.12, 0.5, C)

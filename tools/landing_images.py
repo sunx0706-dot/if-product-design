@@ -16,6 +16,8 @@ NAMES = {'整机-左前': 'hero', '整机-正面': 'front', '整机-侧面': 'si
          '穿戴-小厨师': 'dress-chef', '穿戴-小猫': 'dress-kitty'}
 
 OUT.mkdir(parents=True, exist_ok=True)
+for t in sorted(SRC.glob('turn-*.png')):                              # 转台的 24 张（render_product.py --turntable）
+    NAMES.setdefault(t.stem, t.stem)
 for src, dst in NAMES.items():
     p = SRC / f'{src}.png'
     if not p.exists():
@@ -27,7 +29,7 @@ for src, dst in NAMES.items():
     al[shadow] *= 0.5
     a[..., 3] = al * 255
     im = Image.fromarray(a.clip(0, 255).astype(np.uint8), 'RGBA')
-    w = 1000
+    w = 800 if src.startswith('turn-') else 1000
     im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
     im.save(OUT / f'{dst}.webp', 'WEBP', quality=84, method=6)
     print(dst, im.size, round((OUT / f'{dst}.webp').stat().st_size / 1024), 'KB')
