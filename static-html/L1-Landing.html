@@ -1,152 +1,190 @@
 <title>伊芙 iF</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="伊芙 iF：这个网页就是她本人。和她说说话。">
+<meta name="description" content="伊芙 iF：真机就在这里，亮着灯看着你。和她说说话。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;700;900&family=IBM+Plex+Mono:wght@300;400;500&display=swap">
 <style>
-/* 整个网页就是伊芙的球面：全屏 LED 点阵，她盯着你看；底下是「对她说」。真身、规格藏在「让我看看你」里 */
+/* 发布会黑场里只有一台真机：照片级的伊芙，球面上的灯由网页按真相机投影实时点亮。
+   界面退到四周的细线和玻璃里；颜色只来自她：眼睛青、确认琥珀、静音红、场景光溢到背景上 */
 :root {
-  --bg: #030405;
-  --ink: #F2F5F7;
-  --sub: #8E98A2;
-  --faint: #3B434B;
-  --line: #1B2026;
+  --bg: #050607;
+  --ink: #EEF2F4;
+  --sub: #8C959E;
+  --faint: #4A525A;
+  --hair: rgba(255, 255, 255, .09);
+  --glass: rgba(18, 22, 26, .55);
   --eye: #56DEFF;
   --amber: #FFB547;
   --red: #FF4D5E;
-  --display: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--display); overflow: hidden; -webkit-font-smoothing: antialiased; touch-action: manipulation; }
-:focus-visible { outline: 2px solid var(--eye); outline-offset: 3px; border-radius: 8px; }
-#wall { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 1.5px solid var(--eye); outline-offset: 3px; border-radius: 10px; }
+button, input { font: inherit; color: inherit; }
 
-.hud { position: fixed; left: 0; right: 0; z-index: 3; pointer-events: none; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
-.hud > * { pointer-events: auto; }
-.top { top: env(safe-area-inset-top, 0px); display: flex; justify-content: space-between; align-items: center; height: 64px; }
-.mark { font-weight: 900; font-size: 18px; letter-spacing: .02em; }
-.mark i { font-style: normal; font-family: var(--mono); font-weight: 500; font-size: 13px; color: var(--eye); margin-left: 8px; }
+/* 场景光：从台面下溢出来的颜色，跟着她的状态变 */
+#aura { position: fixed; inset: -20%; z-index: 0; pointer-events: none; transition: opacity 1.2s ease;
+  background: radial-gradient(38% 34% at var(--ax, 50%) var(--ay, 46%), var(--aura, rgba(86, 222, 255, .10)), transparent 70%); }
+#grain { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: .06; mix-blend-mode: overlay; }
+
+.stage { position: fixed; z-index: 1; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(86vh, 116vw); aspect-ratio: 1; touch-action: pan-y; cursor: grab; }
+.stage:active { cursor: grabbing; }
+@media (max-aspect-ratio: 3/4) { .stage { top: 39%; } #finger { top: 36%; } }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .9s ease, transform 1.2s cubic-bezier(.2, .7, .2, 1); pointer-events: none; transform: scale(.98); }
+.stage .photo.on { opacity: 1; transform: none; }
+.stage .tag { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); font-family: var(--mono); font-size: 12px; letter-spacing: .32em; color: var(--sub); white-space: nowrap; opacity: 0; transition: opacity .6s; }
+.stage .tag.on { opacity: 1; }
+
+.edge { position: fixed; left: 0; right: 0; z-index: 4; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); pointer-events: none; }
+.edge > * { pointer-events: auto; }
+.top { top: env(safe-area-inset-top, 0px); height: 72px; display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand b { font-weight: 700; font-size: 17px; letter-spacing: .18em; }
+.brand i { font-style: normal; font-family: var(--mono); font-weight: 400; font-size: 12px; color: var(--eye); letter-spacing: .1em; }
+.brand span { font-size: 12px; color: var(--sub); font-weight: 300; letter-spacing: .08em; margin-left: 8px; }
+@media (max-width: 640px) { .brand span { display: none; } }
 .tools { display: flex; gap: 8px; }
-.pill { font: inherit; font-size: 13px; color: var(--ink); background: rgba(10, 13, 16, .6); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
-.pill:hover { border-color: var(--faint); }
-.pill.hot { border-color: var(--eye); color: var(--eye); }
+.ghost { font-size: 12px; letter-spacing: .12em; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--hair); background: var(--glass); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); cursor: pointer; transition: border-color .3s, color .3s; }
+.ghost:hover { border-color: rgba(255, 255, 255, .25); }
+.ghost.lit { color: var(--eye); border-color: rgba(86, 222, 255, .4); }
 
-.bottom { bottom: env(safe-area-inset-bottom, 0px); padding-bottom: 22px; display: grid; gap: 14px; justify-items: center; text-align: center; }
-#say { min-height: 3.4em; max-width: 34em; font-size: clamp(16px, 1.9vw, 22px); line-height: 1.6; font-weight: 400; text-shadow: 0 2px 20px #000, 0 0 2px #000; }
-#say .who { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: .3em; color: var(--eye); margin-bottom: 4px; }
-#talk { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 900px; }
-#talk button { font: inherit; font-size: 14px; color: var(--ink); background: rgba(12, 15, 19, .72); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; cursor: pointer; transition: border-color .2s, color .2s, transform .15s; }
-#talk button:hover { border-color: var(--eye); color: var(--eye); }
-#talk button:active { transform: scale(.96); }
-#talk button[disabled] { opacity: .35; cursor: default; border-color: var(--line); color: var(--ink); }
-#talk button::before { content: "“"; color: var(--faint); margin-right: 2px; }
-#talk button::after { content: "”"; color: var(--faint); margin-left: 2px; }
+.side { position: fixed; z-index: 4; top: 50%; transform: translateY(-50%); font-family: var(--mono); font-size: 11px; letter-spacing: .28em; color: var(--faint); writing-mode: vertical-rl; pointer-events: none; }
+.side.l { left: max(24px, env(safe-area-inset-left, 0px)); } .side.r { right: max(24px, env(safe-area-inset-right, 0px)); }
+.side em { font-style: normal; color: var(--sub); }
+@media (max-width: 760px) { .side { display: none; } }
 
-/* 按住指纹确认 */
-#finger { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; display: grid; justify-items: center; gap: 12px; }
-#finger button { width: 112px; height: 112px; border-radius: 50%; border: none; background: rgba(20, 14, 4, .78); cursor: pointer; position: relative; touch-action: none; }
+.bottom { bottom: env(safe-area-inset-bottom, 0px); padding-bottom: 26px; display: grid; justify-items: center; gap: 16px; }
+#say { width: min(760px, 100%); min-height: 3.6em; text-align: center; font-size: clamp(16px, 1.75vw, 21px); line-height: 1.7; font-weight: 300; letter-spacing: .01em; text-shadow: 0 1px 24px rgba(0, 0, 0, .9); }
+#say .who { display: block; margin-bottom: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .5em; color: var(--eye); font-weight: 400; }
+#say .you { color: var(--sub); }
+.dock { width: min(860px, 100%); display: grid; gap: 12px; justify-items: center; }
+#talk { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#talk button { font-size: 13px; font-weight: 400; letter-spacing: .04em; padding: 8px 15px; border-radius: 999px; border: 1px solid var(--hair); background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); cursor: pointer; transition: border-color .25s, color .25s, background .25s, opacity .25s; }
+#talk button:hover { border-color: rgba(86, 222, 255, .45); color: #CFF5FF; }
+#talk button[disabled] { opacity: .3; cursor: default; }
+form.ask { width: min(520px, 100%); display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 18px; border-radius: 999px; border: 1px solid var(--hair); background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: border-color .3s; }
+form.ask:focus-within { border-color: rgba(86, 222, 255, .45); }
+form.ask input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; font-size: 15px; font-weight: 300; padding: 6px 0; }
+form.ask input::placeholder { color: var(--faint); }
+form.ask button { width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--ink); color: var(--bg); cursor: pointer; font-size: 16px; display: grid; place-items: center; }
+form.ask button[disabled] { opacity: .3; }
+@media (max-width: 700px), (max-height: 700px) { #talk { flex-wrap: nowrap; justify-content: flex-start; width: 100%; overflow-x: auto; scrollbar-width: none; padding-inline: 4px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent); } #talk::-webkit-scrollbar { display: none; } #talk button { flex: none; } }
+
+/* 按住指纹 */
+#finger { position: fixed; z-index: 6; left: 50%; top: 42%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 14px; }
+#finger button { width: 118px; height: 118px; border-radius: 50%; border: 1px solid rgba(255, 181, 71, .35); background: rgba(18, 13, 6, .72); backdrop-filter: blur(10px); cursor: pointer; position: relative; touch-action: none; box-shadow: 0 0 60px rgba(255, 181, 71, .18); }
 #finger svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#finger .track { stroke: rgba(255, 181, 71, .25); }
-#finger .prog { stroke: var(--amber); stroke-dasharray: 327; stroke-dashoffset: 327; transform: rotate(-90deg); transform-origin: 56px 56px; }
-#finger .print { stroke: var(--amber); }
-#finger span { color: var(--amber); font-size: 14px; letter-spacing: .1em; text-shadow: 0 2px 10px #000; }
+#finger .prog { stroke: var(--amber); stroke-dasharray: 339; stroke-dashoffset: 339; transform: rotate(-90deg); transform-origin: 59px 59px; }
+#finger span { color: var(--amber); font-size: 12px; letter-spacing: .3em; }
 
 /* 真身 */
-#real { position: fixed; inset: 0; z-index: 6; background: rgba(3, 4, 5, .96); overflow-y: auto; overscroll-behavior: contain; }
-#real .in { max-width: 1180px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); padding-block: calc(70px + env(safe-area-inset-top, 0px)) 80px; display: grid; gap: 80px; }
-#real .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); z-index: 7; }
-.spin { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: center; }
-@media (max-width: 860px) { .spin { grid-template-columns: minmax(0, 1fr); } }
-.turn { position: relative; aspect-ratio: 1; max-width: 100%; cursor: grab; touch-action: pan-y; user-select: none; background: radial-gradient(closest-side, rgba(180, 210, 225, .14), transparent 75%); }
-.turn:active { cursor: grabbing; }
-.turn img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.turn .tip { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; font-family: var(--mono); font-size: 12px; color: var(--sub); letter-spacing: .2em; }
-.k { font-family: var(--mono); font-size: 12px; letter-spacing: .22em; color: var(--sub); text-transform: uppercase; }
-h2 { margin: 12px 0 0; font-size: clamp(32px, 4.6vw, 60px); font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; }
-.lead { margin-top: 16px; color: var(--sub); font-size: 17px; line-height: 1.75; font-weight: 300; max-width: 30em; }
-.specs { margin-top: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
-.specs div { border-top: 1px solid var(--line); padding-top: 12px; }
-.specs b { display: block; font-family: var(--mono); font-weight: 500; font-size: 26px; letter-spacing: -0.01em; }
-.specs span { color: var(--sub); font-size: 13px; }
-.pend { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 40px; align-items: center; }
-@media (max-width: 860px) { .pend { grid-template-columns: minmax(0, 1fr); } }
-.pend img { width: 100%; }
-.rail { margin-top: 28px; display: grid; grid-auto-flow: column; grid-auto-columns: min(70vw, 340px); gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 10px; }
-.rail figure { margin: 0; scroll-snap-align: start; background: radial-gradient(70% 60% at 50% 45%, #1A2026, #0B0D10 75%); border: 1px solid var(--line); border-radius: 26px; padding: 12px 12px 16px; }
+#real { position: fixed; inset: 0; z-index: 8; background: rgba(5, 6, 7, .97); overflow-y: auto; overscroll-behavior: contain; }
+#real .in { max-width: 1200px; margin: 0 auto; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); padding-block: calc(90px + env(safe-area-inset-top, 0px)) 90px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 110px; }
+#real .close { position: fixed; z-index: 9; top: calc(18px + env(safe-area-inset-top, 0px)); right: max(24px, env(safe-area-inset-right, 0px)); }
+.duo { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+@media (max-width: 880px) { .duo { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+.turn { position: relative; aspect-ratio: 1; cursor: grab; touch-action: pan-y; user-select: none; }
+.turn::before { content: ""; position: absolute; inset: 8%; background: radial-gradient(closest-side, rgba(170, 205, 222, .16), transparent 75%); }
+.turn img { position: relative; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.turn .tip { position: absolute; left: 0; right: 0; bottom: 2%; text-align: center; font-family: var(--mono); font-size: 11px; letter-spacing: .3em; color: var(--sub); }
+.eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .4em; color: var(--sub); }
+#real h2 { margin: 14px 0 0; font-size: clamp(34px, 4.6vw, 64px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; text-wrap: balance; }
+#real .lead { margin: 18px 0 0; color: var(--sub); font-size: 17px; line-height: 1.85; font-weight: 300; max-width: 28em; }
+.spec { margin-top: 34px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.spec div { padding: 16px 0; border-top: 1px solid var(--hair); display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.spec b { font-family: var(--mono); font-weight: 400; font-size: 22px; }
+.spec span { color: var(--sub); font-size: 13px; font-weight: 300; }
+.duo img.pd { width: 100%; }
+.rail { margin-top: 36px; display: grid; grid-auto-flow: column; grid-auto-columns: min(72vw, 360px); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 12px; scrollbar-width: thin; scrollbar-color: #222 transparent; }
+.rail figure { margin: 0; scroll-snap-align: start; border-radius: 28px; padding: 14px 14px 18px; border: 1px solid var(--hair); background: radial-gradient(70% 60% at 50% 42%, #161B20, #08090B 78%); }
 .rail img { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.rail figcaption { display: flex; justify-content: space-between; padding-inline: 6px; font-size: 15px; font-weight: 700; }
-.rail figcaption span { font-family: var(--mono); font-size: 12px; color: var(--sub); font-weight: 400; }
-.pillars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
-@media (max-width: 760px) { .pillars { grid-template-columns: minmax(0, 1fr); } }
-.pillars h3 { margin: 0; font-size: 22px; font-weight: 700; }
-.pillars p { margin-top: 8px; color: var(--sub); font-size: 15px; line-height: 1.7; font-weight: 300; }
-.pillars .am { color: var(--amber); }
-.foot { color: var(--faint); font-size: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 20px; }
+.rail figcaption { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 8px 0; font-size: 16px; font-weight: 500; }
+.rail figcaption span { font-family: var(--mono); font-size: 11px; color: var(--sub); letter-spacing: .1em; font-weight: 300; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--hair); }
+@media (max-width: 780px) { .trio { grid-template-columns: minmax(0, 1fr); } }
+.trio div { padding: 30px 28px 30px 0; border-bottom: 1px solid var(--hair); }
+.trio h3 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
+.trio p { margin: 10px 0 0; color: var(--sub); font-size: 15px; line-height: 1.75; font-weight: 300; }
+.trio .am { color: var(--amber); }
+.fine { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; color: var(--faint); font-size: 12px; letter-spacing: .04em; }
 </style>
 
-<canvas id="wall" aria-hidden="true"></canvas>
+<div id="aura" aria-hidden="true"></div>
+<canvas id="grain" aria-hidden="true"></canvas>
 
-<header class="hud top">
-  <div class="mark">伊芙<i>iF</i></div>
+<div class="stage" id="stage">
+  <canvas id="cv" aria-label="伊芙真机，球上的灯在亮"></canvas>
+  <img class="photo" id="photo" alt="">
+  <p class="tag" id="tag"></p>
+</div>
+
+<header class="edge top">
+  <div class="brand"><b>伊芙</b><i>iF</i><span>一个代理 · 两个身体</span></div>
   <div class="tools">
-    <button class="pill" id="snd" type="button" aria-pressed="true">声音：开</button>
-    <button class="pill hot" id="openReal" type="button">看看真身</button>
+    <button class="ghost" id="snd" type="button" aria-pressed="true">声音 开</button>
+    <button class="ghost lit" id="openReal" type="button">看看真身</button>
   </div>
 </header>
+<p class="side l" aria-hidden="true">Ø16 CM · <em>1830</em> LEDS · 360° TURN</p>
+<p class="side r" aria-hidden="true">PENDANT · Ø40 × <em>13.15</em> MM</p>
 
-<div class="hud bottom">
-  <p id="say" aria-live="polite"><span class="who">伊芙</span>你好，我是伊芙。这个网页，就是我。</p>
-  <div id="talk" role="group" aria-label="对她说"></div>
+<div class="edge bottom">
+  <p id="say" aria-live="polite"><span class="who">EVE</span>　</p>
+  <div class="dock">
+    <div id="talk" role="group" aria-label="对她说"></div>
+    <form class="ask" id="ask" autocomplete="off">
+      <input id="askIn" type="text" maxlength="60" placeholder="跟伊芙说点什么…　比如「讲个笑话」" aria-label="跟伊芙说">
+      <button type="submit" id="askBtn" aria-label="说">↑</button>
+    </form>
+  </div>
 </div>
 
 <div id="finger" hidden>
   <button type="button" id="fingerBtn" aria-label="按住确认付款">
-    <svg viewBox="0 0 112 112" aria-hidden="true">
-      <circle class="track" cx="56" cy="56" r="52" fill="none" stroke-width="3"/>
-      <circle class="prog" id="fingerProg" cx="56" cy="56" r="52" fill="none" stroke-width="4" stroke-linecap="round"/>
-      <path class="print" d="M40 64c0-12 7-20 16-20s16 8 16 20M47 72c-1-3-1-6-1-8 0-7 4-11 10-11s10 4 10 11c0 5-1 9-3 12M56 62v12" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+    <svg viewBox="0 0 118 118" aria-hidden="true">
+      <circle cx="59" cy="59" r="54" fill="none" stroke="rgba(255,181,71,.18)" stroke-width="2"/>
+      <circle class="prog" id="fingerProg" cx="59" cy="59" r="54" fill="none" stroke-width="3" stroke-linecap="round"/>
+      <path d="M43 67c0-12 7-20 16-20s16 8 16 20M50 75c-1-3-1-6-1-8 0-7 4-11 10-11s10 4 10 11c0 5-1 9-3 12M59 65v12" fill="none" stroke="#FFB547" stroke-width="2.2" stroke-linecap="round"/>
     </svg>
   </button>
-  <span>按住指纹确认</span>
+  <span>按住确认</span>
 </div>
 
 <section id="real" hidden aria-label="伊芙的真身">
-  <button class="pill close" id="closeReal" type="button">回到她面前</button>
+  <button class="ghost close" id="closeReal" type="button">回到她面前</button>
   <div class="in">
-    <div class="spin">
-      <div class="turn" id="turn"><img id="turnImg" src="landing/turn-00.webp" width="800" height="800" alt="伊芙家庭版，可以拖动转一圈"><p class="tip">← 拖动转一圈 →</p></div>
+    <div class="duo">
+      <div class="turn" id="turn"><img id="turnImg" src="landing/turn-00.webp" width="800" height="800" alt="伊芙家庭版，可以拖动转一圈"><p class="tip">← 拖 动 →</p></div>
       <div>
-        <p class="k">家庭版</p>
+        <p class="eyebrow">HOME · 家庭版</p>
         <h2>会转过来看你的球。</h2>
-        <p class="lead">黑色亮面球坐在白色陶瓷底座上。整颗球都是屏幕，谁说话就转向谁；底座右前方是指纹，付款就按这里。</p>
-        <div class="specs">
-          <div><b>Ø16 cm</b><span>像素球</span></div>
-          <div><b>1830</b><span>颗灯珠</span></div>
-          <div><b>360°</b><span>转向说话的人</span></div>
-          <div><b>4</b><span>个麦克风听方向</span></div>
+        <p class="lead">黑色亮面玻璃球，坐在白色陶瓷底座上。整颗球都是屏幕，谁说话就转向谁；底座右前方是指纹，付款就按这里。</p>
+        <div class="spec">
+          <div><span>球径</span><b>Ø16 cm</b></div><div><span>灯珠</span><b>1830</b></div>
+          <div><span>转向</span><b>360°</b></div><div><span>麦克风</span><b>4</b></div>
         </div>
       </div>
     </div>
-    <div class="pend">
+    <div class="duo">
       <div>
-        <p class="k">外出版</p>
+        <p class="eyebrow">PENDANT · 外出版</p>
         <h2>挂在胸前的小伊芙。</h2>
-        <p class="lead">白色机身、黑色亮面圆顶，圆顶就是按键。回家半嵌进底座充电，同时把今天的事交给家里那颗球。</p>
-        <div class="specs">
-          <div><b>Ø40 mm</b><span>一枚大硬币</span></div>
-          <div><b>13.15 mm</b><span>厚</span></div>
-          <div><b>17×17</b><span>圆顶后的小点阵</span></div>
-          <div><b>23</b><span>颗状态灯</span></div>
+        <p class="lead">白色机身、黑色亮面圆顶，圆顶就是按键。回家半嵌进底座充电，同时把今天的事交给家里那颗球。按住圆顶 10 秒，紧急求助。</p>
+        <div class="spec">
+          <div><span>直径</span><b>Ø40 mm</b></div><div><span>厚度</span><b>13.15 mm</b></div>
+          <div><span>小点阵</span><b>17×17</b></div><div><span>状态灯</span><b>23</b></div>
         </div>
       </div>
-      <img src="landing/pendant.webp" width="1000" height="750" alt="挂坠特写：白色小圆饼半嵌在底座正面，圆顶上亮着绿色小电池" loading="lazy">
+      <img class="pd" src="landing/pendant.webp" width="1000" height="750" alt="挂坠特写：白色小圆饼半嵌在底座正面" loading="lazy">
     </div>
     <div>
-      <p class="k">换装</p>
+      <p class="eyebrow">WARDROBE · 换装</p>
       <h2>衣服可以换，脸不换。</h2>
       <p class="lead">18 款头盔，配同款挂坠外壳和 4 种材质的底座套。戴上头盔，被盖住的灯自动不亮。</p>
       <div class="rail">
@@ -158,424 +196,351 @@ h2 { margin: 12px 0 0; font-size: clamp(32px, 4.6vw, 60px); font-weight: 900; le
         <figure><img src="landing/dress-kitty.webp" width="1000" height="1000" alt="戴小猫头盔" loading="lazy"><figcaption>小猫<span>雾蓝硅胶</span></figcaption></figure>
       </div>
     </div>
-    <div class="pillars">
+    <div class="trio">
       <div><h3>静音，是真的断电。</h3><p>静音开关直接切断麦克风电路，球上亮起固定的红色图案。</p></div>
       <div><h3>画面，不出家门。</h3><p>摄像头只在本地认人，不上传、不保存。</p></div>
       <div><h3 class="am">花钱，一定先问你。</h3><p>付款按指纹，发消息说「确认」；能撤销的事明确标出来。</p></div>
     </div>
-    <p class="foot"><span>伊芙 iF · 第一批样机正在路上：设计、7 块电路板、固件、云端大脑、手机 App 都已完成，下一步打样上电。</span><span>产品图由 3D 模型渲染，不是实物照片</span></p>
+    <p class="fine"><span>伊芙 iF · 设计、7 块电路板、固件、云端大脑、手机 App 已完成，下一步打样上电。</span><span>产品图由 3D 模型渲染，不是实物照片</span></p>
   </div>
 </section>
 
-<noscript><p style="position:fixed;inset:auto 0 40% 0;text-align:center">伊芙需要开启 JavaScript 才能醒过来。</p></noscript>
+<noscript><p style="position:fixed;left:0;right:0;bottom:30%;text-align:center;z-index:9">伊芙需要开启 JavaScript 才能醒过来。</p></noscript>
 
 <script>
 (() => {
   const FACES = {"calm":{"c":["#56DEFF"],"p":[[4,11,0.45,0],[4,12,0.45,0],[4,13,0.45,0],[5,10,0.5,0],[5,11,0.94,0],[5,12,1.0,0],[5,13,0.94,0],[5,14,0.5,0],[6,9,0.5,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,1.0,0],[6,14,1.0,0],[6,15,0.5,0],[7,9,0.88,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.88,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,1.0,0],[11,9,0.88,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.88,0],[12,9,0.5,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,1.0,0],[12,14,1.0,0],[12,15,0.5,0],[13,10,0.5,0],[13,11,0.94,0],[13,12,1.0,0],[13,13,0.94,0],[13,14,0.5,0],[18,10,0.5,0],[18,11,0.94,0],[18,12,1.0,0],[18,13,0.94,0],[18,14,0.5,0],[19,9,0.5,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,1.0,0],[19,15,0.5,0],[20,9,0.88,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.88,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,1.0,0],[24,9,0.88,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.88,0],[25,9,0.5,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,1.0,0],[25,14,1.0,0],[25,15,0.5,0],[26,10,0.5,0],[26,11,0.94,0],[26,12,1.0,0],[26,13,0.94,0],[26,14,0.5,0],[27,11,0.45,0],[27,12,0.45,0],[27,13,0.45,0]]},"blink":{"c":["#56DEFF"],"p":[[4,12,0.06,0],[4,13,0.12,0],[5,12,0.25,0],[5,13,0.5,0],[6,12,0.5,0],[6,13,0.62,0],[7,12,0.5,0],[7,13,0.75,0],[8,12,0.5,0],[8,13,0.75,0],[9,12,0.5,0],[9,13,0.75,0],[10,12,0.5,0],[10,13,0.75,0],[11,12,0.5,0],[11,13,0.75,0],[12,12,0.5,0],[12,13,0.62,0],[13,12,0.25,0],[13,13,0.5,0],[14,12,0.06,0],[14,13,0.12,0],[17,12,0.06,0],[17,13,0.12,0],[18,12,0.25,0],[18,13,0.5,0],[19,12,0.5,0],[19,13,0.62,0],[20,12,0.5,0],[20,13,0.75,0],[21,12,0.5,0],[21,13,0.75,0],[22,12,0.5,0],[22,13,0.75,0],[23,12,0.5,0],[23,13,0.75,0],[24,12,0.5,0],[24,13,0.75,0],[25,12,0.5,0],[25,13,0.62,0],[26,12,0.25,0],[26,13,0.5,0],[27,12,0.06,0],[27,13,0.12,0]]},"happy":{"c":["#FFB38A"],"p":[[5,10,0.25,0],[5,11,0.81,0],[5,12,1.0,0],[5,13,0.62,0],[6,9,0.19,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,0.12,0],[7,9,0.69,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,0.69,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,0.5,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,0.5,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,0.5,0],[11,9,0.69,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,0.69,0],[12,9,0.19,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,0.12,0],[13,10,0.25,0],[13,11,0.81,0],[13,12,1.0,0],[13,13,0.62,0],[18,10,0.25,0],[18,11,0.81,0],[18,12,1.0,0],[18,13,0.62,0],[19,9,0.19,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,0.12,0],[20,9,0.69,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,0.69,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,0.5,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,0.5,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,0.5,0],[24,9,0.69,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,0.69,0],[25,9,0.19,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,0.12,0],[26,10,0.25,0],[26,11,0.81,0],[26,12,1.0,0],[26,13,0.62,0]]},"joy":{"c":["#C6F68D"],"p":[[4,11,0.25,0],[4,12,0.12,0],[5,9,0.38,0],[5,10,0.94,0],[5,11,1.0,0],[5,12,1.0,0],[5,13,0.44,0],[6,8,0.25,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,0.75,0],[7,8,0.75,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,0.31,0],[8,7,0.06,0],[8,8,1.0,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,0.06,0],[9,7,0.25,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[10,7,0.06,0],[10,8,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,0.06,0],[11,8,0.75,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,0.31,0],[12,8,0.25,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,0.75,0],[13,9,0.38,0],[13,10,0.94,0],[13,11,1.0,0],[13,12,1.0,0],[13,13,0.44,0],[14,11,0.25,0],[14,12,0.12,0],[17,11,0.25,0],[17,12,0.12,0],[18,9,0.38,0],[18,10,0.94,0],[18,11,1.0,0],[18,12,1.0,0],[18,13,0.44,0],[19,8,0.25,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,0.75,0],[20,8,0.75,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,0.31,0],[21,7,0.06,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,0.06,0],[22,7,0.25,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[23,7,0.06,0],[23,8,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,0.06,0],[24,8,0.75,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,0.31,0],[25,8,0.25,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,0.75,0],[26,9,0.38,0],[26,10,0.94,0],[26,11,1.0,0],[26,12,1.0,0],[26,13,0.44,0],[27,11,0.25,0],[27,12,0.12,0]]},"curious":{"c":["#6FD0FF"],"p":[[6,11,0.19,0],[6,12,0.69,0],[6,13,0.75,0],[6,14,0.44,0],[7,10,0.06,0],[7,11,0.94,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.38,0],[8,10,0.25,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,0.75,0],[9,10,0.5,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,0.75,0],[10,10,0.25,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,0.75,0],[11,10,0.06,0],[11,11,0.94,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.38,0],[12,11,0.19,0],[12,12,0.69,0],[12,13,0.75,0],[12,14,0.44,0],[17,9,0.25,0],[17,10,0.56,0],[17,11,0.75,0],[17,12,0.62,0],[17,13,0.38,0],[18,8,0.56,0],[18,9,1.0,0],[18,10,1.0,0],[18,11,1.0,0],[18,12,1.0,0],[18,13,1.0,0],[18,14,0.62,0],[19,7,0.19,0],[19,8,1.0,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,1.0,0],[19,15,0.38,0],[20,7,0.5,0],[20,8,1.0,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.75,0],[21,7,0.75,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,0.88,0],[22,7,0.75,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[23,7,0.75,0],[23,8,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,0.88,0],[24,7,0.5,0],[24,8,1.0,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.75,0],[25,7,0.19,0],[25,8,1.0,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,1.0,0],[25,14,1.0,0],[25,15,0.38,0],[26,8,0.56,0],[26,9,1.0,0],[26,10,1.0,0],[26,11,1.0,0],[26,12,1.0,0],[26,13,1.0,0],[26,14,0.62,0],[27,9,0.25,0],[27,10,0.56,0],[27,11,0.75,0],[27,12,0.62,0],[27,13,0.38,0]]},"love":{"c":["#FF9EB8"],"p":[[5,9,0.06,0],[5,10,0.44,0],[5,11,0.5,0],[5,12,0.44,0],[5,13,0.06,0],[6,9,0.75,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,0.94,0],[6,14,0.38,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.38,0],[8,9,0.88,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,1.0,0],[8,16,0.19,0],[9,9,0.5,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,1.0,0],[9,16,0.62,0],[10,9,0.88,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,1.0,0],[10,16,0.19,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.38,0],[12,9,0.75,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,0.94,0],[12,14,0.38,0],[13,9,0.06,0],[13,10,0.44,0],[13,11,0.5,0],[13,12,0.44,0],[13,13,0.06,0],[18,9,0.06,0],[18,10,0.44,0],[18,11,0.5,0],[18,12,0.44,0],[18,13,0.06,0],[19,9,0.75,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,0.94,0],[19,14,0.38,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.38,0],[21,9,0.88,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,1.0,0],[21,16,0.19,0],[22,9,0.5,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[22,16,0.62,0],[23,9,0.88,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,1.0,0],[23,16,0.19,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.38,0],[25,9,0.75,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,0.94,0],[25,14,0.38,0],[26,9,0.06,0],[26,10,0.44,0],[26,11,0.5,0],[26,12,0.44,0],[26,13,0.06,0]]},"surprised":{"c":["#E6FBFF"],"p":[[5,9,0.25,0],[5,10,0.81,0],[5,11,1.0,0],[5,12,1.0,0],[5,13,0.88,0],[5,14,0.31,0],[6,8,0.19,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,1.0,0],[6,14,1.0,0],[6,15,0.38,0],[7,8,0.69,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.88,0],[8,8,0.88,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,1.0,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,1.0,0],[9,16,0.25,0],[10,8,0.88,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,1.0,0],[11,8,0.69,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.88,0],[12,8,0.19,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,1.0,0],[12,14,1.0,0],[12,15,0.38,0],[13,9,0.25,0],[13,10,0.81,0],[13,11,1.0,0],[13,12,1.0,0],[13,13,0.88,0],[13,14,0.31,0],[18,9,0.25,0],[18,10,0.81,0],[18,11,1.0,0],[18,12,1.0,0],[18,13,0.88,0],[18,14,0.31,0],[19,8,0.19,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,1.0,0],[19,15,0.38,0],[20,8,0.69,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.88,0],[21,8,0.88,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,1.0,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[22,16,0.25,0],[23,8,0.88,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,1.0,0],[24,8,0.69,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.88,0],[25,8,0.19,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,1.0,0],[25,14,1.0,0],[25,15,0.38,0],[26,9,0.25,0],[26,10,0.81,0],[26,11,1.0,0],[26,12,1.0,0],[26,13,0.88,0],[26,14,0.31,0]]},"thinking":{"c":["#C9A7FF"],"p":[[2,9,0.17,0],[2,10,0.34,0],[2,11,0.34,0],[2,12,0.17,0],[3,8,0.06,0],[3,9,0.06,0],[3,9,0.62,0],[3,10,0.11,0],[3,10,0.75,0],[3,11,0.11,0],[3,11,0.75,0],[3,12,0.06,0],[3,12,0.5,0],[3,13,0.06,0],[4,7,0.06,0],[4,8,0.81,0],[4,9,1.0,0],[4,10,1.0,0],[4,11,1.0,0],[4,12,1.0,0],[4,13,0.75,0],[5,7,0.38,0],[5,8,1.0,0],[5,9,1.0,0],[5,10,1.0,0],[5,11,1.0,0],[5,12,1.0,0],[5,13,1.0,0],[5,14,0.19,0],[6,7,0.62,0],[6,8,1.0,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,1.0,0],[6,14,0.5,0],[7,7,0.75,0],[7,8,1.0,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,0.5,0],[8,7,0.75,0],[8,8,1.0,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,0.5,0],[9,7,0.5,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,0.31,0],[10,7,0.12,0],[10,8,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,0.94,0],[10,14,0.06,0],[11,8,0.38,0],[11,9,0.94,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,0.88,0],[11,13,0.19,0],[12,10,0.25,0],[12,11,0.19,0],[16,8,0.06,0],[16,9,0.62,0],[16,10,0.75,0],[16,11,0.75,0],[16,12,0.5,0],[16,13,0.06,0],[17,7,0.06,0],[17,8,0.81,0],[17,9,1.0,0],[17,10,1.0,0],[17,11,1.0,0],[17,12,1.0,0],[17,13,0.75,0],[18,7,0.38,0],[18,8,1.0,0],[18,9,1.0,0],[18,10,1.0,0],[18,11,1.0,0],[18,12,1.0,0],[18,13,1.0,0],[18,14,0.19,0],[19,7,0.62,0],[19,8,1.0,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,0.5,0],[20,7,0.75,0],[20,8,1.0,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,0.5,0],[21,7,0.75,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,0.5,0],[22,7,0.5,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,0.31,0],[23,7,0.12,0],[23,8,0.06,0],[23,8,1.0,0],[23,9,0.17,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,0.94,0],[23,14,0.06,0],[24,7,0.11,0],[24,8,0.17,0],[24,8,0.38,0],[24,9,0.23,0],[24,9,0.94,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,0.88,0],[24,13,0.19,0],[25,6,0.11,0],[25,7,0.9,0],[25,8,0.11,0],[25,9,0.17,0],[25,10,0.25,0],[25,10,0.34,0],[25,11,0.19,0],[25,11,0.34,0],[25,12,0.17,0],[26,4,0.11,0],[26,5,0.56,0],[26,6,0.11,0],[26,7,0.11,0],[26,9,0.06,0],[26,10,0.11,0],[26,11,0.11,0],[26,12,0.06,0],[27,4,0.39,0],[27,5,0.9,0],[27,6,0.39,0],[28,5,0.23,0]]},"sleepy":{"c":["#7E86E8"],"p":[[4,13,0.06,0],[5,13,0.62,0],[5,14,0.44,0],[6,13,0.88,0],[6,14,0.69,0],[7,13,1.0,0],[7,14,0.75,0],[8,13,1.0,0],[8,14,0.88,0],[9,13,1.0,0],[9,14,1.0,0],[10,13,1.0,0],[10,14,0.88,0],[11,13,1.0,0],[11,14,0.75,0],[12,13,0.88,0],[12,14,0.69,0],[13,13,0.62,0],[13,14,0.44,0],[14,13,0.06,0],[17,13,0.06,0],[18,13,0.62,0],[18,14,0.44,0],[19,13,0.88,0],[19,14,0.69,0],[20,13,1.0,0],[20,14,0.75,0],[21,13,1.0,0],[21,14,0.88,0],[22,13,1.0,0],[22,14,1.0,0],[23,13,1.0,0],[23,14,0.88,0],[24,13,1.0,0],[24,14,0.75,0],[25,13,0.88,0],[25,14,0.69,0],[26,13,0.62,0],[26,14,0.44,0],[27,13,0.06,0]]},"shy":{"c":["#FF9E80","#FFC4A8"],"p":[[6,10,0.06,1],[6,11,0.62,1],[6,12,1.0,1],[6,13,0.94,1],[6,14,0.12,1],[6,17,0.21,0],[6,18,0.03,0],[7,10,0.75,1],[7,11,1.0,1],[7,12,1.0,1],[7,13,0.5,1],[7,17,0.55,0],[7,18,0.24,0],[8,9,0.31,1],[8,10,1.0,1],[8,11,1.0,1],[8,12,1.0,1],[8,13,0.12,1],[8,17,0.55,0],[8,18,0.28,0],[9,9,0.62,1],[9,10,1.0,1],[9,11,1.0,1],[9,12,0.88,1],[9,17,0.48,0],[9,18,0.17,0],[10,9,0.75,1],[10,10,1.0,1],[10,11,1.0,1],[10,12,0.75,1],[10,17,0.07,0],[11,9,0.62,1],[11,10,1.0,1],[11,11,1.0,1],[11,12,0.88,1],[12,9,0.31,1],[12,10,1.0,1],[12,11,1.0,1],[12,12,1.0,1],[12,13,0.12,1],[13,10,0.75,1],[13,11,1.0,1],[13,12,1.0,1],[13,13,0.5,1],[14,10,0.06,1],[14,11,0.62,1],[14,12,1.0,1],[14,13,0.94,1],[14,14,0.12,1],[19,10,0.06,1],[19,11,0.62,1],[19,12,1.0,1],[19,13,0.94,1],[19,14,0.12,1],[20,10,0.75,1],[20,11,1.0,1],[20,12,1.0,1],[20,13,0.5,1],[21,9,0.31,1],[21,10,1.0,1],[21,11,1.0,1],[21,12,1.0,1],[21,13,0.12,1],[21,17,0.07,0],[22,9,0.62,1],[22,10,1.0,1],[22,11,1.0,1],[22,12,0.88,1],[22,17,0.48,0],[22,18,0.17,0],[23,9,0.75,1],[23,10,1.0,1],[23,11,1.0,1],[23,12,0.75,1],[23,17,0.55,0],[23,18,0.28,0],[24,9,0.62,1],[24,10,1.0,1],[24,11,1.0,1],[24,12,0.88,1],[24,17,0.55,0],[24,18,0.24,0],[25,9,0.31,1],[25,10,1.0,1],[25,11,1.0,1],[25,12,1.0,1],[25,13,0.12,1],[25,17,0.21,0],[25,18,0.03,0],[26,10,0.75,1],[26,11,1.0,1],[26,12,1.0,1],[26,13,0.5,1],[27,10,0.06,1],[27,11,0.62,1],[27,12,1.0,1],[27,13,0.94,1],[27,14,0.12,1]]},"dizzy":{"c":["#C9A7FF"],"p":[[7,10,0.19,0],[7,11,0.69,0],[7,12,0.75,0],[7,13,0.31,0],[8,9,0.12,0],[8,10,0.88,0],[8,11,0.12,0],[8,12,0.12,0],[8,13,0.81,0],[9,9,0.5,0],[9,10,0.38,0],[9,12,0.44,0],[9,13,0.88,0],[9,16,0.81,0],[10,9,0.44,0],[10,10,0.44,0],[10,12,0.31,0],[10,13,0.25,0],[10,15,0.25,0],[10,16,0.69,0],[11,9,0.12,0],[11,10,0.81,0],[11,11,0.12,0],[11,14,0.12,0],[11,15,0.81,0],[11,16,0.19,0],[12,10,0.25,0],[12,11,0.81,0],[12,12,0.75,0],[12,13,0.75,0],[12,14,0.88,0],[12,15,0.19,0],[13,12,0.25,0],[13,13,0.19,0],[20,11,0.31,0],[20,12,0.75,0],[20,13,0.69,0],[20,14,0.19,0],[21,11,0.81,0],[21,12,0.12,0],[21,13,0.12,0],[21,14,0.88,0],[21,15,0.12,0],[22,8,0.81,0],[22,11,0.88,0],[22,12,0.44,0],[22,14,0.38,0],[22,15,0.5,0],[23,8,0.69,0],[23,9,0.25,0],[23,11,0.25,0],[23,12,0.31,0],[23,14,0.44,0],[23,15,0.44,0],[24,8,0.19,0],[24,9,0.81,0],[24,10,0.12,0],[24,13,0.12,0],[24,14,0.81,0],[24,15,0.12,0],[25,9,0.19,0],[25,10,0.88,0],[25,11,0.75,0],[25,12,0.75,0],[25,13,0.81,0],[25,14,0.25,0],[26,11,0.19,0],[26,12,0.25,0]]},"wink":{"c":["#FFB38A"],"p":[[5,12,0.38,0],[5,13,0.94,0],[5,14,0.56,0],[6,13,0.69,0],[6,14,1.0,0],[6,15,0.5,0],[7,13,0.19,0],[7,14,1.0,0],[7,15,0.94,0],[8,14,1.0,0],[8,15,1.0,0],[8,16,0.25,0],[9,14,1.0,0],[9,15,1.0,0],[9,16,0.25,0],[10,14,1.0,0],[10,15,1.0,0],[10,16,0.25,0],[11,13,0.19,0],[11,14,1.0,0],[11,15,0.94,0],[12,13,0.69,0],[12,14,1.0,0],[12,15,0.5,0],[13,12,0.38,0],[13,13,0.94,0],[13,14,0.56,0],[18,10,0.5,0],[18,11,0.94,0],[18,12,1.0,0],[18,13,0.94,0],[18,14,0.5,0],[19,9,0.5,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,1.0,0],[19,15,0.5,0],[20,9,0.88,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.88,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,1.0,0],[24,9,0.88,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.88,0],[25,9,0.5,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,1.0,0],[25,14,1.0,0],[25,15,0.5,0],[26,10,0.5,0],[26,11,0.94,0],[26,12,1.0,0],[26,13,0.94,0],[26,14,0.5,0],[27,11,0.45,0],[27,12,0.45,0],[27,13,0.45,0]]},"sleeping":{"c":["#7E86E8"],"p":[[5,13,0.56,0],[5,14,0.94,0],[5,15,0.38,0],[6,14,0.88,0],[6,15,1.0,0],[6,16,0.31,0],[7,14,0.44,0],[7,15,1.0,0],[7,16,0.81,0],[8,14,0.25,0],[8,15,1.0,0],[8,16,1.0,0],[9,15,1.0,0],[9,16,1.0,0],[9,17,0.25,0],[10,14,0.25,0],[10,15,1.0,0],[10,16,1.0,0],[11,14,0.44,0],[11,15,1.0,0],[11,16,0.81,0],[12,14,0.88,0],[12,15,1.0,0],[12,16,0.31,0],[13,13,0.56,0],[13,14,0.94,0],[13,15,0.38,0],[18,13,0.56,0],[18,14,0.94,0],[18,15,0.38,0],[19,14,0.88,0],[19,15,1.0,0],[19,16,0.31,0],[20,14,0.44,0],[20,15,1.0,0],[20,16,0.81,0],[21,14,0.25,0],[21,15,1.0,0],[21,16,1.0,0],[22,15,1.0,0],[22,16,1.0,0],[22,17,0.25,0],[23,8,0.42,0],[23,9,0.53,0],[23,10,0.21,0],[23,14,0.25,0],[23,15,1.0,0],[23,16,1.0,0],[24,8,0.64,0],[24,9,0.53,0],[24,10,0.21,0],[24,14,0.44,0],[24,15,1.0,0],[24,16,0.81,0],[25,4,0.48,0],[25,6,0.48,0],[25,7,0.27,0],[25,8,0.11,0],[25,9,0.05,0],[25,10,0.05,0],[25,14,0.88,0],[25,15,1.0,0],[25,16,0.31,0],[26,4,0.64,0],[26,5,0.32,0],[26,6,0.8,0],[26,7,0.42,0],[26,13,0.56,0],[26,14,0.94,0],[26,15,0.38,0],[27,4,0.64,0],[27,5,0.53,0],[27,6,0.42,0],[27,7,0.42,0],[28,4,0.11,0],[28,6,0.05,0],[28,7,0.05,0]]},"talk_a":{"c":["#56DEFF"],"p":[[4,8,0.11,0],[4,9,0.45,0],[4,10,0.45,0],[4,11,0.34,0],[5,7,0.06,0],[5,8,0.62,0],[5,9,0.94,0],[5,10,1.0,0],[5,11,0.88,0],[5,12,0.31,0],[6,7,0.62,0],[6,8,1.0,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,0.25,0],[7,6,0.06,0],[7,7,1.0,0],[7,8,1.0,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,0.69,0],[8,6,0.25,0],[8,7,1.0,0],[8,8,1.0,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,0.81,0],[9,6,0.25,0],[9,7,1.0,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[10,6,0.25,0],[10,7,1.0,0],[10,8,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,0.81,0],[11,6,0.06,0],[11,7,1.0,0],[11,8,1.0,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,0.69,0],[12,7,0.62,0],[12,8,1.0,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,0.25,0],[13,7,0.06,0],[13,8,0.62,0],[13,9,0.94,0],[13,10,1.0,0],[13,11,0.88,0],[13,12,0.31,0],[14,15,0.12,0],[14,16,0.19,0],[15,15,0.38,0],[15,16,0.5,0],[16,15,0.38,0],[16,16,0.5,0],[17,15,0.12,0],[17,16,0.19,0],[18,7,0.06,0],[18,8,0.62,0],[18,9,0.94,0],[18,10,1.0,0],[18,11,0.88,0],[18,12,0.31,0],[19,7,0.62,0],[19,8,1.0,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,0.25,0],[20,6,0.06,0],[20,7,1.0,0],[20,8,1.0,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,0.69,0],[21,6,0.25,0],[21,7,1.0,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,0.81,0],[22,6,0.25,0],[22,7,1.0,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[23,6,0.25,0],[23,7,1.0,0],[23,8,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,0.81,0],[24,6,0.06,0],[24,7,1.0,0],[24,8,1.0,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,0.69,0],[25,7,0.62,0],[25,8,1.0,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,0.25,0],[26,7,0.06,0],[26,8,0.62,0],[26,9,0.94,0],[26,10,1.0,0],[26,11,0.88,0],[26,12,0.31,0],[27,8,0.11,0],[27,9,0.45,0],[27,10,0.45,0],[27,11,0.34,0]]},"talk_b":{"c":["#56DEFF"],"p":[[4,8,0.11,0],[4,9,0.45,0],[4,10,0.45,0],[4,11,0.34,0],[5,7,0.06,0],[5,8,0.62,0],[5,9,0.94,0],[5,10,1.0,0],[5,11,0.88,0],[5,12,0.31,0],[6,7,0.62,0],[6,8,1.0,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,0.25,0],[7,6,0.06,0],[7,7,1.0,0],[7,8,1.0,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,0.69,0],[8,6,0.25,0],[8,7,1.0,0],[8,8,1.0,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,0.81,0],[9,6,0.25,0],[9,7,1.0,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[10,6,0.25,0],[10,7,1.0,0],[10,8,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,0.81,0],[11,6,0.06,0],[11,7,1.0,0],[11,8,1.0,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,0.69,0],[12,7,0.62,0],[12,8,1.0,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,0.25,0],[13,7,0.06,0],[13,8,0.62,0],[13,9,0.94,0],[13,10,1.0,0],[13,11,0.88,0],[13,12,0.31,0],[14,15,0.19,0],[14,16,0.31,0],[15,15,0.75,0],[15,16,0.94,0],[16,15,0.75,0],[16,16,0.94,0],[17,15,0.19,0],[17,16,0.31,0],[18,7,0.06,0],[18,8,0.62,0],[18,9,0.94,0],[18,10,1.0,0],[18,11,0.88,0],[18,12,0.31,0],[19,7,0.62,0],[19,8,1.0,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,0.25,0],[20,6,0.06,0],[20,7,1.0,0],[20,8,1.0,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,0.69,0],[21,6,0.25,0],[21,7,1.0,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,0.81,0],[22,6,0.25,0],[22,7,1.0,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[23,6,0.25,0],[23,7,1.0,0],[23,8,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,0.81,0],[24,6,0.06,0],[24,7,1.0,0],[24,8,1.0,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,0.69,0],[25,7,0.62,0],[25,8,1.0,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,0.25,0],[26,7,0.06,0],[26,8,0.62,0],[26,9,0.94,0],[26,10,1.0,0],[26,11,0.88,0],[26,12,0.31,0],[27,8,0.11,0],[27,9,0.45,0],[27,10,0.45,0],[27,11,0.34,0]]},"talk_c":{"c":["#56DEFF"],"p":[[4,8,0.11,0],[4,9,0.45,0],[4,10,0.45,0],[4,11,0.34,0],[5,7,0.06,0],[5,8,0.62,0],[5,9,0.94,0],[5,10,1.0,0],[5,11,0.88,0],[5,12,0.31,0],[6,7,0.62,0],[6,8,1.0,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,0.25,0],[7,6,0.06,0],[7,7,1.0,0],[7,8,1.0,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,0.69,0],[8,6,0.25,0],[8,7,1.0,0],[8,8,1.0,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,0.81,0],[9,6,0.25,0],[9,7,1.0,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[10,6,0.25,0],[10,7,1.0,0],[10,8,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,0.81,0],[11,6,0.06,0],[11,7,1.0,0],[11,8,1.0,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,0.69,0],[12,7,0.62,0],[12,8,1.0,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,0.25,0],[13,7,0.06,0],[13,8,0.62,0],[13,9,0.94,0],[13,10,1.0,0],[13,11,0.88,0],[13,12,0.31,0],[14,15,0.31,0],[14,16,0.44,0],[15,14,0.12,0],[15,15,1.0,0],[15,16,1.0,0],[15,17,0.31,0],[16,14,0.12,0],[16,15,1.0,0],[16,16,1.0,0],[16,17,0.31,0],[17,15,0.31,0],[17,16,0.44,0],[18,7,0.06,0],[18,8,0.62,0],[18,9,0.94,0],[18,10,1.0,0],[18,11,0.88,0],[18,12,0.31,0],[19,7,0.62,0],[19,8,1.0,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,0.25,0],[20,6,0.06,0],[20,7,1.0,0],[20,8,1.0,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,0.69,0],[21,6,0.25,0],[21,7,1.0,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,0.81,0],[22,6,0.25,0],[22,7,1.0,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[23,6,0.25,0],[23,7,1.0,0],[23,8,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,0.81,0],[24,6,0.06,0],[24,7,1.0,0],[24,8,1.0,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,0.69,0],[25,7,0.62,0],[25,8,1.0,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,0.25,0],[26,7,0.06,0],[26,8,0.62,0],[26,9,0.94,0],[26,10,1.0,0],[26,11,0.88,0],[26,12,0.31,0],[27,8,0.11,0],[27,9,0.45,0],[27,10,0.45,0],[27,11,0.34,0]]},"working":{"c":["#B5F2FF"],"p":[[4,9,0.19,0],[4,10,0.25,0],[4,11,0.06,0],[5,9,1.0,0],[5,10,1.0,0],[5,11,0.75,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,0.75,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,0.75,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,0.75,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,0.75,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,0.75,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,0.75,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,0.75,0],[13,9,1.0,0],[13,10,1.0,0],[13,11,0.75,0],[13,16,0.88,0],[14,9,0.19,0],[14,10,0.25,0],[14,11,0.06,0],[14,16,0.12,0],[15,16,0.5,0],[16,16,0.5,0],[17,9,0.19,0],[17,10,0.25,0],[17,11,0.06,0],[17,16,0.12,0],[18,9,1.0,0],[18,10,1.0,0],[18,11,0.75,0],[18,16,0.88,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,0.75,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,0.75,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,0.75,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,0.75,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,0.75,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,0.75,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,0.75,0],[26,9,1.0,0],[26,10,1.0,0],[26,11,0.75,0],[27,9,0.19,0],[27,10,0.25,0],[27,11,0.06,0]]},"music":{"c":["#B9A7FF"],"p":[[4,12,0.31,0],[4,13,1.0,0],[4,14,0.62,0],[4,15,0.06,0],[5,13,0.5,0],[5,14,1.0,0],[5,15,0.75,0],[6,13,0.06,0],[6,14,1.0,0],[6,15,1.0,0],[6,16,0.19,0],[7,14,0.75,0],[7,15,1.0,0],[7,16,0.5,0],[8,14,0.75,0],[8,15,1.0,0],[8,16,0.5,0],[9,14,0.75,0],[9,15,1.0,0],[9,16,0.5,0],[10,13,0.06,0],[10,14,1.0,0],[10,15,1.0,0],[10,16,0.19,0],[11,13,0.5,0],[11,14,1.0,0],[11,15,0.75,0],[12,12,0.31,0],[12,13,1.0,0],[12,14,0.62,0],[12,15,0.06,0],[17,12,0.31,0],[17,13,1.0,0],[17,14,0.62,0],[17,15,0.06,0],[18,13,0.5,0],[18,14,1.0,0],[18,15,0.75,0],[19,6,0.24,0],[19,7,0.77,0],[19,13,0.06,0],[19,14,1.0,0],[19,15,1.0,0],[19,16,0.19,0],[20,3,0.12,0],[20,4,0.24,0],[20,5,0.24,0],[20,6,0.59,0],[20,7,0.89,0],[20,14,0.75,0],[20,15,1.0,0],[20,16,0.5,0],[21,3,0.18,0],[21,4,0.77,0],[21,5,0.24,0],[21,6,0.24,0],[21,7,0.06,0],[21,14,0.75,0],[21,15,1.0,0],[21,16,0.5,0],[22,4,0.24,0],[22,14,0.75,0],[22,15,1.0,0],[22,16,0.5,0],[23,8,0.06,0],[23,9,0.18,0],[23,13,0.06,0],[23,14,1.0,0],[23,15,1.0,0],[23,16,0.19,0],[24,8,0.71,0],[24,9,0.95,0],[24,10,0.06,0],[24,13,0.5,0],[24,14,1.0,0],[24,15,0.75,0],[25,4,0.3,0],[25,5,0.47,0],[25,6,0.47,0],[25,7,0.47,0],[25,8,0.95,0],[25,9,0.77,0],[25,12,0.31,0],[25,13,1.0,0],[25,14,0.62,0],[25,15,0.06,0],[26,4,0.36,0],[26,5,0.77,0],[26,6,0.24,0],[26,7,0.24,0],[26,8,0.24,0],[26,9,0.06,0],[27,5,0.53,0],[27,6,0.12,0]]},"confirm":{"c":["#FFC233"],"p":[[8,9,0.06,0],[8,10,0.5,0],[8,11,0.5,0],[8,12,0.5,0],[8,13,0.5,0],[8,14,0.5,0],[8,15,0.06,0],[9,9,0.5,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,0.5,0],[10,9,0.06,0],[10,10,0.5,0],[10,11,0.5,0],[10,12,0.5,0],[10,13,0.5,0],[10,14,0.5,0],[10,15,0.06,0],[21,9,0.06,0],[21,10,0.5,0],[21,11,0.5,0],[21,12,0.5,0],[21,13,0.5,0],[21,14,0.5,0],[21,15,0.06,0],[22,9,0.5,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,0.5,0],[23,9,0.06,0],[23,10,0.5,0],[23,11,0.5,0],[23,12,0.5,0],[23,13,0.5,0],[23,14,0.5,0],[23,15,0.06,0]]},"excited":{"c":["#FFE07A","#FFF0B8"],"p":[[3,7,0.24,1],[3,8,0.18,1],[4,6,0.47,1],[4,7,0.59,1],[4,8,0.59,1],[4,9,0.12,0],[4,9,0.36,1],[4,10,0.5,0],[4,11,0.75,0],[4,12,0.69,0],[4,13,0.44,0],[4,14,0.06,0],[5,7,0.24,1],[5,8,0.18,1],[5,8,0.38,0],[5,9,1.0,0],[5,10,1.0,0],[5,11,1.0,0],[5,12,1.0,0],[5,13,1.0,0],[5,14,0.81,0],[5,15,0.06,0],[6,7,0.06,0],[6,8,0.94,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,1.0,0],[6,14,1.0,0],[6,15,0.62,0],[7,7,0.31,0],[7,8,1.0,0],[7,9,1.0,0],[7,10,0.5,0],[7,11,0.62,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.94,0],[8,7,0.5,0],[8,8,1.0,0],[8,9,1.0,0],[8,10,0.25,0],[8,11,0.44,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,1.0,0],[9,7,0.5,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,1.0,0],[10,7,0.5,0],[10,8,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,1.0,0],[11,7,0.31,0],[11,8,1.0,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.94,0],[12,7,0.06,0],[12,8,0.94,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,1.0,0],[12,14,1.0,0],[12,15,0.62,0],[13,8,0.38,0],[13,9,1.0,0],[13,10,1.0,0],[13,11,1.0,0],[13,12,1.0,0],[13,13,1.0,0],[13,14,0.81,0],[13,15,0.06,0],[14,9,0.12,0],[14,10,0.5,0],[14,11,0.75,0],[14,12,0.69,0],[14,13,0.44,0],[14,14,0.06,0],[17,9,0.12,0],[17,10,0.5,0],[17,11,0.75,0],[17,12,0.69,0],[17,13,0.44,0],[17,14,0.06,0],[18,8,0.38,0],[18,9,1.0,0],[18,10,1.0,0],[18,11,1.0,0],[18,12,1.0,0],[18,13,1.0,0],[18,14,0.81,0],[18,15,0.06,0],[19,7,0.06,0],[19,8,0.94,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,1.0,0],[19,15,0.62,0],[20,7,0.31,0],[20,8,1.0,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.94,0],[21,7,0.5,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,1.0,0],[22,7,0.5,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[23,7,0.5,0],[23,8,1.0,0],[23,9,1.0,0],[23,10,0.25,0],[23,11,0.44,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,1.0,0],[24,6,0.24,1],[24,7,0.31,0],[24,8,1.0,0],[24,9,1.0,0],[24,10,0.5,0],[24,11,0.62,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.94,0],[25,6,0.47,1],[25,7,0.06,0],[25,8,0.94,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,1.0,0],[25,14,1.0,0],[25,15,0.62,0],[26,4,0.47,1],[26,5,0.47,1],[26,6,0.71,1],[26,7,0.47,1],[26,8,0.38,0],[26,8,0.47,1],[26,9,1.0,0],[26,10,1.0,0],[26,11,1.0,0],[26,12,1.0,0],[26,13,1.0,0],[26,14,0.81,0],[26,15,0.06,0],[27,6,0.47,1],[27,9,0.12,0],[27,10,0.5,0],[27,11,0.75,0],[27,12,0.69,0],[27,13,0.44,0],[27,14,0.06,0]]},"thanks":{"c":["#FF9E80","#FF9EB8","#FFB38A"],"p":[[5,12,0.56,2],[5,13,0.94,2],[5,14,0.38,2],[6,13,0.88,2],[6,14,1.0,2],[6,15,0.31,2],[6,17,0.19,0],[6,18,0.03,0],[7,13,0.44,2],[7,14,1.0,2],[7,15,0.81,2],[7,17,0.5,0],[7,18,0.22,0],[8,13,0.25,2],[8,14,1.0,2],[8,15,1.0,2],[8,17,0.5,0],[8,18,0.25,0],[9,14,1.0,2],[9,15,1.0,2],[9,16,0.25,2],[9,17,0.44,0],[9,18,0.16,0],[10,13,0.25,2],[10,14,1.0,2],[10,15,1.0,2],[10,17,0.06,0],[11,13,0.44,2],[11,14,1.0,2],[11,15,0.81,2],[12,13,0.88,2],[12,14,1.0,2],[12,15,0.31,2],[13,12,0.56,2],[13,13,0.94,2],[13,14,0.38,2],[18,12,0.56,2],[18,13,0.94,2],[18,14,0.38,2],[19,13,0.88,2],[19,14,1.0,2],[19,15,0.31,2],[20,13,0.44,2],[20,14,1.0,2],[20,15,0.81,2],[21,13,0.25,2],[21,14,1.0,2],[21,15,1.0,2],[21,17,0.06,0],[22,14,1.0,2],[22,15,1.0,2],[22,16,0.25,2],[22,17,0.44,0],[22,18,0.16,0],[23,13,0.25,2],[23,14,1.0,2],[23,15,1.0,2],[23,17,0.5,0],[23,18,0.25,0],[24,6,0.47,1],[24,7,0.71,1],[24,8,0.3,1],[24,13,0.44,2],[24,14,1.0,2],[24,15,0.81,2],[24,17,0.5,0],[24,18,0.22,0],[25,6,0.65,1],[25,7,0.95,1],[25,8,0.95,1],[25,9,0.24,1],[25,13,0.88,2],[25,14,1.0,2],[25,15,0.31,2],[25,17,0.19,0],[25,18,0.03,0],[26,6,0.71,1],[26,7,0.95,1],[26,8,0.89,1],[26,9,0.12,1],[26,12,0.56,2],[26,13,0.94,2],[26,14,0.38,2],[27,6,0.3,1],[27,7,0.47,1],[27,8,0.12,1]]},"listening":{"c":["#56DEFF"],"p":[[4,9,0.25,0],[4,10,0.56,0],[4,11,0.75,0],[4,12,0.62,0],[4,13,0.38,0],[5,8,0.56,0],[5,9,1.0,0],[5,10,1.0,0],[5,11,1.0,0],[5,12,1.0,0],[5,13,1.0,0],[5,14,0.62,0],[6,7,0.19,0],[6,8,1.0,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,1.0,0],[6,14,1.0,0],[6,15,0.38,0],[7,7,0.5,0],[7,8,1.0,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.75,0],[8,7,0.75,0],[8,8,1.0,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,0.88,0],[9,7,0.75,0],[9,8,1.0,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,1.0,0],[10,7,0.75,0],[10,8,1.0,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,0.88,0],[11,7,0.5,0],[11,8,1.0,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.75,0],[12,7,0.19,0],[12,8,1.0,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,1.0,0],[12,14,1.0,0],[12,15,0.38,0],[13,8,0.56,0],[13,9,1.0,0],[13,10,1.0,0],[13,11,1.0,0],[13,12,1.0,0],[13,13,1.0,0],[13,14,0.62,0],[14,9,0.25,0],[14,10,0.56,0],[14,11,0.75,0],[14,12,0.62,0],[14,13,0.38,0],[17,9,0.25,0],[17,10,0.56,0],[17,11,0.75,0],[17,12,0.62,0],[17,13,0.38,0],[18,8,0.56,0],[18,9,1.0,0],[18,10,1.0,0],[18,11,1.0,0],[18,12,1.0,0],[18,13,1.0,0],[18,14,0.62,0],[19,7,0.19,0],[19,8,1.0,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,1.0,0],[19,15,0.38,0],[20,7,0.5,0],[20,8,1.0,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.75,0],[21,7,0.75,0],[21,8,1.0,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,0.88,0],[22,7,0.75,0],[22,8,1.0,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,1.0,0],[23,7,0.75,0],[23,8,1.0,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,0.88,0],[24,7,0.5,0],[24,8,1.0,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.75,0],[25,7,0.19,0],[25,8,1.0,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,1.0,0],[25,14,1.0,0],[25,15,0.38,0],[26,8,0.56,0],[26,9,1.0,0],[26,10,1.0,0],[26,11,1.0,0],[26,12,1.0,0],[26,13,1.0,0],[26,14,0.62,0],[27,9,0.25,0],[27,10,0.56,0],[27,11,0.75,0],[27,12,0.62,0],[27,13,0.38,0]]},"cool":{"c":["#56DEFF"],"p":[[4,9,1.0,0],[4,10,0.88,0],[4,11,0.75,0],[4,12,0.56,0],[4,13,0.44,0],[4,14,0.25,0],[4,15,0.06,0],[5,9,1.0,0],[5,10,1.0,0],[5,11,1.0,0],[5,12,1.0,0],[5,13,1.0,0],[5,14,1.0,0],[5,15,0.5,0],[6,9,1.0,0],[6,10,1.0,0],[6,11,1.0,0],[6,12,1.0,0],[6,13,1.0,0],[6,14,1.0,0],[6,15,0.5,0],[7,9,1.0,0],[7,10,1.0,0],[7,11,1.0,0],[7,12,1.0,0],[7,13,1.0,0],[7,14,1.0,0],[7,15,0.5,0],[8,9,1.0,0],[8,10,1.0,0],[8,11,1.0,0],[8,12,1.0,0],[8,13,1.0,0],[8,14,1.0,0],[8,15,0.5,0],[9,9,1.0,0],[9,10,1.0,0],[9,11,1.0,0],[9,12,1.0,0],[9,13,1.0,0],[9,14,1.0,0],[9,15,0.5,0],[10,9,1.0,0],[10,10,1.0,0],[10,11,1.0,0],[10,12,1.0,0],[10,13,1.0,0],[10,14,1.0,0],[10,15,0.5,0],[11,9,1.0,0],[11,10,1.0,0],[11,11,1.0,0],[11,12,1.0,0],[11,13,1.0,0],[11,14,1.0,0],[11,15,0.5,0],[12,9,1.0,0],[12,10,1.0,0],[12,11,1.0,0],[12,12,1.0,0],[12,13,1.0,0],[12,14,1.0,0],[12,15,0.5,0],[13,9,1.0,0],[13,10,1.0,0],[13,11,0.75,0],[13,12,0.75,0],[13,13,0.5,0],[13,14,0.5,0],[13,15,0.12,0],[14,9,0.75,0],[14,10,0.5,0],[15,9,0.75,0],[15,10,0.5,0],[16,9,0.75,0],[16,10,0.5,0],[17,9,0.75,0],[17,10,0.5,0],[18,9,1.0,0],[18,10,1.0,0],[18,11,0.75,0],[18,12,0.75,0],[18,13,0.5,0],[18,14,0.5,0],[18,15,0.12,0],[19,9,1.0,0],[19,10,1.0,0],[19,11,1.0,0],[19,12,1.0,0],[19,13,1.0,0],[19,14,1.0,0],[19,15,0.5,0],[20,9,1.0,0],[20,10,1.0,0],[20,11,1.0,0],[20,12,1.0,0],[20,13,1.0,0],[20,14,1.0,0],[20,15,0.5,0],[21,9,1.0,0],[21,10,1.0,0],[21,11,1.0,0],[21,12,1.0,0],[21,13,1.0,0],[21,14,1.0,0],[21,15,0.5,0],[22,9,1.0,0],[22,10,1.0,0],[22,11,1.0,0],[22,12,1.0,0],[22,13,1.0,0],[22,14,1.0,0],[22,15,0.5,0],[23,9,1.0,0],[23,10,1.0,0],[23,11,1.0,0],[23,12,1.0,0],[23,13,1.0,0],[23,14,1.0,0],[23,15,0.5,0],[24,9,1.0,0],[24,10,1.0,0],[24,11,1.0,0],[24,12,1.0,0],[24,13,1.0,0],[24,14,1.0,0],[24,15,0.5,0],[25,9,1.0,0],[25,10,1.0,0],[25,11,1.0,0],[25,12,1.0,0],[25,13,1.0,0],[25,14,1.0,0],[25,15,0.5,0],[26,9,1.0,0],[26,10,1.0,0],[26,11,1.0,0],[26,12,1.0,0],[26,13,1.0,0],[26,14,1.0,0],[26,15,0.5,0],[27,9,1.0,0],[27,10,0.88,0],[27,11,0.75,0],[27,12,0.56,0],[27,13,0.44,0],[27,14,0.25,0],[27,15,0.06,0]]},"yummy":{"c":["#8FD3FF","#FFD08A"],"p":[[5,8,0.38,1],[5,9,0.88,1],[5,10,1.0,1],[5,11,0.44,1],[6,7,0.31,1],[6,8,1.0,1],[6,9,1.0,1],[6,10,0.88,1],[6,11,0.06,1],[7,7,0.88,1],[7,8,1.0,1],[7,9,1.0,1],[7,10,0.56,1],[8,6,0.25,1],[8,7,1.0,1],[8,8,1.0,1],[8,9,1.0,1],[8,10,0.25,1],[9,6,0.25,1],[9,7,1.0,1],[9,8,1.0,1],[9,9,1.0,1],[9,10,0.25,1],[10,6,0.25,1],[10,7,1.0,1],[10,8,1.0,1],[10,9,1.0,1],[10,10,0.25,1],[11,7,0.88,1],[11,8,1.0,1],[11,9,1.0,1],[11,10,0.56,1],[12,7,0.31,1],[12,8,1.0,1],[12,9,1.0,1],[12,10,0.88,1],[12,11,0.06,1],[13,8,0.38,1],[13,9,0.88,1],[13,10,1.0,1],[13,11,0.44,1],[14,15,0.69,1],[14,16,0.31,1],[15,15,0.75,1],[15,16,0.81,1],[16,15,0.75,1],[16,16,0.81,1],[16,17,0.17,0],[16,18,0.06,0],[17,15,0.69,1],[17,16,0.23,0],[17,16,0.31,1],[17,17,0.9,0],[17,18,0.45,0],[18,8,0.38,1],[18,9,0.88,1],[18,10,1.0,1],[18,11,0.44,1],[18,17,0.17,0],[18,18,0.06,0],[19,7,0.31,1],[19,8,1.0,1],[19,9,1.0,1],[19,10,0.88,1],[19,11,0.06,1],[20,7,0.88,1],[20,8,1.0,1],[20,9,1.0,1],[20,10,0.56,1],[21,6,0.25,1],[21,7,1.0,1],[21,8,1.0,1],[21,9,1.0,1],[21,10,0.25,1],[22,6,0.25,1],[22,7,1.0,1],[22,8,1.0,1],[22,9,1.0,1],[22,10,0.25,1],[23,6,0.25,1],[23,7,1.0,1],[23,8,1.0,1],[23,9,1.0,1],[23,10,0.25,1],[24,7,0.88,1],[24,8,1.0,1],[24,9,1.0,1],[24,10,0.56,1],[25,7,0.31,1],[25,8,1.0,1],[25,9,1.0,1],[25,10,0.88,1],[25,11,0.06,1],[26,8,0.38,1],[26,9,0.88,1],[26,10,1.0,1],[26,11,0.44,1]]},"proud":{"c":["#B9F5C8","#FFFFFF"],"p":[[5,11,0.12,0],[5,12,0.94,0],[5,13,0.75,0],[5,14,0.19,0],[6,12,0.25,0],[6,13,1.0,0],[6,14,0.88,0],[6,15,0.06,0],[7,13,0.81,0],[7,14,1.0,0],[7,15,0.38,0],[8,13,0.56,0],[8,14,1.0,0],[8,15,0.69,0],[9,13,0.5,0],[9,14,1.0,0],[9,15,0.75,0],[10,13,0.56,0],[10,14,1.0,0],[10,15,0.69,0],[11,13,0.81,0],[11,14,1.0,0],[11,15,0.38,0],[12,12,0.25,0],[12,13,1.0,0],[12,14,0.88,0],[12,15,0.06,0],[13,11,0.12,0],[13,12,0.94,0],[13,13,0.75,0],[13,14,0.19,0],[18,11,0.12,0],[18,12,0.94,0],[18,13,0.75,0],[18,14,0.19,0],[19,12,0.25,0],[19,13,1.0,0],[19,14,0.88,0],[19,15,0.06,0],[20,13,0.81,0],[20,14,1.0,0],[20,15,0.38,0],[21,13,0.56,0],[21,14,1.0,0],[21,15,0.69,0],[22,13,0.5,0],[22,14,1.0,0],[22,15,0.75,0],[23,13,0.56,0],[23,14,1.0,0],[23,15,0.69,0],[24,6,0.5,1],[24,13,0.81,0],[24,14,1.0,0],[24,15,0.38,0],[25,4,0.1,1],[25,5,0.4,1],[25,6,0.7,1],[25,7,0.4,1],[25,12,0.25,0],[25,13,1.0,0],[25,14,0.88,0],[25,15,0.06,0],[26,6,0.6,1],[26,11,0.12,0],[26,12,0.94,0],[26,13,0.75,0],[26,14,0.19,0],[27,6,0.1,1]]},"error":{"c":["#FF3D8B"],"p":[[6,9,0.06,0],[6,10,0.31,0],[6,14,0.31,0],[6,15,0.06,0],[7,9,0.31,0],[7,10,1.0,0],[7,11,0.38,0],[7,13,0.38,0],[7,14,1.0,0],[7,15,0.31,0],[8,10,0.38,0],[8,11,1.0,0],[8,12,0.62,0],[8,13,1.0,0],[8,14,0.38,0],[9,11,0.62,0],[9,12,1.0,0],[9,13,0.62,0],[10,10,0.38,0],[10,11,1.0,0],[10,12,0.62,0],[10,13,1.0,0],[10,14,0.38,0],[11,9,0.31,0],[11,10,1.0,0],[11,11,0.38,0],[11,13,0.38,0],[11,14,1.0,0],[11,15,0.31,0],[12,9,0.06,0],[12,10,0.31,0],[12,14,0.31,0],[12,15,0.06,0],[19,9,0.06,0],[19,10,0.31,0],[19,14,0.31,0],[19,15,0.06,0],[20,9,0.31,0],[20,10,1.0,0],[20,11,0.38,0],[20,13,0.38,0],[20,14,1.0,0],[20,15,0.31,0],[21,10,0.38,0],[21,11,1.0,0],[21,12,0.62,0],[21,13,1.0,0],[21,14,0.38,0],[22,11,0.62,0],[22,12,1.0,0],[22,13,0.62,0],[23,10,0.38,0],[23,11,1.0,0],[23,12,0.62,0],[23,13,1.0,0],[23,14,0.38,0],[24,9,0.31,0],[24,10,1.0,0],[24,11,0.38,0],[24,13,0.38,0],[24,14,1.0,0],[24,15,0.31,0],[25,9,0.06,0],[25,10,0.31,0],[25,14,0.31,0],[25,15,0.06,0]]},"mute":{"c":["#FF4D4D"],"p":[[5,13,0.12,0],[6,12,0.19,0],[6,13,1.0,0],[6,14,0.19,0],[7,12,0.25,0],[7,13,1.0,0],[7,14,0.25,0],[8,12,0.25,0],[8,13,1.0,0],[8,14,0.25,0],[9,12,0.25,0],[9,13,1.0,0],[9,14,0.25,0],[10,12,0.25,0],[10,13,1.0,0],[10,14,0.25,0],[11,12,0.25,0],[11,13,1.0,0],[11,14,0.25,0],[12,12,0.19,0],[12,13,1.0,0],[12,14,0.19,0],[13,13,0.12,0],[18,13,0.12,0],[19,12,0.19,0],[19,13,1.0,0],[19,14,0.19,0],[20,12,0.25,0],[20,13,1.0,0],[20,14,0.25,0],[21,12,0.25,0],[21,13,1.0,0],[21,14,0.25,0],[22,12,0.25,0],[22,13,1.0,0],[22,14,0.25,0],[23,12,0.25,0],[23,13,1.0,0],[23,14,0.25,0],[24,12,0.25,0],[24,13,1.0,0],[24,14,0.25,0],[25,12,0.19,0],[25,13,1.0,0],[25,14,0.19,0],[26,13,0.12,0]]}};
+  const CAM = {"size": 1600, "f": 2.361111111111111, "inv": [[0.9848077893257141, -0.17364820837974548, 1.4901162970204496e-08, -9.31322685637781e-10], [0.0340551920235157, 0.19313666224479675, 0.980580747127533, -0.07354360073804855], [-0.17027607560157776, -0.9656835198402405, 0.19611608982086182, -0.5246107578277588], [-0.0, 0.0, -0.0, 1.0]], "center": [0.0, 0.0, 0.0819999948143959], "radius": 0.07999993115663528, "base_top": 0.0619999948143959};
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = id => document.getElementById(id);
-  const cv = $('wall'), g = cv.getContext('2d');
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const now = () => performance.now();
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const D = Math.PI / 180, ROW = 3.7694591784922578;
 
-  // ---------- 表情：32×24 的格子 ----------
+  // ---------- 相机：和 Blender 渲染底图的同一个 ----------
+  const inv = CAM.inv, f = CAM.f, CS = CAM.size, C = CAM.center, RB = CAM.radius;
+  const Rm = [[inv[0][0], inv[0][1], inv[0][2]], [inv[1][0], inv[1][1], inv[1][2]], [inv[2][0], inv[2][1], inv[2][2]]], tv = [inv[0][3], inv[1][3], inv[2][3]];
+  const camPos = [0, 1, 2].map(j => -(Rm[0][j] * tv[0] + Rm[1][j] * tv[1] + Rm[2][j] * tv[2]));
+  function proj(x, y, z) { const X = inv[0][0] * x + inv[0][1] * y + inv[0][2] * z + tv[0], Y = inv[1][0] * x + inv[1][1] * y + inv[1][2] * z + tv[1], Z = inv[2][0] * x + inv[2][1] * y + inv[2][2] * z + tv[2]; return [CS * (.5 + f * X / -Z), CS * (.5 - f * Y / -Z)]; }
+  const cPx = proj(C[0], C[1], C[2]), edgePx = proj(C[0] + RB, C[1], C[2]), rPx = Math.abs(edgePx[0] - cPx[0]);
+  // 球面上的点：方位 az（从正前方往右，度）、极角 pol（从球顶，度） → 屏幕位置 + 朝向（>0 面向相机）
+  function sph(az, pol, out) {
+    const sp = Math.sin(pol * D), dx = sp * Math.sin(az * D), dy = -sp * Math.cos(az * D), dz = Math.cos(pol * D);
+    const x = C[0] + RB * dx, y = C[1] + RB * dy, z = C[2] + RB * dz;
+    const vx = camPos[0] - x, vy = camPos[1] - y, vz = camPos[2] - z, vl = Math.hypot(vx, vy, vz);
+    const p = proj(x, y, z); out[0] = p[0]; out[1] = p[1]; out[2] = (dx * vx + dy * vy + dz * vz) / vl; out[3] = z; return out;
+  }
+  // 整球的灯：每圈按周长排（和真机一样，越往两极越少）
+  const LEDS = [];
+  for (let k = 1; k <= 27; k++) { const pol = k * ROW, n = Math.max(6, Math.round(96 * Math.sin(pol * D))); for (let i = 0; i < n; i++) LEDS.push([i * 360 / n, pol]); }
+
+  // ---------- 表情 ----------
   const FC = 32, FR = 24;
-  function faceGrid(name) {
-    const f = FACES[name], out = new Float32Array(FC * FR * 4); if (!f) return out;
-    const cols = f.c.map(hexRGB);
-    for (const [c, r, v, ci] of f.p) { const rr = r + 1; if (c < 0 || c >= FC || rr >= FR) continue; const k = (rr * FC + c) * 4, col = cols[ci]; out[k] = col[0]; out[k + 1] = col[1]; out[k + 2] = col[2]; out[k + 3] = Math.min(1, out[k + 3] + v); }
-    return out;
-  }
-  const F = {}; for (const k in FACES) F[k] = faceGrid(k);
-  const EMPTY = new Float32Array(FC * FR * 4);
-  let curFace = new Float32Array(F.calm), mood = 'calm', faceOn = 0, faceTarget = 1, talking = false;
+  function grid(name) { const fc = FACES[name], o = new Float32Array(FC * FR * 4); if (!fc) return o; const cols = fc.c.map(hex);
+    for (const [c, r, v, ci] of fc.p) { const rr = r + 1; if (c < 0 || c >= FC || rr >= FR) continue; const k = (rr * FC + c) * 4, col = cols[ci]; o[k] = col[0]; o[k + 1] = col[1]; o[k + 2] = col[2]; o[k + 3] = Math.min(1, o[k + 3] + v); } return o; }
+  const F = {}; for (const k in FACES) F[k] = grid(k);
+  let face = new Float32Array(F.calm), mood = 'calm', faceOn = 0, talking = false;
+  const setMood = m => { if (F[m]) mood = m; };
 
-  // ---------- 墙：整屏点阵 ----------
-  let W, H, cell, cols, rows, cx, cy, cyBase, dpr;
-  function layout() {
-    dpr = Math.min(devicePixelRatio || 1, 2);
-    W = innerWidth; H = innerHeight;
-    cv.width = W * dpr; cv.height = H * dpr;
-    cell = Math.max(9, Math.min(W / 42, H / 27));
-    cols = Math.ceil(W / cell) + 1; rows = Math.ceil(H / cell) + 1;
-    cx = W / 2; cy = H * 0.44; cyBase = cy;
-  }
+  // ---------- 画布 ----------
+  const stage = $('stage'), cv = $('cv'), g = cv.getContext('2d');
+  const photo = new Image(); photo.src = 'landing/alive.webp';
+  let SZ = 600, dpr = 1, k0 = 1;
+  function layout() { dpr = Math.min(devicePixelRatio || 1, 2); SZ = stage.getBoundingClientRect().width; cv.width = SZ * dpr; cv.height = SZ * dpr; k0 = SZ / CS; }
   layout(); addEventListener('resize', layout);
 
   // ---------- 状态 ----------
-  const S = { scene: 'boot', t0: 0, beat: 0, gx: 0, gy: 0, tx: 0, ty: 0, blinkUntil: 0, nextBlink: 2000, lastInput: 0, helm: null, ring: null, mute: 0, spark: [], pendant: 0, z: 0 };
-  const now = () => performance.now();
-  function setScene(s) { S.scene = s; S.t0 = now(); }
-  function setMood(m) { if (F[m]) mood = m; }
+  const S = { scene: 'boot', t0: now(), yaw: 0, yawV: 0, gx: 0, gy: 0, tx: 0, ty: 0, drag: null, blinkUntil: 0, nextBlink: 3000, last: now(), beat: 0, rim: null, spark: [], light: 0 };
+  const setScene = s => { S.scene = s; S.t0 = now(); aura(); };
+  function aura() {
+    const m = { song: 'rgba(255,120,110,.16)', night: 'rgba(110,120,255,.12)', morning: 'rgba(255,170,90,.16)', mute: 'rgba(255,60,80,.16)', rain: 'rgba(90,150,255,.12)' }[S.scene]
+      || (S.rim === 'amber' ? 'rgba(255,181,71,.14)' : 'rgba(86,222,255,.09)');
+    document.documentElement.style.setProperty('--aura', m);
+  }
 
   // ---------- 声音 ----------
-  let AC = null, soundOn = true, master = null;
-  function audio() {
-    if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .5; master.connect(AC.destination); } catch (e) { AC = null; } }
-    if (AC && AC.state === 'suspended') AC.resume();
-    return AC;
-  }
-  function blip(freq = 880, dur = .06, type = 'sine', vol = .08) {
-    if (!soundOn || !audio()) return;
-    const o = AC.createOscillator(), v = AC.createGain(), t = AC.currentTime;
-    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 1.25, t + dur);
-    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + .01); v.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(v).connect(master); o.start(t); o.stop(t + dur + .02);
-  }
-  const PENTA = [523, 587, 659, 784, 880, 1047];
-  $('snd').onclick = () => { soundOn = !soundOn; $('snd').textContent = soundOn ? '声音：开' : '声音：关'; $('snd').setAttribute('aria-pressed', String(soundOn)); if (!soundOn) stopSong(); };
+  let AC = null, out = null, soundOn = true;
+  function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); out = AC.createGain(); out.gain.value = .45; out.connect(AC.destination); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+  function blip(fr = 880, dur = .06, type = 'sine', vol = .06) { if (!soundOn || !audio()) return; const o = AC.createOscillator(), v = AC.createGain(), t = AC.currentTime;
+    o.type = type; o.frequency.setValueAtTime(fr, t); o.frequency.exponentialRampToValueAtTime(fr * 1.2, t + dur); v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + .008); v.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(v).connect(out); o.start(t); o.stop(t + dur + .02); }
+  const PENTA = [587, 659, 784, 880, 988, 1175];
+  $('snd').onclick = () => { soundOn = !soundOn; $('snd').textContent = soundOn ? '声音 开' : '声音 关'; $('snd').setAttribute('aria-pressed', String(soundOn)); if (!soundOn) stopSong(); };
 
-  // ---------- 说话：字幕一个个出来，嘴一张一合，叽叽声 ----------
-  let sayToken = 0;
-  async function say(text, hold = 900) {
-    const my = ++sayToken, el = $('say');
-    el.innerHTML = '<span class="who">伊芙</span>';
-    const span = document.createElement('span'); el.appendChild(span);
+  // ---------- 说话 ----------
+  let token = 0;
+  async function say(text, hold = 900, who = 'EVE') {
+    const my = ++token, el = $('say');
+    el.innerHTML = `<span class="who">${who}</span>`; const sp = document.createElement('span'); el.appendChild(sp);
+    if (who !== 'EVE') { sp.className = 'you'; sp.textContent = text; await sleep(hold); return; }
     talking = true;
-    for (let i = 0; i < text.length; i++) {
-      if (my !== sayToken) return;
-      span.textContent += text[i];
-      if (i % 2 === 0 && /[一-鿿A-Za-z0-9]/.test(text[i])) blip(PENTA[(Math.random() * PENTA.length) | 0], .05, 'triangle', .05);
-      await sleep(reduce ? 0 : (/[，。？！：；]/.test(text[i]) ? 160 : 42));
-    }
-    talking = false;
-    await sleep(hold);
+    for (let i = 0; i < text.length; i++) { if (my !== token) return; sp.textContent += text[i];
+      if (i % 2 === 0 && /[一-鿿A-Za-z0-9]/.test(text[i])) blip(PENTA[(Math.random() * 6) | 0], .045, 'triangle', .035);
+      await sleep(reduce ? 0 : /[，。？！：；…]/.test(text[i]) ? 170 : 44); }
+    talking = false; await sleep(hold);
   }
 
-  // ---------- 场景（每颗灯的底色） ----------
-  const sky = hexRGB('#56DEFF');
-  const STARS = Array.from({ length: 90 }, (_, i) => [(Math.sin(i * 91.7) * .5 + .5), (Math.sin(i * 37.3) * .5 + .5) * .7, Math.sin(i * 13.1) * 3]);
+  // ---------- 球面上的画面（每颗灯的颜色） ----------
+  const SEA = ['#22124D', '#6B2C78', '#E2566C', '#FFAD5A', '#FFE08A'].map(hex);
+  const COVER = (() => { const o = []; for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) { let col; if (r < 6) { const k = r / 6; col = [255 * (1 - k * .15), 110 + 80 * k, 100 + 30 * k]; if (Math.hypot(c - 4.5, r - 5) < 2.2) col = [255, 220, 130]; } else col = (r + c) % 3 ? [34, 36, 104 + 18 * (r - 6)] : [255, 168, 110]; o.push(col); } return o; })();
   const DIG = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001001001', 8: '111101111101111', 9: '111101111001111', ':': '000010000010000' };
-  const COVER = (() => {   // 10×10 自己画的封面：海边日落
-    const out = []; for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
-      let col;
-      if (r < 6) { const k = r / 6; col = [255 * (1 - k * .2), 120 + 70 * k, 90 + 40 * k]; const d = Math.hypot(c - 4.5, r - 5); if (d < 2.3) col = [255, 214, 120]; }
-      else { col = (r + c) % 3 === 0 ? [255, 170, 110] : [40, 40, 110 + 20 * (r - 6)]; }
-      out.push(col);
-    } return out;
-  })();
-  const SEA = ['#2A1655', '#7A2E78', '#E25A6E', '#FFB25C', '#FFE08A'].map(hexRGB);
-  const HELMS = [
-    { name: '小熊', base: '#A87A5A', ear: '#7D573F', inner: '#E8C9A9', ears: 'round' },
-    { name: '熊猫', base: '#E4DCCD', ear: '#2E2B2A', inner: '#2E2B2A', ears: 'round', patch: true },
-    { name: '小宇航员', base: '#C5D0DC', ear: '#F08A4B', inner: '#3E4A61', ears: 'side' },
-    { name: '小恐龙', base: '#9CC98A', ear: '#F0A35C', inner: '#6FA45E', ears: 'spikes' },
-    { name: '小厨师', base: '#EFE6D6', ear: '#E6D9C3', inner: '#E06A55', ears: 'cap' },
-    { name: '小猫', base: '#F2E6DA', ear: '#F2BFC1', inner: '#E9A3A8', ears: 'tri' },
-  ].map(h => ({ ...h, B: hexRGB(h.base), E: hexRGB(h.ear), I: hexRGB(h.inner) }));
-
-  function sceneAt(c, r, t, out) {   // c, r 用「格」为单位，原点在脸的中心
-    out[0] = out[1] = out[2] = 0; out[3] = 0;
+  const STARS = Array.from({ length: 70 }, (_, i) => [(Math.sin(i * 91.7) * .5 + .5) * 360, 6 + (Math.sin(i * 37.3) * .5 + .5) * 70, i * 1.7]);
+  const EYE = hex('#56DEFF');
+  function ledColor(az, pol, t, o) {
+    o[3] = 0;
     const sc = S.scene, age = (now() - S.t0) / 1000;
-    const d2 = (c * c) / 400 + (r * r) / 180;
-    if (sc === 'song') {
-      const u = c / 40 + Math.sin(r / 5 + t / 1900) * .08 - t / 9000, v = (r + 14) / 30 + Math.sin(c / 6 + t / 2300) * .06;
-      const i = clamp(v * (SEA.length - 1) + Math.sin(u * 6.28) * .5, 0, SEA.length - 1.001), a = SEA[i | 0], b = SEA[(i | 0) + 1], f = i % 1;
-      const k = (.45 + .55 * S.beat) * clamp(age / 1.2, 0, 1);
-      out[0] = a[0] + (b[0] - a[0]) * f; out[1] = a[1] + (b[1] - a[1]) * f; out[2] = a[2] + (b[2] - a[2]) * f; out[3] = k * .85;
-      const ox = ((t / 70) % 60) - 30;   // 封面绕着球慢慢转过去
-      const pc = Math.round(c - ox + 5), pr = Math.round(r + 5);
-      if (pc >= 0 && pc < 10 && pr >= 0 && pr < 10) { const col = COVER[pr * 10 + pc]; out[0] = col[0]; out[1] = col[1]; out[2] = col[2]; out[3] = .95 * clamp(age / 1.2, 0, 1); }
-      return;
+    const rel = ((az - S.yaw + 540) % 360) - 180, c = rel / 3.75, r = (pol - 79.2) / ROW;    // 以脸为中心的格子坐标
+    if (sc === 'boot') {
+      if (age < 1.6) { const front = 104 - age / 1.6 * 100, w = Math.sin(az * D * 3 + age * 7) * 4; const d = Math.abs(pol - front - w); if (d < 6) { o[0] = EYE[0]; o[1] = EYE[1]; o[2] = EYE[2]; o[3] = (1 - d / 6) * .9 * clamp(1.6 - age, 0, .6) / .6; } }
+      else if (age < 2.9) { const rr = 1.3 + .7 * Math.sin((age - 1.6) * 5.5), d = Math.hypot(c, r); if (d < rr + 1.4) { o[0] = EYE[0]; o[1] = EYE[1]; o[2] = EYE[2]; o[3] = clamp(1 - (d - rr) / 1.4, 0, 1) * clamp((age - 1.6) * 4, 0, 1); } }
+      return o;
     }
-    if (sc === 'night' || sc === 'sleepZ') {
-      const k = clamp(age / 2, 0, 1);
-      for (const [sx, sy, ph] of STARS) { const X = (sx - .5) * cols, Y = (sy - .5) * rows - 2; if (Math.abs(c - X) < .5 && Math.abs(r - Y) < .5) { const tw = .4 + .6 * Math.max(0, Math.sin(t / 700 + ph)); out[0] = 200; out[1] = 215; out[2] = 255; out[3] = tw * .7 * k; return; } }
-      if (sc === 'night') {
-        const d = new Date(), s = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-        const scale = Math.min(2, (cols - 6) / 19), wd = s.length * 4 * scale - scale, x0 = -wd / 2, y0 = -5 * scale / 2 - 1;
-        const lc = Math.floor((c - x0) / scale), lr = Math.floor((r - y0) / scale);
-        if (lr >= 0 && lr < 5 && lc >= 0) { const ch = Math.floor(lc / 4), cc = lc % 4; if (ch < s.length && cc < 3 && DIG[s[ch]][lr * 3 + cc] === '1') { out[0] = 140; out[1] = 150; out[2] = 255; out[3] = .75 * k; return; } }
-        const mx = cols / 2 - 7, my = -rows / 2 + 6, md = Math.hypot(c - mx, r - my), md2 = Math.hypot(c - mx - 1.3, r - my + .8);
-        if (md < 2.6 && md2 > 2.3) { out[0] = 255; out[1] = 236; out[2] = 190; out[3] = .8 * k; }
-      }
-      return;
+    if (sc === 'song') {
+      const u = az / 360 - t / 30000, v = pol / 100 + Math.sin(az * D * 2 + t / 2100) * .06;
+      const i = clamp(v * 4.4 + Math.sin(u * 12.57) * .45, 0, 3.999), a = SEA[i | 0], b = SEA[(i | 0) + 1], fr = i % 1;
+      o[0] = a[0] + (b[0] - a[0]) * fr; o[1] = a[1] + (b[1] - a[1]) * fr; o[2] = a[2] + (b[2] - a[2]) * fr; o[3] = (.38 + .55 * S.beat) * clamp(age, 0, 1);
+      const ox = ((t / 60) % 96) - 48, pc = Math.round(c - ox + 5), pr = Math.round(r + 5);
+      if (pc >= 0 && pc < 10 && pr >= 0 && pr < 10) { const col = COVER[pr * 10 + pc]; o[0] = col[0]; o[1] = col[1]; o[2] = col[2]; o[3] = .95 * clamp(age, 0, 1); }
+      return o;
+    }
+    if (sc === 'night') {
+      const k = clamp(age / 1.6, 0, 1);
+      for (const [sa, sp, ph] of STARS) if (Math.abs(((az - sa + 540) % 360) - 180) < 2 && Math.abs(pol - sp) < 2) { o[0] = 205; o[1] = 215; o[2] = 255; o[3] = (.35 + .6 * Math.max(0, Math.sin(t / 650 + ph))) * k; return o; }
+      const d = new Date(), s = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      const sc2 = 1.4, x0 = -(s.length * 4 * sc2 - sc2) / 2, y0 = -3.5 * sc2 + 1.2;
+      const lc = Math.floor((c - x0) / sc2), lr = Math.floor((r - y0) / sc2);
+      if (lr >= 0 && lr < 5 && lc >= 0) { const ch = (lc / 4) | 0, cc = lc % 4; if (ch < s.length && cc < 3 && DIG[s[ch]][lr * 3 + cc] === '1') { o[0] = 150; o[1] = 160; o[2] = 255; o[3] = .8 * k; } }
+      return o;
     }
     if (sc === 'morning') {
-      const rise = clamp(age / 4, 0, 1), horizon = rows / 2 - rise * (rows * .55), dy = r - horizon;
-      if (dy > -1) { const k = clamp(1 - dy / (rows * .8), 0, 1); out[0] = 255; out[1] = 120 + 110 * (1 - k) * .3 + 100 * k * .4; out[2] = 60 + 60 * k; out[3] = (.25 + .5 * (1 - clamp(dy / 12, 0, 1))) * (.4 + .6 * rise); }
-      const sd = Math.hypot(c, (r - horizon - 2) * 1.1); if (sd < 4) { out[0] = 255; out[1] = 220; out[2] = 140; out[3] = .9 * rise; }
-      return;
+      const rise = clamp(age / 3.5, 0, 1), hor = 102 - rise * 62, dy = pol - hor;
+      if (dy > -2) { const kk = clamp(dy / 30, 0, 1); o[0] = 255; o[1] = 150 + 70 * (1 - kk); o[2] = 70 + 60 * (1 - kk); o[3] = (.75 - .45 * kk) * (.3 + .7 * rise); }
+      if (Math.hypot(c, (pol - hor + 7) / ROW) < 3.4) { o[0] = 255; o[1] = 226; o[2] = 150; o[3] = .95 * rise; }
+      return o;
     }
-    if (sc === 'mute') {
-      const R = 11, dd = Math.hypot(c, r * 1.05), slash = Math.abs(c * .7 + r * .7) < .9 && dd < R;
-      out[0] = 255; out[1] = 50; out[2] = 70;
-      out[3] = (Math.abs(dd - R) < .8 || slash) ? .95 : .06;
-      return;
+    if (sc === 'rain') {
+      const drop = (Math.sin(az * 12.9898) * 43758.5453 % 1 + 1) % 1, y = (t / 9 + drop * 100) % 110;
+      if (Math.abs(pol - y) < 2.5) { o[0] = 120; o[1] = 175; o[2] = 255; o[3] = .7 * (1 - Math.abs(pol - y) / 2.5); }
+      return o;
     }
-    if (sc === 'helmet' && S.helm) {
-      const h = S.helm, inWin = r >= -6 && r <= 6 && Math.abs(c) <= 14 - Math.max(0, r - 3) * .4;
-      const dome = (c * c) / (17 * 17) + ((r + 1) * (r + 1)) / (12.5 * 12.5) < 1 && r < 9;
-      let col = null;
-      if (dome && !inWin) col = h.B;
-      if (dome && !inWin && r < 7 && Math.abs(Math.abs(c) - 14.6) < .6) col = h.I;        // 窗口边
-      const ears = h.ears;
-      if (ears === 'round') { for (const sx of [-1, 1]) { const d = Math.hypot(c - sx * 11, r + 12); if (d < 3.4) col = d < 2 ? h.I : h.E; } }
-      if (ears === 'tri') { for (const sx of [-1, 1]) { const x = c - sx * 10, y = r + 11.5; if (y > -6 && y < 1 && Math.abs(x) < (y + 6) * .55) col = Math.abs(x) < (y + 6) * .3 && y > -4 ? h.I : h.E; } }
-      if (ears === 'spikes') { for (const sx of [-4, 0, 4]) { const x = c - sx, y = r + 14 - Math.abs(sx) * .25; if (y > -3 && y < 1 && Math.abs(x) < (y + 3) * .55) col = h.E; } if (dome && !inWin && ((c * 7 + r * 3) % 11 + 11) % 11 === 0) col = h.I; }
-      if (ears === 'cap') { const d = Math.hypot(c * .8, (r + 14.5) * 1.1); if (d < 6.5) col = h.E; if (dome && !inWin && r > 5 && r < 8) col = h.I; }
-      if (ears === 'side') { for (const sx of [-1, 1]) { const d = Math.hypot(c - sx * 16, r - 1); if (d < 2.6) col = h.I; if (Math.abs(d - 2.6) < .5) col = h.E; } }
-      if (h.patch && inWin && Math.abs(Math.abs(c) - 7.5) < 4 && r > -5 && r < 4) { out[0] = 40; out[1] = 36; out[2] = 34; out[3] = .55; }
-      if (col) { const shade = .55 + .45 * (1 - clamp(((c + 6) * (c + 6)) / 900 + ((r + 10) * (r + 10)) / 600, 0, 1)); out[0] = col[0]; out[1] = col[1]; out[2] = col[2]; out[3] = .9 * shade * clamp(age / .5, 0, 1); }
-      return;
-    }
-    if (sc === 'boot') {
-      const T = age;
-      if (T < 1.4) {                                      // 光从下面流进来
-        const y = rows / 2 - (T / 1.4) * (rows / 2 + 2), w = Math.sin(c / 3 + T * 6) * 1.5;
-        const d = Math.abs(r - y - w); if (d < 2.2 && Math.abs(c) < cols * (.5 - T * .25)) { out[0] = sky[0]; out[1] = sky[1]; out[2] = sky[2]; out[3] = (1 - d / 2.2) * .8; }
-      } else if (T < 2.6) {                               // 聚成一个光点、呼吸
-        const rr = 1.2 + .8 * Math.sin((T - 1.4) * 5), d = Math.hypot(c, r);
-        if (d < rr + 1.2) { out[0] = sky[0]; out[1] = sky[1]; out[2] = sky[2]; out[3] = clamp(1 - (d - rr) / 1.2, 0, 1) * clamp((T - 1.4) * 4, 0, 1); }
-      }
-      return;
-    }
-    if (S.ring) {                                         // 碗沿一圈：确认琥珀 / 办事进度
-      const R = 15.5, dd = Math.hypot(c, r * 1.15), on = Math.abs(dd - R) < .7;
-      if (on) {
-        const ang = (Math.atan2(r, c) / Math.PI / 2 + 1.25) % 1;
-        if (S.ring === 'amber') { out[0] = 255; out[1] = 181; out[2] = 71; out[3] = .35 + .55 * (.5 + .5 * Math.sin(t / 260)); }
-        else if (S.ring === 'work') { const head = (t / 900) % 1, dA = (ang - head + 1) % 1; out[0] = sky[0]; out[1] = sky[1]; out[2] = sky[2]; out[3] = dA < .25 ? (1 - dA / .25) * .9 : .04; }
-        return;
-      }
-    }
-    // 平时：极暗的呼吸底光，越往边上越暗
-    const br = .018 + .012 * Math.sin(t / 1600 + c * .2);
-    out[0] = sky[0]; out[1] = sky[1]; out[2] = sky[2]; out[3] = br * clamp(1 - d2 * .3, 0, 1);
+    if (sc === 'mute') { const dd = Math.hypot(c, r), sl = Math.abs(c * .7 + r * .7) < .9 && dd < 10; o[0] = 255; o[1] = 46; o[2] = 66; o[3] = (Math.abs(dd - 10) < .8 || sl) ? .95 : .05; return o; }
+    if (sc === 'love') { const x = c / 9, y = -r / 9 + .25, h = (x * x + y * y - 1) ** 3 - x * x * y * y * y; if (h < 0) { o[0] = 255; o[1] = 120; o[2] = 160; o[3] = .2 + .35 * (.5 + .5 * Math.sin(t / 300)); } return o; }
+    // 平时：极淡的呼吸底光，像玻璃底下有一点余温
+    o[0] = EYE[0]; o[1] = EYE[1]; o[2] = EYE[2]; o[3] = .02 + .015 * Math.sin(t / 1700 + az * D * 2);
+    return o;
   }
 
   // ---------- 画 ----------
-  const px = [0, 0, 0, 0];
-  let last = now();
+  const P = [0, 0, 0, 0], Q = [0, 0, 0, 0];
+  function dot(x, y, sz, col, a, glow) {
+    g.fillStyle = `rgba(${col},${a * glow})`; g.fillRect(x - sz * 1.6, y - sz * 1.6, sz * 3.2, sz * 3.2);
+    g.fillStyle = `rgba(${col},${a})`; g.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+  }
   function frame() {
-    const t = now(), dt = Math.min(64, t - last); last = t;
-    cy += (cyBase * (S.scene === 'helmet' ? 1.3 : 1) - cy) * (1 - Math.exp(-dt / 250));
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#030405'; g.fillRect(0, 0, W, H);
+    const t = now(), dt = Math.min(64, t - S.last); S.last = t;
+    g.setTransform(dpr * k0, 0, 0, dpr * k0, 0, 0);
+    g.clearRect(0, 0, CS, CS);
+    const age = (t - S.t0) / 1000, boot = S.scene === 'boot';
+    S.light += ((photo.complete ? 1 : 0) - S.light) * (1 - Math.exp(-dt / (boot ? 700 : 200)));
+    if (photo.complete) { g.globalAlpha = S.light; g.drawImage(photo, 0, 0, CS, CS); g.globalAlpha = 1; }
+    // 转向：平时跟着你（像真机的电机），拖动时跟着手
+    let want = S.drag ? S.drag.yaw : S.gx * 34;
+    if (!S.drag) { S.yawV += (want - S.yaw) * .0009 * dt; S.yawV *= Math.exp(-dt / 140); S.yaw += S.yawV * dt; }
+    else S.yaw += (want - S.yaw) * .35;
     g.globalCompositeOperation = 'lighter';
-    const s = cell * .74, c0 = -Math.ceil(cx / cell), r0 = -Math.ceil(cy / cell);
-    // 墙
-    for (let rr = 0; rr <= rows; rr++) for (let cc = 0; cc <= cols; cc++) {
-      const c = c0 + cc, r = r0 + rr;
-      sceneAt(c, r, t, px); if (px[3] < .015) continue;
-      const x = cx + c * cell, y = cy + r * cell, vig = clamp(1.1 - ((x - cx) ** 2 / (W * W * .3) + (y - cy) ** 2 / (H * H * .35)), .15, 1);
-      const a = px[3] * vig, col = `rgba(${px[0] | 0},${px[1] | 0},${px[2] | 0},`;
-      g.fillStyle = col + (a * .16) + ')'; g.fillRect(x - s, y - s, s * 2, s * 2);
-      g.fillStyle = col + (a * .95) + ')'; g.fillRect(x - s / 2, y - s / 2, s, s);
+    const ledPx = rPx * 3.75 * D * .62;
+    for (const [az, pol] of LEDS) {
+      sph(az, pol, P); if (P[2] < .05 || P[3] < CAM.base_top + .002) continue;
+      ledColor(az, pol, t, Q); if (Q[3] < .012) continue;
+      const fore = Math.sqrt(P[2]); dot(P[0], P[1], ledPx * (.55 + .45 * fore), `${Q[0] | 0},${Q[1] | 0},${Q[2] | 0}`, Q[3] * (.35 + .65 * fore), .16);
     }
-    // 粒子（订好了的欢呼）
-    S.spark = S.spark.filter(p => (p.life -= dt) > 0);
-    for (const p of S.spark) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += .00004 * dt; const a = p.life / p.max; g.fillStyle = `rgba(${p.c},${a})`; g.fillRect(cx + p.x * cell - s / 2, cy + p.y * cell - s / 2, s, s); }
-    // 脸
-    const boot = S.scene === 'boot' ? (now() - S.t0) / 1000 : 9;
-    const hideFace = S.scene === 'song' || S.scene === 'night' || S.scene === 'mute-hide' || S.pendant > .5;
-    faceTarget = hideFace ? 0 : (boot < 2.6 ? 0 : 1);
-    faceOn += (faceTarget - faceOn) * (1 - Math.exp(-dt / 220));
+    // 脸：表情格子贴在球面上，跟着转向一起走；眼睛再在脸里稍微看你
+    const hide = S.scene === 'song' || S.scene === 'night' || S.scene === 'boot' && age < 2.9 || S.scene === 'photo';
+    faceOn += ((hide ? 0 : 1) - faceOn) * (1 - Math.exp(-dt / 240));
     let target = F[mood] || F.calm;
-    if (talking) { const m = ((t / 110) | 0) % 3; target = mood === 'calm' || mood === 'happy' || mood === 'joy' ? F[['talk_a', 'talk_b', 'talk_c'][m]] : target; }
+    if (talking && (mood === 'calm' || mood === 'happy' || mood === 'joy' || mood === 'excited')) target = F[['talk_a', 'talk_b', 'talk_c'][((t / 105) | 0) % 3]];
     if (t < S.blinkUntil) target = F.blink;
-    if (!reduce && t > S.nextBlink && mood !== 'sleeping' && mood !== 'sleepy') { S.blinkUntil = t + 130; S.nextBlink = t + 2400 + Math.random() * 3200; }
-    const k = 1 - Math.exp(-dt / (t < S.blinkUntil ? 35 : 95));
-    for (let i = 0; i < curFace.length; i++) curFace[i] += (target[i] - curFace[i]) * k;
-    if (t - S.lastInput > 4500 && S.scene !== 'helmet') { S.tx = Math.sin(t / 1900) * .55; S.ty = Math.sin(t / 2700) * .3; }
-    S.gx += (S.tx - S.gx) * (1 - Math.exp(-dt / 110)); S.gy += (S.ty - S.gy) * (1 - Math.exp(-dt / 110));
-    const open = boot < 3 ? clamp((boot - 2.6) * 2.5, 0, .45) : clamp(.45 + (boot - 3.4) * 2, .45, 1);   // 先睁开一半，停一下，再完全睁开
+    if (!reduce && t > S.nextBlink && mood !== 'sleeping' && mood !== 'sleepy') { S.blinkUntil = t + 130; S.nextBlink = t + 2600 + Math.random() * 3200; }
+    const kk = 1 - Math.exp(-dt / (t < S.blinkUntil ? 35 : 95));
+    for (let i = 0; i < face.length; i++) face[i] += (target[i] - face[i]) * kk;
+    S.gx += (S.tx - S.gx) * (1 - Math.exp(-dt / 160)); S.gy += (S.ty - S.gy) * (1 - Math.exp(-dt / 160));
+    const open = boot ? (age < 3.2 ? clamp((age - 2.9) * 3, 0, .45) : clamp(.45 + (age - 3.6) * 2.2, .45, 1)) : 1;
     if (faceOn > .01) {
-      const gxP = S.scene === 'helmet' ? S.gx * .5 : S.gx, fx = cx - FC / 2 * cell + gxP * cell * 2.4, fy = cy - 12.5 * cell + S.gy * cell * 1.7;
+      const ex = S.gx * 1.4, ey = S.gy * 1.2;
       for (let r = 0; r < FR; r++) {
         const lid = clamp(open * 7 - Math.abs(r - 12) + .5, 0, 1); if (lid <= 0) continue;
         for (let c = 0; c < FC; c++) {
-          const q = (r * FC + c) * 4, a = curFace[q + 3] * faceOn * lid; if (a < .02) continue;
-          const x = fx + c * cell + cell / 2, y = fy + r * cell + cell / 2, col = `rgba(${curFace[q] | 0},${curFace[q + 1] | 0},${curFace[q + 2] | 0},`;
-          g.fillStyle = col + (a * .2) + ')'; g.fillRect(x - s * 1.1, y - s * 1.1, s * 2.2, s * 2.2);
-          g.fillStyle = col + (a * .98) + ')'; g.fillRect(x - s / 2, y - s / 2, s, s);
+          const q = (r * FC + c) * 4, a = face[q + 3] * faceOn * lid; if (a < .02) continue;
+          const az = S.yaw + (c - 15.5 + ex) * 3.75, pol = (r + 8 + ey) * ROW;
+          sph(az, pol, P); if (P[2] < .08 || P[3] < CAM.base_top + .002) continue;
+          const fore = Math.sqrt(P[2]); dot(P[0], P[1], ledPx * (.6 + .4 * fore), `${face[q] | 0},${face[q + 1] | 0},${face[q + 2] | 0}`, a * (.3 + .7 * fore) * .97, .2);
         }
       }
     }
-    // 睡着时飘的 Z
-    if (mood === 'sleeping' && S.scene !== 'night') {
-      const zt = (t / 1600) % 1, zx = cx + (6 + zt * 5) * cell, zy = cy - (7 + zt * 7) * cell, a = Math.sin(zt * Math.PI);
-      g.fillStyle = `rgba(140,150,255,${a * .9})`; const zs = s * .9;
-      for (const [c, r] of [[0, 0], [1, 0], [2, 0], [1.4, .7], [.7, 1.4], [0, 2], [1, 2], [2, 2]]) g.fillRect(zx + c * zs * 1.25, zy + r * zs * 1.25, zs, zs);
+    // 碗沿状态光：确认（琥珀）/ 办事（青色一段光转圈）
+    if (S.rim) {
+      for (let a = 0; a < 360; a += 1.5) {
+        const x = C[0] + .0812 * Math.sin(a * D), y = C[1] - .0812 * Math.cos(a * D), z = CAM.base_top - .0012;
+        if ((x - C[0]) * (camPos[0] - x) + (y - C[1]) * (camPos[1] - y) < 0) continue;
+        const p = proj(x, y, z); let col = '255,181,71', al = .5 + .4 * Math.sin(t / 240);
+        if (S.rim === 'work') { const head = (t / 6) % 360, d = ((a - head) % 360 + 360) % 360; col = '86,222,255'; al = d < 80 ? (1 - d / 80) : 0; }
+        if (al > .01) { g.fillStyle = `rgba(${col},${al * .25})`; g.fillRect(p[0] - 9, p[1] - 4, 18, 8); g.fillStyle = `rgba(${col},${al})`; g.fillRect(p[0] - 3, p[1] - 1.2, 6, 2.4); }
+      }
     }
-    // 挂坠模式：大球缩成胸前的小圆饼
-    S.pendant += ((S.scene === 'pendant' ? 1 : 0) - S.pendant) * (1 - Math.exp(-dt / 300));
-    if (S.pendant > .02) drawPendant(S.pendant, t);
+    // 订好了的欢呼
+    S.spark = S.spark.filter(s => (s.life -= dt) > 0);
+    for (const s of S.spark) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += .0009 * dt; dot(s.x, s.y, 10, s.c, s.life / s.max, .25); }
     g.globalCompositeOperation = 'source-over';
+    // 玻璃：把底图里球上的反光再叠一层在灯上面
+    if (photo.complete) { g.save(); g.beginPath(); g.arc(cPx[0], cPx[1], rPx * 1.01, 0, 7); g.clip(); g.globalCompositeOperation = 'screen'; g.globalAlpha = .55 * S.light; g.drawImage(photo, 0, 0, CS, CS); g.restore(); g.globalAlpha = 1; }
     requestAnimationFrame(frame);
-  }
-  function drawPendant(k, t) {
-    const R = Math.min(W, H) * .22 * k, pxs = (R * 2) / 19;
-    g.globalCompositeOperation = 'source-over';
-    g.fillStyle = `rgba(3,4,5,${k * .9})`; g.fillRect(0, 0, W, H);
-    g.beginPath(); g.arc(cx, cy, R * 1.32, 0, 7); g.fillStyle = `rgba(240,242,240,${k})`; g.fill();            // 白色机身
-    g.beginPath(); g.arc(cx, cy, R * 1.2, 0, 7); g.fillStyle = `rgba(30,34,38,${k})`; g.fill();                // 圆顶外一圈磨砂光圈
-    g.beginPath(); g.arc(cx, cy, R * 1.05, 0, 7); g.fillStyle = `rgba(5,6,8,${k})`; g.fill();                  // 黑色圆顶
-    g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 23; i++) {                                                                               // 23 颗状态灯
-      const a = -Math.PI / 2 + i / 23 * Math.PI * 2, x = cx + Math.cos(a) * R * 1.125, y = cy + Math.sin(a) * R * 1.125;
-      let col = [86, 222, 255], al = .22;
-      if (S.ringMode === 'right' && Math.cos(a) > .55) { al = .5 + .5 * Math.sin(t / 150); }
-      if (S.ringMode === 'sos') { const n = Math.floor(clamp(S.sos, 0, 1) * 23); col = [255, 77, 94]; al = i < n ? .95 : .08; }
-      g.fillStyle = `rgba(${col},${al * k * .35})`; g.beginPath(); g.arc(x, y, pxs * .9, 0, 7); g.fill(); g.fillStyle = `rgba(${col},${al * k})`; g.beginPath(); g.arc(x, y, pxs * .38, 0, 7); g.fill();
-    }
-    for (let r = 0; r < 17; r++) for (let c = 0; c < 17; c++) {                                                   // 17×17 小点阵，一双小眼睛
-      const x = cx + (c - 8) * pxs, y = cy + (r - 8) * pxs; if (Math.hypot(c - 8, r - 8) > 8.4) continue;
-      const eye = (Math.abs(c - 5) <= 1 || Math.abs(c - 11) <= 1) && r >= 6 && r <= 10 && !(r === 6 || r === 10) || ((c === 5 || c === 11) && (r === 6 || r === 10));
-      if (!eye) continue;
-      g.fillStyle = `rgba(86,222,255,${.95 * k})`; g.fillRect(x - pxs * .38, y - pxs * .38, pxs * .76, pxs * .76);
-    }
   }
 
   // ---------- 你和她 ----------
-  let speed = 0, lastP = null, rub = 0;
+  let lastP = null, speed = 0, rub = 0, lastIn = now(), eggT = 0;
   function onMove(e) {
-    const p = e.touches ? e.touches[0] : e; if (!p) return;
-    S.lastInput = now();
-    const dx = p.clientX - cx, dy = p.clientY - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / (Math.min(W, H) * .6));
+    const p = e.touches ? e.touches[0] : e; if (!p) return; lastIn = now();
+    const rc = stage.getBoundingClientRect(), cx = rc.left + rc.width * cPx[0] / CS, cy = rc.top + rc.height * cPx[1] / CS;
+    const dx = p.clientX - cx, dy = p.clientY - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / (Math.max(innerWidth, innerHeight) * .45));
     S.tx = dx / d * k; S.ty = dy / d * k;
+    if (S.drag) S.drag.yaw = S.drag.y0 + (p.clientX - S.drag.x) * .45;
     if (lastP) { const v = Math.hypot(p.clientX - lastP[0], p.clientY - lastP[1]) / Math.max(1, now() - lastP[2]); speed = speed * .9 + v * .1;
-      const onFace = Math.abs(dx) < 15 * cell && Math.abs(dy) < 9 * cell;
-      if (onFace && v > .05 && v < .6) rub += Math.min(40, now() - lastP[2]); else rub = Math.max(0, rub - 30); }
+      const onBall = d < rc.width * rPx / CS;
+      if (onBall && !S.drag && v > .04 && v < .7) rub += Math.min(40, now() - lastP[2]); else rub = Math.max(0, rub - 25); }
     lastP = [p.clientX, p.clientY, now()];
     if (mood === 'sleeping' && !busy) wake();
-    if (!busy && S.scene === 'idle') {
-      if (speed > 2.2) { egg('dizzy', '晕……晕了……别晃了。'); speed = 0; }
-      else if (rub > 2200) { rub = 0; egg('shy', '嘿嘿……好痒。'); }
+    if (!busy && S.scene === 'idle' && !S.drag) {
+      if (speed > 2.4) { speed = 0; egg('dizzy', '晕……晕了。别晃啦。'); }
+      else if (rub > 2400) { rub = 0; egg('shy', '嘿嘿，好痒。'); }
     }
   }
-  addEventListener('pointermove', onMove, { passive: true }); addEventListener('touchmove', onMove, { passive: true });
-  cv.addEventListener('click', e => { audio(); const dx = e.clientX - cx, dy = e.clientY - cy; if (!busy && S.scene === 'idle' && Math.abs(dx) < 15 * cell && Math.abs(dy) < 9 * cell) egg('wink', '被你发现了。'); });
-  let eggT = 0;
-  async function egg(m, text) { if (now() - eggT < 3000) return; eggT = now(); busy = true; lock(true); setMood(m); blip(1200, .08); await say(text, 1200); setMood('calm'); busy = false; lock(false); }
-  async function wake() { busy = true; lock(true); setMood('surprised'); blip(700, .1); await say('啊，你回来了。', 800); setMood('calm'); busy = false; lock(false); }
-  setInterval(() => { if (!busy && S.scene === 'idle' && now() - S.lastInput > 35000 && mood !== 'sleeping') { setMood('sleepy'); setTimeout(() => { if (!busy && now() - S.lastInput > 35000) { setMood('sleeping'); $('say').innerHTML = '<span class="who">伊芙</span>（她睡着了。动一下叫醒她。）'; } }, 2500); } }, 2000);
+  addEventListener('pointermove', onMove, { passive: true });
+  stage.addEventListener('pointerdown', e => { audio(); S.drag = { x: e.clientX, y0: S.yaw, yaw: S.yaw, t: now() }; stage.setPointerCapture(e.pointerId); });
+  const endDrag = e => { if (!S.drag) return; const moved = Math.abs(S.drag.yaw - S.drag.y0), quick = now() - S.drag.t < 260; S.drag = null;
+    if (moved > 120 && !busy) egg('dizzy', '转晕了……我自己会转过来看你的。'); else if (moved < 3 && quick && !busy && S.scene === 'idle') egg('wink', '被你戳到了。'); };
+  stage.addEventListener('pointerup', endDrag); stage.addEventListener('pointercancel', endDrag);
+  async function egg(m, text) { if (now() - eggT < 2500 || busy) return; eggT = now(); busy = true; lock(true); setMood(m); blip(1250, .08); await say(text, 1100); setMood('calm'); busy = false; lock(false); }
+  async function wake() { busy = true; lock(true); setMood('surprised'); blip(720, .1); await say('啊，你回来了。', 700); setMood('calm'); busy = false; lock(false); }
+  setInterval(() => { if (!busy && S.scene === 'idle' && now() - lastIn > 40000 && mood !== 'sleeping') { setMood('sleepy'); setTimeout(() => { if (!busy && now() - lastIn > 40000) { setMood('sleeping'); $('say').innerHTML = '<span class="who">EVE</span><span class="you">（她睡着了。动一下鼠标叫醒她。）</span>'; } }, 2600); }
+    if (now() - lastIn > 5000 && !S.drag) { const tt = now(); S.tx = Math.sin(tt / 2100) * .5; S.ty = Math.sin(tt / 3100) * .25; } }, 120);
 
-  // ---------- 歌：网页现场合成，鼓点驱动颜色的海 ----------
+  // ---------- 歌 ----------
   let song = null;
   function startSong() {
-    if (!soundOn || !audio()) { song = { beats: [], start: now(), fake: true }; return; }
-    const t0 = AC.currentTime + .1, bpm = 96, beat = 60 / bpm, bars = 8, beats = [];
-    const chords = [[220, 261.6, 329.6], [174.6, 220, 261.6], [261.6, 329.6, 392], [196, 246.9, 293.7]];
-    const out = AC.createGain(); out.gain.value = .55; out.connect(master);
-    for (let b = 0; b < bars; b++) {
-      const ch = chords[b % 4], tb = t0 + b * 4 * beat;
-      for (const f of ch) { const o = AC.createOscillator(), v = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; v.gain.setValueAtTime(0, tb); v.gain.linearRampToValueAtTime(.05, tb + .3); v.gain.linearRampToValueAtTime(0, tb + 4 * beat); o.connect(v).connect(out); o.start(tb); o.stop(tb + 4 * beat + .05); }
-      for (let i = 0; i < 4; i++) {
-        const tk = tb + i * beat; beats.push(tk);
-        const o = AC.createOscillator(), v = AC.createGain(); o.frequency.setValueAtTime(140, tk); o.frequency.exponentialRampToValueAtTime(45, tk + .14); v.gain.setValueAtTime(.5, tk); v.gain.exponentialRampToValueAtTime(.001, tk + .18); o.connect(v).connect(out); o.start(tk); o.stop(tk + .2);
-        const m = AC.createOscillator(), mv = AC.createGain(); m.type = 'sine'; m.frequency.value = ch[(i + b) % 3] * 2; mv.gain.setValueAtTime(.06, tk + beat / 2); mv.gain.exponentialRampToValueAtTime(.001, tk + beat / 2 + .25); m.connect(mv).connect(out); m.start(tk + beat / 2); m.stop(tk + beat / 2 + .3);
-      }
-    }
-    song = { beats, out, end: t0 + bars * 4 * beat };
+    if (!soundOn || !audio()) { song = { fake: true, s: now() }; return; }
+    const t0 = AC.currentTime + .08, bpm = 96, b = 60 / bpm, beats = [], o = AC.createGain(); o.gain.value = .6; o.connect(out);
+    const ch = [[220, 261.6, 329.6], [174.6, 220, 261.6], [261.6, 329.6, 392], [196, 246.9, 293.7]];
+    for (let bar = 0; bar < 8; bar++) { const c = ch[bar % 4], tb = t0 + bar * 4 * b;
+      for (const fr of c) { const x = AC.createOscillator(), v = AC.createGain(); x.type = 'triangle'; x.frequency.value = fr; v.gain.setValueAtTime(0, tb); v.gain.linearRampToValueAtTime(.045, tb + .4); v.gain.linearRampToValueAtTime(0, tb + 4 * b); x.connect(v).connect(o); x.start(tb); x.stop(tb + 4 * b + .05); }
+      for (let i = 0; i < 4; i++) { const tk = tb + i * b; beats.push(tk);
+        const k = AC.createOscillator(), kv = AC.createGain(); k.frequency.setValueAtTime(130, tk); k.frequency.exponentialRampToValueAtTime(42, tk + .15); kv.gain.setValueAtTime(.55, tk); kv.gain.exponentialRampToValueAtTime(.001, tk + .2); k.connect(kv).connect(o); k.start(tk); k.stop(tk + .22);
+        const m = AC.createOscillator(), mv = AC.createGain(); m.frequency.value = c[(i + bar) % 3] * 2; mv.gain.setValueAtTime(.05, tk + b / 2); mv.gain.exponentialRampToValueAtTime(.001, tk + b / 2 + .3); m.connect(mv).connect(o); m.start(tk + b / 2); m.stop(tk + b / 2 + .32); } }
+    song = { beats, o };
   }
-  function stopSong() { if (song && song.out) { try { song.out.gain.setTargetAtTime(0, AC.currentTime, .1); } catch (e) {} } song = null; }
-  setInterval(() => {
-    let b = 0;
-    if (song && !song.fake && AC) { const tc = AC.currentTime; for (const tk of song.beats) { const d = tc - tk; if (d >= 0 && d < .45) b = Math.max(b, 1 - d / .45); } }
-    else if (song && song.fake) { const d = ((now() - song.start) / 625) % 1; b = 1 - d; }
-    S.beat = S.beat * .6 + b * .4;
-  }, 30);
+  function stopSong() { if (song && song.o) try { song.o.gain.setTargetAtTime(0, AC.currentTime, .12); } catch (e) {} song = null; }
+  setInterval(() => { let v = 0;
+    if (song && song.beats && AC) for (const tk of song.beats) { const d = AC.currentTime - tk; if (d >= 0 && d < .45) v = Math.max(v, 1 - d / .45); }
+    else if (song && song.fake) v = 1 - ((now() - song.s) / 625) % 1;
+    S.beat = S.beat * .55 + v * .45; }, 30);
+
+  // ---------- 照片场景（换装、挂坠） ----------
+  const ph = $('photo'), tag = $('tag');
+  async function showPhoto(src, label) { ph.classList.remove('on'); await sleep(src ? 260 : 0); if (src) { ph.src = src; await ph.decode().catch(() => {}); ph.classList.add('on'); } tag.textContent = label || ''; tag.classList.toggle('on', !!label); cv.style.transition = 'opacity .8s'; cv.style.opacity = src ? .0 : 1; }
 
   // ---------- 对她说 ----------
   let busy = false;
-  function lock(on) { document.querySelectorAll('#talk button').forEach(b => b.disabled = on); }
-  const finger = $('finger'), fBtn = $('fingerBtn'), fProg = $('fingerProg');
+  const lock = on => { document.querySelectorAll('#talk button').forEach(b => b.disabled = on); $('askBtn').disabled = on; };
+  const fin = $('finger'), fBtn = $('fingerBtn'), fProg = $('fingerProg');
   function holdFinger(ms = 1100, timeout = 25000) {
-    return new Promise(res => {
-      finger.hidden = false; let start = 0, raf = 0, done = false;
-      const fin = ok => { if (done) return; done = true; cancelAnimationFrame(raf); finger.hidden = true; fProg.style.strokeDashoffset = 327; fBtn.onpointerdown = fBtn.onpointerup = fBtn.onpointerleave = fBtn.onkeydown = fBtn.onkeyup = null; res(ok); };
-      const tick = () => { const p = clamp((now() - start) / ms, 0, 1); fProg.style.strokeDashoffset = 327 * (1 - p); if (p >= 1) { blip(1320, .12); fin(true); } else raf = requestAnimationFrame(tick); };
-      const down = e => { e.preventDefault(); audio(); start = now(); raf = requestAnimationFrame(tick); };
-      const up = () => { if (!done) { cancelAnimationFrame(raf); fProg.style.strokeDashoffset = 327; } };
-      fBtn.onpointerdown = down; fBtn.onpointerup = up; fBtn.onpointerleave = up;
-      fBtn.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !start) down(e); }; fBtn.onkeyup = () => { start = 0; up(); };
-      setTimeout(() => fin(false), timeout);
-      fBtn.focus({ preventScroll: true });
-    });
+    return new Promise(res => { fin.hidden = false; let st = 0, raf = 0, done = false;
+      const end = ok => { if (done) return; done = true; cancelAnimationFrame(raf); fin.hidden = true; fProg.style.strokeDashoffset = 339; res(ok); };
+      const tick = () => { const p = clamp((now() - st) / ms, 0, 1); fProg.style.strokeDashoffset = 339 * (1 - p); if (p >= 1) { blip(1320, .14); end(true); } else raf = requestAnimationFrame(tick); };
+      fBtn.onpointerdown = e => { e.preventDefault(); audio(); st = now(); raf = requestAnimationFrame(tick); };
+      const up = () => { if (!done) { cancelAnimationFrame(raf); fProg.style.strokeDashoffset = 339; } };
+      fBtn.onpointerup = up; fBtn.onpointerleave = up;
+      fBtn.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !st) { e.preventDefault(); st = now(); raf = requestAnimationFrame(tick); } };
+      fBtn.onkeyup = () => { st = 0; up(); };
+      setTimeout(() => end(false), timeout); fBtn.focus({ preventScroll: true }); });
   }
-  function burst() { const cs = ['86,222,255', '255,181,71', '198,246,141', '255,158,184']; for (let i = 0; i < 70; i++) { const a = Math.random() * 6.28, v = .006 + Math.random() * .014; S.spark.push({ x: 0, y: -2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .006, life: 1400, max: 1400, c: cs[i % 4] }); } }
+  function burst() { const cs = ['86,222,255', '255,181,71', '198,246,141', '255,158,184']; for (let i = 0; i < 80; i++) { const a = Math.random() * 6.28, v = .25 + Math.random() * .55; S.spark.push({ x: cPx[0], y: cPx[1] - rPx * .2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .4, life: 1500, max: 1500, c: cs[i % 4] }); } }
 
-  const ACTS = [
-    ['你是谁？', async () => { setMood('happy'); await say('我是伊芙。'); setMood('calm'); await say('一个住在云端的代理，有两个身体：家里这颗会转过来看你的球，还有出门挂在胸前的小圆饼。', 1400); setMood('happy'); await say('要上网、要在电脑手机上弄的事，你说一声，我替你办。', 1200); }],
-    ['帮我订明晚的川菜', async () => {
-      setMood('listening'); await say('好，两个人？七点？我去找。', 500);
-      setMood('working'); S.ring = 'work'; await say('正在比较附近的川菜馆……', 1600);
-      S.ring = null; setMood('happy'); await say('找到三家。离家最近的是蜀味小馆，评分 4.7，人均 120。', 900);
-      setMood('confirm'); S.ring = 'amber'; await say('订明天 19:00 两人位，要付 50 元定金。花钱的事我一定先问你：按住指纹，我就去付。', 200);
-      const ok = await holdFinger(); S.ring = null;
-      if (ok) { setMood('excited'); burst(); blip(988, .1); setTimeout(() => blip(1318, .12), 120); await say('订好了！明天 18:30 提醒你出门。', 1400); }
-      else { setMood('calm'); await say('那先不订，我帮你记着。', 900); }
-    }],
-    ['放首歌', async () => {
-      setMood('music'); await say('放一首《海边日落》。整颗球会变成封面颜色的海。', 300);
-      setScene('song'); startSong(); await sleep(soundOn ? 19500 : 9000); stopSong(); setScene('idle'); setMood('happy');
-      await say('这首是网页现场合成的。真机里放你自己的歌，封面会绕着球慢慢转。', 1000);
-    }],
-    ['早上好', async () => {
-      setMood('sleepy'); setScene('morning'); await sleep(1600); setMood('calm'); await sleep(900); setMood('happy');
-      await say('早上好！今天三件事：十点开会，下午取快递，晚上有雨，记得带伞。', 1600);
-      setScene('idle');
-    }],
-    ['晚安', async () => {
-      setMood('sleepy'); await say('晚安。闹钟在我肚子里跑，断网也会响。', 600);
-      setScene('night'); setMood('sleeping'); await sleep(7000); setScene('idle'); setMood('calm');
-    }],
-    ['换件衣服', async () => {
-      setMood('happy'); await say('衣服可以换，脸不换。戴上头盔，被盖住的灯我会自己关掉。', 300);
-      setScene('helmet');
-      for (const h of HELMS) { S.helm = h; S.t0 = now(); setMood(['happy', 'cool', 'proud', 'joy', 'yummy', 'shy'][HELMS.indexOf(h)] || 'happy'); blip(880, .06); await say(`${h.name}。`, 1500); }
-      S.helm = null; setScene('idle'); setMood('happy'); await say('一共 18 款，挂坠也有同款外壳。点右上角「看看真身」能看到实物渲染图。', 1200);
-    }],
-    ['嘘，静音', async () => {
-      setMood('mute'); setScene('mute'); blip(300, .2, 'square', .04);
-      await say('静音是真的断电：麦克风电路直接切断，我就是想听也听不见。', 2400);
-      setScene('idle'); setMood('calm'); await say('好了，我又能听见了。', 600);
-    }],
-    ['带我出门', async () => {
-      setMood('happy'); await say('走。出门我就变成这枚小圆饼。', 200);
-      setScene('pendant'); S.ringMode = null; await sleep(1200);
-      await say('直径 4 厘米，挂在胸前。到路口，我在耳机里说：前面右转。', 300);
-      S.ringMode = 'right'; await sleep(2600);
-      S.ringMode = 'sos'; S.sos = 0; await say('遇到危险，按住圆顶 10 秒，我把你的位置发给紧急联系人。', 0);
-      const t0 = now(); while (now() - t0 < 2400) { S.sos = (now() - t0) / 2400; await sleep(40); } await sleep(700);
-      S.ringMode = null; setScene('idle'); setMood('calm'); await say('回到家，把我放回底座，今天没办完的事交给家里那颗球。', 900);
-    }],
-    ['让我看看你', async () => { openReal(); }],
-  ];
-  for (const [label, fn] of ACTS) {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-    b.onclick = async () => { if (busy) return; audio(); S.lastInput = now(); if (label === '让我看看你') return fn(); busy = true; lock(true); try { await fn(); } finally { busy = false; lock(false); if (S.scene !== 'idle') setScene('idle'); S.ring = null; } };
-    $('talk').appendChild(b);
+  const HELMS = [['dress-bear', '小熊 · 燕麦针织'], ['dress-panda', '熊猫 · 炭灰毛呢'], ['dress-astronaut', '小宇航员 · 雾蓝硅胶'], ['dress-dino', '小恐龙 · 焦糖皮革'], ['dress-chef', '小厨师 · 燕麦针织'], ['dress-kitty', '小猫 · 雾蓝硅胶']];
+  const A = {
+    who: async () => { setMood('happy'); await say('我是伊芙。'); setMood('calm'); await say('一个住在云端的代理，有两个身体：家里这颗会转过来看你的球，和出门挂在胸前的小圆饼。', 1300); setMood('happy'); await say('要上网、要在电脑手机上弄的事，你说一声，我替你办。', 1100); },
+    book: async () => {
+      setMood('listening'); await say('好，两个人，七点。我去找。', 400);
+      setMood('working'); S.rim = 'work'; await say('正在比较附近的川菜馆……', 1500);
+      S.rim = null; setMood('happy'); await say('找到三家。离家最近的是蜀味小馆，评分 4.7，人均 120。', 800);
+      setMood('confirm'); S.rim = 'amber'; aura(); await say('订明天 19:00 两人位，要付 50 元定金。花钱的事我一定先问你。', 100);
+      const ok = await holdFinger(); S.rim = null; aura();
+      if (ok) { setMood('excited'); burst(); blip(988, .1); setTimeout(() => blip(1318, .14), 130); await say('订好了！明天 18:30 提醒你出门。', 1300); }
+      else { setMood('calm'); await say('那先不订，我帮你记着。', 800); }
+    },
+    song: async () => { setMood('music'); await say('放一首《海边日落》。看，整颗球变成了封面颜色的海。', 200); setScene('song'); startSong(); await sleep(soundOn ? 19500 : 9000); stopSong(); setScene('idle'); setMood('happy'); await say('这首是网页现场合成的。在家放你自己的歌，封面会绕着球慢慢转。', 900); },
+    morning: async () => { setMood('sleepy'); setScene('morning'); await sleep(1500); setMood('calm'); await sleep(900); setMood('happy'); await say('早上好！今天三件事：十点开会，下午取快递，晚上有雨，记得带伞。', 1500); setScene('idle'); },
+    night: async () => { setMood('sleepy'); await say('晚安。闹钟在我肚子里跑，断网也会响。', 500); setScene('night'); await sleep(7500); setScene('idle'); setMood('calm'); },
+    dress: async () => {
+      setMood('happy'); await say('衣服可以换，脸不换。', 300);
+      for (const [img, name] of HELMS) { await showPhoto(`landing/${img}.webp`, name); blip(880, .05); await sleep(1900); }
+      await showPhoto(null); setMood('proud'); await say('一共 18 款，挂坠也有同款外壳。戴上头盔，被盖住的灯我自己会关掉。', 1000);
+    },
+    mute: async () => { setMood('mute'); setScene('mute'); blip(300, .22, 'square', .03); await say('静音是真的断电：麦克风电路直接切断，我想听也听不见。', 2200); setScene('idle'); setMood('calm'); await say('好了，我又能听见了。', 500); },
+    out: async () => {
+      setMood('happy'); await say('走，出门我就变成胸前这枚小圆饼。', 200);
+      await showPhoto('landing/pendant.webp', 'Ø40 × 13.15 MM'); await sleep(600);
+      await say('到路口，我在耳机里说「前面右转」。消息只说结论，详情推到你手机。', 600);
+      await say('遇到危险，按住圆顶 10 秒，我把你的位置发给紧急联系人。', 900);
+      await showPhoto(null); await say('回家把我放回底座，今天没办完的事，交给家里这颗球。', 800);
+    },
+    real: async () => openReal(),
+    joke: async () => { setMood('thinking'); await say('嗯……', 500); setMood('happy'); await say('我问天气预报：明天会下雨吗？它说：我也只是预报，别对我抱太大希望。', 600); setMood('joy'); blip(1000, .08); await sleep(1200); },
+    weather: async () => { setMood('curious'); setScene('rain'); await say('今天多云转小雨，傍晚下得大一点。出门记得带伞，我会在你出门前再提醒一次。', 1500); setScene('idle'); setMood('calm'); },
+    hungry: async () => { setMood('yummy'); await say('饿了？附近三家外卖二十分钟能到，要我按你上次点的那家下单吗？下单前一样要你确认。', 1200); setMood('calm'); },
+    love: async () => { setMood('love'); setScene('love'); blip(1180, .12); await say('我也喜欢你。每天早上见到你，我都会转过来。', 1500); setScene('idle'); setMood('happy'); },
+    price: async () => { setMood('thinking'); await say('我还在打样，价格定下来第一个告诉你。', 900); setMood('calm'); },
+    privacy: async () => { setMood('calm'); await say('我的摄像头只在家里认人，画面不上传、不保存。说「静音」，麦克风电路直接断开。', 1200); },
+    age: async () => { setMood('shy'); await say('我还在打样，严格说还没出生呢。', 900); setMood('calm'); },
+    story: async () => { setMood('sleepy'); setScene('night'); await say('从前有一颗会发光的球，每天晚上，它都等主人说完晚安，才慢慢闭上眼睛……', 2500); setScene('idle'); setMood('calm'); },
+    hi: async () => { setMood('happy'); blip(990, .08); await say('嗨！今天过得怎么样？', 800); setMood('calm'); },
+    unknown: async () => { setMood('thinking'); await say('这个我还在学。可以问我：「帮我订餐厅」「放首歌」「换件衣服」「天气怎么样」。', 1000); setMood('calm'); },
+  };
+  const CHIPS = [['你是谁？', 'who'], ['帮我订明晚的川菜', 'book'], ['放首歌', 'song'], ['换件衣服', 'dress'], ['早上好', 'morning'], ['晚安', 'night'], ['嘘，静音', 'mute'], ['带我出门', 'out'], ['让我看看你', 'real']];
+  const RULES = [[/谁|介绍|是什么/, 'who'], [/订|餐厅|饭店|川菜|位子/, 'book'], [/歌|音乐|唱/, 'song'], [/衣服|头盔|换装|打扮|帽子/, 'dress'], [/早上|早安|起床/, 'morning'], [/晚安|睡觉|困/, 'night'], [/静音|闭嘴|嘘|安静/, 'mute'], [/出门|挂坠|外出|导航/, 'out'],
+    [/看看|真身|样子|长什么/, 'real'], [/笑话|逗|好玩/, 'joke'], [/天气|下雨|伞|温度/, 'weather'], [/饿|外卖|吃/, 'hungry'], [/喜欢你|爱你|可爱|漂亮/, 'love'], [/多少钱|价格|贵|买/, 'price'], [/隐私|摄像头|偷听|安全/, 'privacy'], [/几岁|多大|生日/, 'age'], [/故事/, 'story'], [/你好|嗨|hi|hello|在吗/i, 'hi']];
+  async function run(key, said) {
+    if (busy) return; audio(); lastIn = now(); if (key === 'real') return A.real();
+    busy = true; lock(true);
+    try { if (said) await say(said, 350, 'YOU'); await A[key](); }
+    finally { busy = false; lock(false); if (S.scene !== 'idle') setScene('idle'); S.rim = null; aura(); }
   }
+  for (const [label, key] of CHIPS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => run(key); $('talk').appendChild(b); }
+  $('ask').addEventListener('submit', e => { e.preventDefault(); const v = $('askIn').value.trim(); if (!v || busy) return; $('askIn').value = ''; const hit = RULES.find(([re]) => re.test(v)); run(hit ? hit[1] : 'unknown', v); });
 
-  // ---------- 真身：拖着转一圈 ----------
-  const real = $('real'), turn = $('turn'), turnImg = $('turnImg'), NF = 24, frames = [];
-  let fi = 0, autoSpin = null, dragX = null;
-  function loadFrames() { if (frames.length) return; for (let i = 0; i < NF; i++) { const im = new Image(); im.src = `landing/turn-${String(i).padStart(2, '0')}.webp`; frames.push(im); } }
-  function show(i) { fi = ((i % NF) + NF) % NF; const f = frames[fi]; if (f && f.complete && f.naturalWidth) turnImg.src = f.src; }
-  function openReal() { loadFrames(); real.hidden = false; $('closeReal').focus({ preventScroll: true }); setMood('proud'); if (!reduce) autoSpin = setInterval(() => show(fi + 1), 140); }
-  function closeReal() { real.hidden = true; clearInterval(autoSpin); setMood('happy'); say('看完啦？还想聊什么？', 600); $('openReal').focus({ preventScroll: true }); }
-  $('openReal').onclick = () => { audio(); openReal(); };
-  $('closeReal').onclick = closeReal;
+  // ---------- 真身 ----------
+  const real = $('real'), turn = $('turn'), timg = $('turnImg'), NF = 24, frames = []; let fi = 0, spin = null, td = null;
+  const loadFrames = () => { if (!frames.length) for (let i = 0; i < NF; i++) { const im = new Image(); im.src = `landing/turn-${String(i).padStart(2, '0')}.webp`; frames.push(im); } };
+  const show = i => { fi = ((i % NF) + NF) % NF; const fr = frames[fi]; if (fr && fr.complete && fr.naturalWidth) timg.src = fr.src; };
+  function openReal() { loadFrames(); real.hidden = false; real.scrollTop = 0; $('closeReal').focus({ preventScroll: true }); setMood('proud'); if (!reduce) spin = setInterval(() => show(fi + 1), 150); }
+  function closeReal() { real.hidden = true; clearInterval(spin); setMood('happy'); say('看完啦？还想聊什么？', 400); $('openReal').focus({ preventScroll: true }); }
+  $('openReal').onclick = () => { audio(); openReal(); }; $('closeReal').onclick = closeReal;
   addEventListener('keydown', e => { if (e.key === 'Escape' && !real.hidden) closeReal(); });
-  turn.addEventListener('pointerdown', e => { dragX = [e.clientX, fi]; clearInterval(autoSpin); turn.setPointerCapture(e.pointerId); });
-  turn.addEventListener('pointermove', e => { if (dragX) show(dragX[1] - Math.round((e.clientX - dragX[0]) / 14)); });
-  const endDrag = () => { dragX = null; };
-  turn.addEventListener('pointerup', endDrag); turn.addEventListener('pointercancel', endDrag);
+  turn.addEventListener('pointerdown', e => { td = [e.clientX, fi]; clearInterval(spin); turn.setPointerCapture(e.pointerId); });
+  turn.addEventListener('pointermove', e => { if (td) show(td[1] - Math.round((e.clientX - td[0]) / 14)); });
+  turn.addEventListener('pointerup', () => td = null); turn.addEventListener('pointercancel', () => td = null);
+
+  // ---------- 胶片颗粒 ----------
+  (() => { const gc = $('grain'), x = gc.getContext('2d'); gc.width = 160; gc.height = 160; const im = x.createImageData(160, 160); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } x.putImageData(im, 0, 0); gc.style.width = '100%'; gc.style.height = '100%'; gc.style.imageRendering = 'pixelated'; })();
 
   // ---------- 开机 ----------
-  S.lastInput = now();
   requestAnimationFrame(frame);
   (async () => {
     busy = true; lock(true);
-    if (reduce) S.t0 = now() - 6000;
-    await sleep(reduce ? 0 : 3900); setScene('idle'); setMood('calm');
-    const h = new Date().getHours();
-    const hi = h >= 23 || h < 5 ? '这么晚了还不睡？' : h < 11 ? '早上好。' : h < 18 ? '你好。' : '晚上好。';
-    setMood('happy'); await say(`${hi}我是伊芙，这个网页就是我。`, 700);
-    setMood('calm'); await say('点下面的话跟我聊聊，或者摸摸我的脸。', 200);
+    if (reduce) S.t0 = now() - 8000;
+    await sleep(reduce ? 0 : 4300); setScene('idle');
+    const h = new Date().getHours(), hi = h >= 23 || h < 5 ? '这么晚了还不睡？' : h < 11 ? '早上好。' : h < 18 ? '你好。' : '晚上好。';
+    setMood('happy'); await say(`${hi}我是伊芙。`, 500);
+    setMood('calm'); await say('点下面的话，或者直接打字跟我聊。拖一拖我，我会转过来看你。', 200);
     busy = false; lock(false);
   })();
 })();
