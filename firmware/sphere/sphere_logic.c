@@ -228,10 +228,11 @@ void eve_app_state(eve_t *e, eve_app_t s) {
 
 void eve_talk_level(eve_t *e, uint8_t level) { face_set_talk(&e->globe.face, e->app == EVE_APP_SPEAKING ? level : 0); }
 
-void eve_person(eve_t *e, int present, float az_deg) {
+void eve_person(eve_t *e, int present, float az_deg, float el_deg) {
     if (present && !e->person) wake(e);                     /* 有人走过来：醒 */
     e->person = present;
     e->person_az = az_deg;
+    e->person_el = el_deg;
     if (present) e->last_activity = e->now;
 }
 
@@ -390,10 +391,12 @@ static void look(eve_t *e) {
         return;
     }
     float az = e->person_az;
+    /* 上下：球只能左右转，抬头低头全靠眼睛在球面上挪（往上最多约 13°，见 FACE_GAZE_UP_MAX）。人站着、她在桌上，多半要往上看 */
+    float gy = -(e->person_el + EVE_CAM_ABOVE_EYES_DEG) / EVE_ROW_DEG;
     if (fabsf(az) <= EVE_GAZE_DEG) {                        /* 人在面前：只动眼睛（一格约 3.75°） */
-        face_set_gaze(&e->globe.face, az / 3.75f, 0);
+        face_set_gaze(&e->globe.face, az / 3.75f, gy);
     } else if (!e->turning && e->base_online && !e->muted) {  /* 偏得多：转身面对他，眼睛先瞟过去 */
-        face_set_gaze(&e->globe.face, az > 0 ? FACE_GAZE_MAX : -FACE_GAZE_MAX, 0);
+        face_set_gaze(&e->globe.face, az > 0 ? FACE_GAZE_MAX : -FACE_GAZE_MAX, gy);
         turn_to(e, e->base_angle + az);
     }
     (void)EVE_TURN_MIN_DEG;

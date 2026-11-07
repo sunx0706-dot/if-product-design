@@ -88,22 +88,29 @@ int main(void) {
     assert(link_get_u8(&m, 0) == RIM_BREATHE && link_get_u8(&m, 4) == 25);
 
     /* 3. 有人走过来：醒，眼睛看过去（人在右前方 10°，眼睛往右挪约 2.7 格） */
-    eve_person(&E, 1, 10.0f);
+    eve_person(&E, 1, 10.0f, 0);
     run(600);
     assert(!E.asleep && E.led_front_on && lit() > 50);
     face_pose_t p;
     face_pose(&E.globe.face, &p);
     assert(p.l.cx > FACE_DEFS[FACE_CALM].l.cx + 2.0f);
+    /* 3b. 人站着，脸比摄像头高 10°：眼睛往上看约 3.2 格（球不动，眼睛在球面上抬起来） */
+    eve_person(&E, 1, 10.0f, 10.0f);
+    run(600);
+    face_pose(&E.globe.face, &p);
+    assert(p.l.cy < FACE_DEFS[FACE_CALM].l.cy - 3.0f && p.l.cx > FACE_DEFS[FACE_CALM].l.cx + 2.0f);
+    eve_person(&E, 1, 10.0f, 0);
+    run(600);
 
     /* 4. 人在右边 60°：转身面对他（底座现在在 30°，转到 90°） */
     status(0, 30.0f, 20000);
     drain(MSG_TURN_TO, NULL);
-    eve_person(&E, 1, 60.0f);
+    eve_person(&E, 1, 60.0f, 0);
     run(40);
     assert(drain(MSG_TURN_TO, &m) == 1 && link_get_i16(&m, 0) == 900);
     run(40);
     assert(drain(MSG_TURN_TO, NULL) == 0);                 /* 正在转，不重复发 */
-    eve_person(&E, 0, 0);
+    eve_person(&E, 0, 0, 0);
 
     /* 4b. 摄像头没看到人，有人在左后方叫她（声音从底座坐标 -120° 来；底座现在朝 90°）：
      *     眼睛先往那边瞟（相对伊芙是右后方 150°，眼睛往右看到头），转身过去；转到了眼睛回正 */
@@ -130,11 +137,11 @@ int main(void) {
     face_pose(&E.globe.face, &p);
     assert(fabsf(p.l.cx - FACE_DEFS[FACE_CALM].l.cx) < 0.3f);
     /* 摄像头看得到人：跟着人，不理声音 */
-    eve_person(&E, 1, 0.0f);
+    eve_person(&E, 1, 0.0f, 0);
     eve_voice(&E, 60.0f);
     run(40);
     assert(drain(MSG_TURN_TO, NULL) == 0);
-    eve_person(&E, 0, 0);
+    eve_person(&E, 0, 0, 0);
     status(0, 90.0f, 20000);                              /* 回到原来的角度，后面的测试照旧 */
 
     /* 5. 对话：听 → 想 → 说（大脑说「开心」）；说话时嘴跟着音量动；碗沿跟着变 */
@@ -254,10 +261,10 @@ int main(void) {
         E.chimes = 0;
         /* 专注：认真的脸；人走开一分钟多 → 疑问 */
         hc_focus_start(&E.hc, T, 25, 5, 1);
-        eve_person(&E, 1, 0);
+        eve_person(&E, 1, 0, 0);
         run(EVE_ALERT_FACE_MS + 500);                                  /* 等计时器那下惊讶过去 */
         assert(E.globe.face.current == FACE_FOCUS && E.globe.band == BAND_FOCUS);
-        eve_person(&E, 0, 0);
+        eve_person(&E, 0, 0, 0);
         run(EVE_FOCUS_AWAY_MS + 1000);
         assert(E.globe.face.current == FACE_QUESTION);
         hc_focus_stop(&E.hc);
@@ -308,10 +315,10 @@ int main(void) {
     drain(MSG_RIM, &m);
     assert(link_get_u8(&m, 0) == RIM_OFF);
     eve_app_state(&E, EVE_APP_LISTENING);
-    eve_person(&E, 1, 0);
+    eve_person(&E, 1, 0, 0);
     run(1000);
     assert(E.off && lit() == 0);
-    eve_person(&E, 0, 0);
+    eve_person(&E, 0, 0, 0);
     eve_app_state(&E, EVE_APP_IDLE);
     link_msg_init(&m, MSG_FP_TOUCH, 0);
     from_base(&m);

@@ -31,7 +31,9 @@ extern "C" {
 #define FACE_BLINK_MIN_MS 2500  /* 两次眨眼的最短间隔 */
 #define FACE_BLINK_MAX_MS 6000  /* 两次眨眼的最长间隔 */
 #define FACE_TALK_LIFT 2.2f     /* 说话时眼睛抬高几格，给嘴腾位置 */
-#define FACE_GAZE_MAX 3.0f      /* 看人时眼睛最多挪几格 */
+#define FACE_GAZE_MAX 3.0f      /* 看人时眼睛左右最多挪几格（再偏就让电机转身） */
+#define FACE_GAZE_UP_MAX 3.5f   /* 往上最多挪几格（一格一圈灯约 3.77°，3.5 格约 13°）：球只能左右转，抬头全靠眼睛在球面上往上看 */
+#define FACE_GAZE_DOWN_MAX 2.5f /* 往下最多挪几格 */
 
 typedef struct {
     face_eye_t l, r;
@@ -60,7 +62,7 @@ int face_find(const char *name);                      /* 表情名 → 编号，
 const char *face_name(face_id_t id);
 void face_set(face_engine_t *e, int id);              /* id < 0 时忽略 */
 void face_set_talk(face_engine_t *e, uint8_t level);
-void face_set_gaze(face_engine_t *e, float dx, float dy);   /* 往右 / 往下看多少格（会被限制在 ±FACE_GAZE_MAX） */
+void face_set_gaze(face_engine_t *e, float dx, float dy);   /* 往右 / 往下看多少格（左右限制在 ±FACE_GAZE_MAX，上下在 -FACE_GAZE_UP_MAX…FACE_GAZE_DOWN_MAX） */
 void face_tick(face_engine_t *e, uint32_t dt_ms);
 int face_is_safety(const face_engine_t *e);           /* 现在是不是安全状态（等确认、出错、静音） */
 int face_is_blinking(const face_engine_t *e);

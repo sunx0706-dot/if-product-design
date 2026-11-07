@@ -1,5 +1,6 @@
 /* 在电脑上测试表情引擎：make test。顺便把每个表情画成图片，放在 preview 文件夹。 */
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -190,6 +191,15 @@ int main(void) {
     for (int i = 0; i < 100; i++) face_tick(&e, 10);
     face_pose(&e, &g);
     assert(g.l.cx < FACE_DEFS[FACE_CALM].l.cx - FACE_GAZE_MAX + 0.05f);
+    /* 8b. 上下：往上最多 3.5 格（约 13°），往下最多 2.5 格；球只能左右转，抬头全靠眼睛 */
+    face_set_gaze(&e, 0, -9);
+    for (int i = 0; i < 100; i++) face_tick(&e, 10);
+    face_pose(&e, &g);
+    assert(fabsf(g.l.cy - (FACE_DEFS[FACE_CALM].l.cy - FACE_GAZE_UP_MAX)) < 0.05f && fabsf(g.l.cx - FACE_DEFS[FACE_CALM].l.cx) < 0.05f);
+    face_set_gaze(&e, 0, 9);
+    for (int i = 0; i < 100; i++) face_tick(&e, 10);
+    face_pose(&e, &g);
+    assert(fabsf(g.l.cy - (FACE_DEFS[FACE_CALM].l.cy + FACE_GAZE_DOWN_MAX)) < 0.05f);
 
     /* 9. 亮度和功耗上限 */
     face_init(&e, 1);

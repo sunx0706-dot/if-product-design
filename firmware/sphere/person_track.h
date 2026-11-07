@@ -27,6 +27,7 @@ typedef struct {
     int mirror;                    /* 摄像头装反（画面左右颠倒）时设 1 */
     int present;
     float az;                      /* 人的方向（度），相对摄像头正前方，往右为正 */
+    float el;                      /* 人脸的高低（度），相对摄像头正前方，往上为正（取框顶往下 18% 处，大约是脸） */
     float size;                    /* 框的高度占画面的比例（越大越近） */
     int hits;
     uint32_t first_hit, last_hit;

@@ -73,7 +73,7 @@ private:
         camera_ = new EveVideo(video);
         InitializeHatSensor();
         // 找人：看到人 / 人走了、人在哪个方向 → 伊芙的行为逻辑（醒过来、眼睛跟着看、偏得多就转身）
-        person_ = new PersonDetector(camera_, [this](bool present, float az) { display_->SetPerson(present, az); });
+        person_ = new PersonDetector(camera_, [this](bool present, float az, float el) { display_->SetPerson(present, az, el); });
     }
 
     // 球顶的磁场芯片（TMAG5273A1 或 A2，I2C 地址都是 0x35，和摄像头共用一条 I2C；小板见 hardware/hat-sensor）：

@@ -240,6 +240,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         <button type="button" id="l-left">往左看</button>
         <button type="button" id="l-right">往右看</button>
         <button type="button" id="l-center">看正前方</button>
+        <button type="button" id="l-up">往上看</button>
+        <button type="button" id="l-down">往下看</button>
         <button type="button" id="l-tour" aria-pressed="false">自动轮播</button>
         <button type="button" id="l-back">回到演示</button>
       </div>
@@ -1608,6 +1610,8 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   document.getElementById('l-left').addEventListener('click', () => { startLive(); engine.gazeTo(-3, 0); });
   document.getElementById('l-right').addEventListener('click', () => { startLive(); engine.gazeTo(3, 0); });
   document.getElementById('l-center').addEventListener('click', () => { startLive(); engine.gazeTo(0, 0); });
+  document.getElementById('l-up').addEventListener('click', () => { startLive(); engine.gazeTo(0, -3.5); });     // 球只能左右转：抬头靠眼睛在球面上往上挪（最多约 13°）
+  document.getElementById('l-down').addEventListener('click', () => { startLive(); engine.gazeTo(0, 2.5); });
   document.getElementById('l-tour').addEventListener('click', e => {
     startLive(); tour = !tour; tourNext = 0; e.currentTarget.setAttribute('aria-pressed', tour);
   });
@@ -1680,6 +1684,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     else if (SIM.app === 'speaking') setRim('solid', EYE, 140);
     else setRim('breathe', EYE, 60);
   }
+  const PERSON_EL = 8;                                                          // 模拟：站着的大人，脸比摄像头正前方高约 8°
   function look() {
     const rel = seen();
     if (SIM.asleep || rel === null) {
@@ -1688,8 +1693,9 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
       engine.gazeTo(g, 0);
       return;
     }
-    if (Math.abs(rel) <= GAZE_DEG) engine.gazeTo(rel / CELL_DEG, 0);          // 人在面前：只动眼睛
-    else if (!SIM.turning && !SIM.muted) { engine.gazeTo(rel > 0 ? 3 : -3, 0); turnTo(SIM.ball + rel); }   // 偏得多：眼睛先瞟过去，再转身
+    const gy = -(PERSON_EL + 1.9) / 3.77;                                       // 人站着：脸比摄像头高约 8°，眼睛往上抬（和 sphere_logic.c 的 look 一样）
+    if (Math.abs(rel) <= GAZE_DEG) engine.gazeTo(rel / CELL_DEG, gy);          // 人在面前：只动眼睛
+    else if (!SIM.turning && !SIM.muted) { engine.gazeTo(rel > 0 ? 3 : -3, gy); turnTo(SIM.ball + rel); }   // 偏得多：眼睛先瞟过去，再转身
   }
   function wake() { SIM.asleep = false; }
   function setApp(app, note) {

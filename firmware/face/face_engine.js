@@ -1,7 +1,7 @@
 // 网页预览用的表情引擎：和 face_engine.c 一行一行对应（同样的参数、同样的变形、同样的画法）。
 // 用 node test_face_js.mjs 检查它和 C 版算出来的一模一样。
 (function (root) {
-  const MORPH_MS = 180, BLINK_MS = 170, TALK_LIFT = 2.2, GAZE_MAX = 3.0;
+  const MORPH_MS = 180, BLINK_MS = 170, TALK_LIFT = 2.2, GAZE_MAX = 3.0, GAZE_UP = 3.5, GAZE_DOWN = 2.5;
 
   function create(data) {
     const G = data.grid, SS = data.ss, EYE = data.eye_fields, MOUTH = data.mouth_fields;
@@ -207,7 +207,7 @@
     return {
       state: st, faces, set, tick, render, renderAt, pose,
       talk: lv => { st.talkLevel = lv; },
-      gazeTo: (dx, dy) => { st.gaze = [Math.max(-GAZE_MAX, Math.min(GAZE_MAX, dx)), Math.max(-GAZE_MAX, Math.min(GAZE_MAX, dy))]; },
+      gazeTo: (dx, dy) => { st.gaze = [Math.max(-GAZE_MAX, Math.min(GAZE_MAX, dx)), Math.max(-GAZE_UP, Math.min(GAZE_DOWN, dy))]; },
       blink: () => { if (blinkable() && !st.morphLeft) st.blinkLeft = BLINK_MS; },
     };
   }

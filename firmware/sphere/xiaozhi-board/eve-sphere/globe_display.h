@@ -35,7 +35,7 @@ public:
     void SetBrightness(uint8_t brightness);
     void PowerOff();                              // 关机：放关机动画，放完全黑；碰一下底座指纹区再开机
     void SetPendantFull(bool full);
-    void SetPerson(bool present, float az_deg);   // 摄像头找人的结果
+    void SetPerson(bool present, float az_deg, float el_deg);   // 摄像头找人的结果（左右、上下）
     void WithEve(const std::function<void(eve_t*)>& fn);   // 锁住、直接改伊芙的状态（闹钟、计时器那些用，见 eve_home.cc）
 
 private:

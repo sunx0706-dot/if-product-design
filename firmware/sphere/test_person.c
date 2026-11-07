@@ -74,6 +74,14 @@ int main(void) {
     for (int i = 0; i < 8; i++) pt_update(&t, &b, 1, H, now += 200);
     assert(t.present && fabsf(t.az + 35.0f) < 1.0f);
 
+    /* 上下：人脸在画面上半部 → 往上为正；在下半部 → 负（眼睛据此往上 / 往下看） */
+    pt_init(&t, 70.0f, W, 0);
+    pt_box_t hi = {W / 2 - 30, 0, W / 2 + 30, H / 2, 0.9f}, lo = {W / 2 - 30, H * 0.75f, W / 2 + 30, H, 0.9f};
+    for (int i = 0; i < 8; i++) pt_update(&t, &hi, 1, H, now += 200);
+    assert(t.present && t.el > 15.0f && t.el < 35.0f);
+    for (int i = 0; i < 8; i++) pt_update(&t, &lo, 1, H, now += 200);
+    assert(t.el < -5.0f);
+
     printf("摄像头找人：全部通过\n");
     return 0;
 }
