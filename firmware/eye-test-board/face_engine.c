@@ -85,7 +85,7 @@ void face_set_talk(face_engine_t *e, uint8_t level) { e->talk_level = level; }
 
 void face_set_gaze(face_engine_t *e, float dx, float dy) {
     e->gaze_x = fmaxf(-FACE_GAZE_MAX, fminf(FACE_GAZE_MAX, dx));
-    e->gaze_y = fmaxf(-FACE_GAZE_MAX, fminf(FACE_GAZE_MAX, dy));
+    e->gaze_y = fmaxf(-FACE_GAZE_UP_MAX, fminf(FACE_GAZE_DOWN_MAX, dy));
 }
 
 static float follow(float v, float target, float dt_ms, float tau_ms) {
