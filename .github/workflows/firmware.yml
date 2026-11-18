@@ -33,6 +33,12 @@ jobs:
             kconfig: CONFIG_BOARD_TYPE_EVE_PENDANT
             config: firmware/pendant/xiaozhi-board/eve-pendant/config.json
     steps:
+      - name: 腾出磁盘空间（GitHub 机器的磁盘快满了，链接最后一步写不进去会报 No space left on device）
+        run: |
+          df -h / || true
+          rm -rf /__t/* || true          # 机器自带的各种语言工具缓存（Python、Go、Node……），编固件用不到，好几 GB
+          df -h / || true
+
       - uses: actions/checkout@v4
 
       - name: 取小智固件
