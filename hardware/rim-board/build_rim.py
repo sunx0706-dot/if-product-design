@@ -27,7 +27,9 @@ _spec.loader.exec_module(base)
 Builder, V, MM = base.Builder, base.V, base.MM
 
 R_IN, R_OUT = 77.0, 81.5          # 环的内外半径（球在这个高度半径约 75.7 mm，留 1.3 mm 间隙）
-TAB_R, TAB_HALF = 84.6, 7.5       # 后面插座的小舌头：外半径、半宽（底座内壁在这里挖一个槽）
+TAB_HALF, TAB_SIDE_Y = 7.5, 81.9  # 后面插座的小舌头：两侧 x = ±7.5，侧边到 y = 81.9 后切角
+TAB_FLAT, TAB_TOP = 5.5, 83.07    # 切角后外沿是一条直边：x = ±5.5、y = 83.07（离圆心最远 83.25；底座外壁在这里是 84.0，外面留 0.75–0.9 mm 壁；底座内壁挖槽）
+J1_Y = 80.65                      # 插座中心：焊盘里端 81.2，刚好在 5V 环线的过孔外面（2026-11 从 81.0 往里挪，舌头才能缩短）
 R_LED, R_MIC = 80.0, 79.3         # 灯珠中心、麦克风中心（麦克风的进声孔在中心外 0.71 mm，正好对着碗沿上的小孔 r = 80 mm）
 # 方向：y 正 = 背面（插座），y 负 = 正面（红灯）
 MIC_ANGLES = (45, 135, 225, 315)
@@ -53,8 +55,7 @@ def edge(B):
     n = 360
     # 外圈从舌头左侧（90° + a0）绕一整圈到舌头右侧（450° − a0），再沿舌头外沿回来
     pts = [polar(R_OUT, 90 + a0 + (360 - 2 * a0) * i / n) for i in range(n + 1)]
-    y_tab = math.sqrt(TAB_R ** 2 - TAB_HALF ** 2)
-    pts += [(TAB_HALF, y_tab), (-TAB_HALF, y_tab)]
+    pts += [(TAB_HALF, TAB_SIDE_Y), (TAB_FLAT, TAB_TOP), (-TAB_FLAT, TAB_TOP), (-TAB_HALF, TAB_SIDE_Y)]
     for p, q in zip(pts, pts[1:] + pts[:1]):
         seg(p, q)
     inner = [polar(R_IN, 360 * i / n) for i in range(n)]
@@ -165,12 +166,12 @@ def route_rest(B):
     for num in map(str, range(1, 11)):
         r, a = pad_polar(B, 'J1', num)
         net = pad_net(B, 'J1', num)
-        if net == 'RIM_LED':                       # 灯的数据：打孔到正面，沿舌头外侧绕到第一颗灯的「数据进」
-            T([(r, a), (83.55, a)], net)
-            via(83.55, a, net, 0.5, 0.3)
+        if net == 'RIM_LED':                       # 灯的数据：往里打孔到空当（GAP_R）上到正面，沿舌头绕到第一颗灯的「数据进」
+            T([(r, a), (GAP_R, a)], net)
+            via(GAP_R, a, net)
             d_r, d_a = pad_polar(B, 'D1', '3')
-            pts = [(82.7, a - (a - 86.0) * i / 30) for i in range(31)]
-            T([(83.55, a)] + pts + [(80.95, 84.75), (d_r, 84.35), (d_r, d_a)], net, pcbnew.F_Cu)
+            pts = [(82.2, a - (a - 86.0) * i / 30) for i in range(1, 31)]
+            T([(GAP_R, a), (82.2, a)] + pts + [(80.95, 84.75), (d_r, 84.35), (d_r, d_a)], net, pcbnew.F_Cu)
             continue
         if net == 'GND':
             T([(r, a), (GAP_R, a)], net, w=0.3)
@@ -257,7 +258,7 @@ def build():
     # 内层 2：同心环线（环太细，自动布线绕不过来，所以这些长线由脚本直接画成圆）
 
     # 背面舌头上的排线插座（立式，排线从下面插，接底座主板 J10）
-    cx, cy = 0.0, 81.0
+    cx, cy = 0.0, J1_Y
     place_on(B, 'Connector_JST', 'JST_SH_BM10B-SRSS-TB_1x10-1MP_P1.00mm_Vertical', 'J1', 'TO BASE', cx, cy, 180,
              {'1': '+5V', '2': 'GND', '3': 'MIC_VDD', '4': 'MUTE_LED', '5': 'M_BCLK', '6': 'M_WS', '7': 'MIC_D0',
               '8': 'MIC_D1', '9': 'RIM_LED', '10': 'GND'}, '', 'SH1.0 10P 立贴', bottom=True)

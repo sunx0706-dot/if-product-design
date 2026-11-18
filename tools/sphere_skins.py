@@ -12,6 +12,7 @@
   python3 tools/sphere_skins.py      → model/sphere_skins/*.stl、renders/skins_sets.png
 """
 import math
+import os
 import pathlib
 import struct
 
@@ -25,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 OUT = ROOT / 'model' / 'sphere_skins'
 FONT = next((str(f) for f in [pathlib.Path('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'), pathlib.Path('/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc')] if f.exists()), '')
-R_SHELL = 80.0          # 球壳外半径（和 tools/blender_template.py 一样：Ø160）
+R_SHELL = float(os.environ.get('BALL_D', '160')) / 2   # 球壳外半径（默认 Ø160；买到的球量好后 BALL_D=实测直径 重出）
 GAP = 0.2               # 发箍内面离球壳
 BAND_T, BAND_W = 2.0, 9.0   # 发箍厚、宽
 BAND_PHI = 44.0         # 发箍从球顶往左右各走多少度

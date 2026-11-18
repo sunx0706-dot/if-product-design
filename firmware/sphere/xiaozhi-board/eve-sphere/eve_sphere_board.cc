@@ -125,6 +125,23 @@ private:
                         display_->PowerOff();
                         return true;
                     });
+        mcp.AddTool("self.fingerprint.enroll",
+                    "录入付款用的指纹。用户说「录指纹」「录入指纹」「加一个指纹」时调用。slot: 编号 1–200，家里每个人用不同编号（不知道就用 1，第二个人用 2）。"
+                    "调用后告诉用户：把手指平放在底座右前方的圆形指纹区，听到提示后抬起，再按一次；录好了会再告诉你",
+                    PropertyList({Property("slot", kPropertyTypeInteger, 1, 1, 200)}),
+                    [this](const PropertyList& p) -> ReturnValue {
+                        int slot = p["slot"].value<int>();
+                        display_->WithEve([slot](eve_t* e) { eve_fp_enroll(e, slot); });
+                        return true;
+                    });
+        mcp.AddTool("self.fingerprint.delete",
+                    "删除指纹。slot: 要删的编号 1–200；0 = 全部删除（只在用户明确说「删掉所有指纹」时用 0）",
+                    PropertyList({Property("slot", kPropertyTypeInteger, 0, 0, 200)}),
+                    [this](const PropertyList& p) -> ReturnValue {
+                        int slot = p["slot"].value<int>();
+                        display_->WithEve([slot](eve_t* e) { eve_fp_delete(e, slot); });
+                        return true;
+                    });
         mcp.AddTool("self.light.ambient",
                     "整个球当氛围灯。on: 开 / 关；color: 颜色，#RRGGBB；style: solid 常亮 / breathe 呼吸 / aurora 极光",
                     PropertyList({Property("on", kPropertyTypeBoolean, true), Property("color", kPropertyTypeString, std::string("#FF9650")),

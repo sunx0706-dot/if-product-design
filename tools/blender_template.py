@@ -654,6 +654,22 @@ def build():
     if back_gap < 0.2:
         report.append('⚠ 槽背面离球不到 2 mm，可减小 POCKET_DEPTH、挂坠尺寸，或调 POCKET_Z / POCKET_TILT')
 
+    # 碗沿板背后的小舌头和排线插座（hardware/rim-board：舌头外沿 y = 83.07 mm、x = ±5.5，切角到 x = ±7.5；
+    # 插座立贴在背面、中心 y = 80.65 mm，排线从下面插）：浅槽在背面加宽放舌头，下面再挖一个放插座和插头的小窝，开口朝里
+    lip_bottom = BASE_H - LIP_DEPTH
+    rim_bottom = lip_bottom - RIM_BOARD_T - 0.02
+    slot_h = lip_bottom - rim_bottom + 0.04                         # 往下多 0.4 mm：舌头背面插座焊盘的焊锡
+    for w, y1 in ((0.56, 8.317), (0.76, 8.200)):                  # 舌头 + 0.1 mm 间隙（两块叠出切角）
+        y0 = RIM_BOARD_R[0]
+        boolean(base, to_object('_舌头槽', box((2 * w, y1 - y0, slot_h), Matrix.Translation((0, (y0 + y1) / 2, lip_bottom - slot_h / 2))), tmp, [], smooth=False))
+    nest_d = 1.0                                                   # 插座（3 mm 高）+ 插头 + 线弯过来要约 10 mm
+    y0, y1 = 7.60, 8.20                                            # 插座本体 y = 78.7–81.7 mm、x = ±6.05，四周留 0.3 mm
+    boolean(base, to_object('_插座窝', box((1.28, y1 - y0, nest_d), Matrix.Translation((0, (y0 + y1) / 2, rim_bottom - nest_d / 2 + 0.001))), tmp, [], smooth=False))
+    skin = min(outer_r(z) - math.hypot(0.56, 8.317) for z in (rim_bottom, lip_bottom)), min(outer_r(rim_bottom - nest_d) - y1, outer_r(rim_bottom) - y1)
+    report.append(f'碗沿板舌头槽 + 插座窝（背面）：外面剩下的壁最薄 {skin[0] * 10:.2f} mm（舌头槽角上）/ {skin[1] * 10:.2f} mm（插座窝）')
+    if min(skin) < 0.05:
+        report.append('⚠ 碗沿板舌头槽 / 插座窝外面的壁不到 0.5 mm')
+
     # 指纹区：底座右前方，付款时按一下（只有付款用指纹，其余确认说一声就行）
     fa = math.radians(-90 + FP_ANGLE)
     radial = Vector((math.cos(fa), math.sin(fa), 0))

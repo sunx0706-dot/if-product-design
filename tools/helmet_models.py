@@ -16,6 +16,7 @@
 """
 import json
 import math
+import os
 import pathlib
 import sys
 
@@ -30,7 +31,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'model' / 'helmets'
 WEB = ROOT / 'static-html' / 'helmets3d'
 
-RI = 80.2                          # 壳的内面（球壳外半径 80 + 0.2）
+# 买到的亚克力球实际直径常常和 160 差 0.5–1 mm：量好以后这样重出（不改别的）：
+#   BALL_D=160.8 python3 tools/helmet_models.py        （BALL_D = 卡尺量的球外径，量 3 个方向取最大）
+#   HELMET_GAP=0.5 ...                                  （头盔内面离球多少，默认 0.2）
+BALL_D = float(os.environ.get('BALL_D', '160'))
+GAP = float(os.environ.get('HELMET_GAP', '0.2'))
+RI = BALL_D / 2 + GAP              # 壳的内面（默认 80 + 0.2）
 T = 2.2                            # 壳厚
 RM = RI + T / 2
 WIN_AZ, WIN_TOP, EDGE = 50.0, 56.5, 97.5

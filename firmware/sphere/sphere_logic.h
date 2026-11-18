@@ -59,6 +59,7 @@ typedef struct {
     uint32_t now, last_activity;
     face_id_t speak_face;             /* 这次说话用的表情（大脑给的） */
     int confirm_pending;              /* 正在等你确认（付款、发消息） */
+    int fp_enrolling;                 /* 正在录指纹（等手指按两次） */
     /* 人 */
     int person;
     float person_az;                  /* 人相对伊芙正前方的方向（度，往右为正） */
@@ -119,6 +120,10 @@ void eve_ambient(eve_t *e, int on, uint8_t r, uint8_t g, uint8_t b, ambient_styl
 void eve_pendant_full(eve_t *e, int full);
 void eve_shutdown(eve_t *e);                         /* 关机（语音说「关机」）：放关机动画，放完全黑 */
 void eve_touch(eve_t *e);                            /* 有人碰了 / 按了：当作有动静 */
+/* 录指纹（说「录入指纹」）：请底座进入录入，手指按两次；slot 1–200，家里每个人一个编号。结果作为事件告诉大脑 */
+void eve_fp_enroll(eve_t *e, int slot);
+/* 删指纹：slot 1–200；0 = 全部删除 */
+void eve_fp_delete(eve_t *e, int slot);
 void eve_rx_byte(eve_t *e, uint8_t b);
 /* 时间的事（闹钟等的设置直接用 e->hc 和 home_clock.h 里的函数） */
 void eve_set_time(eve_t *e, const hc_time_t *wall);

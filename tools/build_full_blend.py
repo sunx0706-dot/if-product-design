@@ -220,7 +220,7 @@ for k, (mname, hexcol, rough, sheen, bump) in enumerate(SLEEVES):
         for i in range(NU + 1):
             az = -180 + 360 * i / NU
             verts.append(ball_xf(r, y, az))
-            sdv.append(sd_open(az, 1e3 if under else s_, r))
+            sdv.append(sd_open(az, SMAX if under else s_, r))   # 开口一直开到底：开口下面也不往里折
     W = NU + 1
     for j in range(len(prof) - 1):
         for i in range(NU):

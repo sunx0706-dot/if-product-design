@@ -278,6 +278,23 @@ void eve_ambient(eve_t *e, int on, uint8_t r, uint8_t g, uint8_t b, ambient_styl
 
 void eve_pendant_full(eve_t *e, int full) { e->pendant_full = full ? 1 : 0; }
 
+void eve_fp_enroll(eve_t *e, int slot) {
+    link_msg_t m;
+    if (slot < 1 || slot > 200) slot = 1;
+    link_msg_init(&m, MSG_FP_ENROLL, e->seq++);
+    link_put_u8(&m, (uint8_t)slot);
+    send(e, &m);
+    e->fp_enrolling = 1;
+    e->last_activity = e->now;
+}
+
+void eve_fp_delete(eve_t *e, int slot) {
+    link_msg_t m;
+    link_msg_init(&m, MSG_FP_DELETE, e->seq++);
+    link_put_u8(&m, slot >= 1 && slot <= 200 ? (uint8_t)slot : 0xFF);
+    send(e, &m);
+}
+
 void eve_touch(eve_t *e) {
     if (e->off) power_on(e);
     else if (e->hc.ringing) hc_stop_ring(&e->hc, e->now);   /* 闹钟在响：碰一下就停 */
@@ -323,6 +340,21 @@ static void on_base(eve_t *e, const link_msg_t *m) {
     case MSG_FP_RESULT:
         e->last_fp_result = link_get_u8(m, 0);
         e->last_fp_id = link_get_u8(m, 1);
+        if (e->fp_enrolling && (e->last_fp_result == FP_ENROLLED || e->last_fp_result == FP_ENROLL_FAIL ||
+                                e->last_fp_result == FP_TIMEOUT || e->last_fp_result == FP_SENSOR_ERROR)) {
+            char buf[EVE_EVENT_LEN];
+            e->fp_enrolling = 0;
+            if (e->last_fp_result == FP_ENROLLED) {
+                e->speak_face = FACE_HAPPY;
+                snprintf(buf, sizeof buf, "【事件：指纹录好了】编号 %d 的指纹录好了，以后付款按一下底座右前方的指纹区就行。简短告诉主人", e->last_fp_id);
+            } else {
+                snprintf(buf, sizeof buf, "【事件：指纹没录上】%s。请主人再说一次「录入指纹」重新录",
+                         e->last_fp_result == FP_TIMEOUT ? "等了太久没按" : e->last_fp_result == FP_SENSOR_ERROR ? "指纹模块没反应" : "两次按的不太一样");
+            }
+            post_event(e, buf);
+        } else if (e->last_fp_result == FP_DELETED) {
+            post_event(e, "【事件：指纹删好了】指纹已经删掉了，简短告诉主人");
+        }
         if (e->confirm_pending && e->last_fp_result == FP_MATCH) {
             e->confirm_pending = 0;
             e->speak_face = FACE_HAPPY;                     /* 确认了：开心一下 */

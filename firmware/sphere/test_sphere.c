@@ -207,6 +207,32 @@ int main(void) {
     run(200);
     assert(!E.confirm_pending && E.globe.face.current == FACE_HAPPY);
 
+    /* 8b. 录指纹：说「录入指纹」→ 底座收到录入（编号 2）；录好了 → 开心 + 告诉大脑；没录上也告诉大脑 */
+    {
+        char ev[EVE_EVENT_LEN];
+        while (eve_pop_event(&E, ev)) {}
+        drain(MSG_FP_ENROLL, NULL);
+        eve_fp_enroll(&E, 2);
+        assert(drain(MSG_FP_ENROLL, &m) == 1 && link_get_u8(&m, 0) == 2 && E.fp_enrolling);
+        link_msg_init(&m, MSG_FP_RESULT, 0);
+        link_put_u8(&m, FP_ENROLLED);
+        link_put_u8(&m, 2);
+        link_put_u16(&m, 0);
+        from_base(&m);
+        assert(!E.fp_enrolling && eve_pop_event(&E, ev) && strstr(ev, "指纹录好了") && strstr(ev, "编号 2"));
+        run(200);
+        assert(E.globe.face.current == FACE_HAPPY);
+        eve_fp_enroll(&E, 3);
+        link_msg_init(&m, MSG_FP_RESULT, 0);
+        link_put_u8(&m, FP_TIMEOUT);
+        link_put_u8(&m, 3);
+        link_put_u16(&m, 0);
+        from_base(&m);
+        assert(!E.fp_enrolling && eve_pop_event(&E, ev) && strstr(ev, "没录上"));
+        eve_fp_delete(&E, 0);
+        assert(drain(MSG_FP_DELETE, &m) == 1 && link_get_u8(&m, 0) == 0xFF);
+    }
+
     /* 9. 氛围灯：整球亮，后面那片灯珠也通电；关掉后后面那片断电 */
     eve_ambient(&E, 1, 255, 150, 80, AMBIENT_BREATHE);
     run(1000);
