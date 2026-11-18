@@ -125,6 +125,9 @@ class Store:
             if 'last_used' not in {r[1] for r in self.db.execute('PRAGMA table_info(app_tokens)')}:
                 self.db.execute('ALTER TABLE app_tokens ADD COLUMN last_used REAL')
                 self.db.commit()
+            if 'person' not in {r[1] for r in self.db.execute('PRAGMA table_info(memories)')}:   # 记忆分人：家人自己的事记在自己名下
+                self.db.execute('ALTER TABLE memories ADD COLUMN person TEXT')
+                self.db.commit()
 
     def _q(self, sql, args=()):
         with self.lock:
@@ -219,16 +222,25 @@ class Store:
         return [dict(r) for r in self._q('SELECT * FROM ledger WHERE user_id=? ORDER BY created DESC LIMIT ?', (uid, limit))]
 
     # ---------- 记忆 ----------
-    def add_memory(self, uid, category, text):
+    def add_memory(self, uid, category, text, person=None):
+        """person：这条是关于哪位家人的（声纹里的名字）；关于主人的 = None"""
         mid = new_id()
-        self._q('INSERT INTO memories VALUES (?,?,?,?,?)', (mid, uid, category, text, time.time()))
+        self._q('INSERT INTO memories (id, user_id, category, text, created, person) VALUES (?,?,?,?,?,?)',
+                (mid, uid, category, text, time.time(), person or None))
         return mid
 
-    def memories(self, uid):
-        return [dict(r) for r in self._q('SELECT * FROM memories WHERE user_id=? ORDER BY created', (uid,))]
+    def memories(self, uid, person=...):
+        """person 不传 = 全部；传名字 = 只要这个人的；传 None = 只要关于主人的"""
+        if person is ...:
+            return [dict(r) for r in self._q('SELECT * FROM memories WHERE user_id=? ORDER BY created', (uid,))]
+        if person is None:
+            return [dict(r) for r in self._q('SELECT * FROM memories WHERE user_id=? AND person IS NULL ORDER BY created', (uid,))]
+        return [dict(r) for r in self._q('SELECT * FROM memories WHERE user_id=? AND person=? ORDER BY created', (uid, person))]
 
-    def delete_memory(self, uid, mid):
-        return self._q('DELETE FROM memories WHERE user_id=? AND id=? RETURNING id', (uid, mid))
+    def delete_memory(self, uid, mid, person=...):
+        if person is ...:
+            return self._q('DELETE FROM memories WHERE user_id=? AND id=? RETURNING id', (uid, mid))
+        return self._q('DELETE FROM memories WHERE user_id=? AND id=? AND person=? RETURNING id', (uid, mid, person))
 
     # ---------- 待确认 ----------
     def add_pending(self, uid, kind, summary, payload):

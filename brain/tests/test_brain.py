@@ -1209,3 +1209,81 @@ def test_cover_order(library, env):
     ss = _music.SubsonicSource('http://nd', 'u', 'p', http=http)
     t = _music.Track('subsonic:5', '晴天', '周杰伦', '叶惠美', 200, 'a9', 'mf-5')
     assert ss.cover(t) == b'\x89PNGfake' and any('getAlbum.view' in c for c in calls)
+
+
+def test_family_memories_names_and_privacy_with_guests(tmp_path):
+    """学 HomeView：认出是谁 → 叫名字、记得他自己的事；家里有客人 → 私事只说个大概；声音差一点像主人、主人手机在家 → 算主人"""
+    from eve import presence, voiceprint
+
+    def emb(data):                                        # 1 = 主人；2 = 主人感冒了（和主人有点像，差一点到门槛）；3 = 妈妈；5 = 客人
+        from eve.voiceprint import read_wav
+        sr, x = read_wav(data)
+        who = round(float(x[0]) * 32768 / 100)
+        v = {1: [1, 0, 0, 0], 2: [0.62, 0.785, 0, 0], 3: [0, 0, 1, 0]}.get(who, [0, 0, 0, 1])
+        return v, len(x) / sr
+
+    settings = Settings(db_path=str(tmp_path / 'p.db'))
+    store = Store(settings.db_path)
+    uid = store.create_user('小林', settings)
+    store.add_ledger(uid, 'topup', 1000, '测试')
+    vp = voiceprint.Voiceprints(store, emb, 0.65)
+    store.add_voiceprint(uid, '小林', 'owner', [1, 0, 0, 0])
+    store.add_voiceprint(uid, '妈妈', 'family', [0, 0, 1, 0])
+
+    # 妈妈说自己的喜好：记在妈妈名下；妈妈只看得到自己的，主人看得到全部
+    assert vp.identify(uid, _wav(3))['speaker_id'] == 'family'
+    out = tools.execute(store, uid, tools.FAMILY, 'remember', {'category': '习惯', 'text': '不吃香菜', 'person': '小林'}, '妈妈')
+    assert '记在妈妈名下' in out
+    store.add_memory(uid, '约定', '周五交房租')
+    from eve.agent import system_prompt
+    fam = system_prompt(store, uid, tools.FAMILY, 'Asia/Shanghai', '妈妈')[1]['text']
+    assert '关于妈妈你记得的事' in fam and '不吃香菜' in fam and '房租' not in fam
+    own = system_prompt(store, uid, tools.OWNER, 'Asia/Shanghai', '小林')[1]['text']
+    assert '〔妈妈〕 不吃香菜' in own and '房租' in own
+    mid = store.memories(uid, None)[0]['id']
+    with pytest.raises(tools.ToolError):
+        tools.execute(store, uid, tools.FAMILY, 'forget', {'memory_id': mid}, '妈妈')   # 家人删不了主人的
+    tools.execute(store, uid, tools.FAMILY, 'calendar_add', {'title': '游泳', 'start': '2026-11-20T18:00', 'end': '2026-11-20T19:00'}, '妈妈')
+    assert store.events(uid, '2026-11-20')[0]['title'] == '妈妈：游泳'
+    # 等确认的事：家人只知道有几件，看不到内容和金额
+    store.add_pending(uid, 'payment', '湖边酒店 468.00 元', {'amount_fen': 46800})
+    fam = system_prompt(store, uid, tools.FAMILY, 'Asia/Shanghai', '妈妈')[1]['text']
+    assert '有 1 件' in fam and '468' not in fam
+
+    # 有客人说话 → 此刻家里有客人：消息只说谁发来的、几条，不标已读
+    store.add_inbox(uid, '微信', '老王', '明天的会改到下午三点')
+    assert vp.identify(uid, _wav(5))['speaker_id'] == ''
+    assert presence.guests_around(store, uid)
+    assert '有客人' in system_prompt(store, uid, tools.OWNER, 'Asia/Shanghai', '小林')[1]['text']
+    out = tools.execute(store, uid, tools.OWNER, 'messages_unread', {})
+    assert '家里有客人' in out and '老王' in out and '三点' not in out
+    assert len(store.inbox(uid)) == 1                                     # 还没读
+    assert '三点' in tools.execute(store, uid, tools.OWNER, 'messages_read_aloud', {})   # 主人说「念吧」
+    store.set_kv(uid, 'guest_heard_at', time.time() - 700)               # 客人走了 10 分钟以上
+    assert not presence.guests_around(store, uid)
+
+    # 主人感冒了声音有点变：手机不在家 → 不认；手机就在家 → 算主人
+    assert vp.identify(uid, _wav(2))['speaker_id'] == ''
+    store.set_kv(uid, 'places', {'家': {'lat': 31.2304, 'lon': 121.4737, 'address': '家'}})
+    store.set_kv(uid, 'location', {'lat': 31.2500, 'lon': 121.4737, 'at': time.time()})   # 2 公里外
+    assert presence.phone_home(store, uid) is False
+    assert vp.identify(uid, _wav(2))['speaker_id'] == ''
+    store.set_kv(uid, 'location', {'lat': 31.2305, 'lon': 121.4738, 'at': time.time()})   # 在家
+    assert presence.phone_home(store, uid) is True
+    assert vp.identify(uid, _wav(2))['speaker_id'] == 'owner'
+    assert vp.identify(uid, _wav(5))['speaker_id'] == ''                  # 完全不像的还是客人
+
+
+def test_glance_next_event_minutes(tmp_path):
+    """球待机走近时显示「下一个日程还有几分钟」：只给分钟数，不给标题"""
+    import datetime
+    from zoneinfo import ZoneInfo
+    store = Store(str(tmp_path / 'g.db'))
+    uid = store.create_user('小林', Settings())
+    tz = ZoneInfo(Settings().timezone)
+    now = datetime.datetime(2026, 11, 20, 9, 0, tzinfo=tz)
+    assert tools.next_event_minutes(store, uid, now) is None
+    store.add_event(uid, '早会', '2026-11-20T08:30', '2026-11-20T09:00')        # 已经过了
+    store.add_event(uid, '看牙', '2026-11-20T09:40', '2026-11-20T10:30')
+    store.add_event(uid, '取快递', '2026-11-20T09:25', '2026-11-20T09:35')
+    assert tools.next_event_minutes(store, uid, now) == 25

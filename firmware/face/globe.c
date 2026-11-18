@@ -85,6 +85,7 @@ void globe_init(globe_t *g, uint32_t seed) {
     g->eyes = 1;
     g->night_dim = 1;
     g->standby = STANDBY_CLOCK;
+    g->next_min = -1;
     build_map();
 }
 
@@ -345,6 +346,8 @@ void globe_set_weather(globe_t *g, weather_t w, int temp_c, int night) {
 }
 
 void globe_set_standby(globe_t *g, standby_style_t st) { g->standby = st; }
+void globe_set_near(globe_t *g, int near) { g->near = near ? 1 : 0; }
+void globe_set_next_event(globe_t *g, int minutes) { g->next_min = minutes < 0 ? -1 : minutes; }
 void globe_set_sunrise(globe_t *g, float progress) { g->sunrise = clampf(progress, 0, 1); }
 
 void globe_set_band(globe_t *g, band_kind_t kind, float left) {
@@ -359,22 +362,27 @@ void globe_set_steps(globe_t *g, int step, int steps) {
     g->step = (uint8_t)(step < 0 ? 0 : step > g->steps ? g->steps : step);
 }
 
-/* 5×7 的数字，每行一个字节，低 5 位，高位在左；后面两个是负号和度 */
-static const uint8_t FONT57[12][7] = {
+/* 5×7 的数字，每行一个字节，低 5 位，高位在左；后面是负号、度、小日历 */
+static const uint8_t FONT57[13][7] = {
     {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}, {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E},
     {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}, {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E},
     {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}, {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},
     {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}, {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08},
     {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}, {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C},
     {0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00}, {0x0C, 0x12, 0x12, 0x0C, 0x00, 0x00, 0x00},
+    {0x0A, 0x1F, 0x11, 0x15, 0x11, 0x1F, 0x00},   /* 12：小日历（下一个日程） */
 };
 
 /* 时钟只能放在灯最密的那几圈（每圈 96 颗、正好对上表情网格的第 8–18 行），放不下上下两行字，
- * 所以气温和时钟在同一个位置轮流：12 秒里 9 秒是时钟，约 3 秒是气温（中间渐变）。天气的样子一直画在球顶上。 */
+ * 所以气温和时钟在同一个位置轮流：12 秒里 9 秒是时钟，约 3 秒是气温（中间渐变）。天气的样子一直画在球顶上。
+ * 学 HomeView 按远近换：没人、人在远处 → 只显示时钟（字更亮、天气更淡，远远一眼看清几点）；
+ * 有人在近处 → 时钟、气温轮流，1 小时 40 分以内有日程再加一段「小日历 + 还有几分钟」。 */
 #define CLOCK_ROW 8                   /* 字的上沿在表情网格第几行（7 行高） */
 #define CLOCK_CYCLE_MS 12000
 #define CLOCK_TEMP_FROM 8800          /* 一轮里从第几毫秒开始换成气温 */
 #define CLOCK_TEMP_TO 11800
+#define CLOCK_NEXT_FROM 7000          /* 有日程要显示时：气温挪到 7.0–9.4 秒，日程 9.4–11.8 秒 */
+#define CLOCK_NEXT_SPLIT 9400
 
 /* 一串字（数字 0–9，10 负号，11 度，-1 冒号）居中摆，(col, row) 这一格是不是笔画 */
 static int text_cell(const int *glyph, int n, int col, int row) {
@@ -391,18 +399,37 @@ static int text_cell(const int *glyph, int n, int col, int row) {
     return 0;
 }
 
-/* 时钟、气温各显示多少（0–1） */
-static void clock_weights(const globe_t *g, float *clock, float *temp) {
+static float window01(float ph, float from, float to) {
+    return clampf((ph - from) / 400.0f, 0, 1) * clampf((to - ph) / 400.0f, 0, 1);
+}
+
+/* 时钟、气温、下一个日程各显示多少（0–1）；远处的样子（near_mix = 0）只有时钟 */
+static void clock_weights(const globe_t *g, float *clock, float *temp, float *next) {
     float ph = (float)(g->t_ms % CLOCK_CYCLE_MS);
-    float tw = g->weather == WEATHER_NONE ? 0
-             : clampf((ph - CLOCK_TEMP_FROM) / 400.0f, 0, 1) * clampf((CLOCK_TEMP_TO - ph) / 400.0f, 0, 1);
-    *temp = tw;
-    *clock = 1 - tw;
+    int has_t = g->weather != WEATHER_NONE, has_n = g->next_min >= 0 && g->next_min <= 99;
+    float tw = 0, nw = 0;
+    if (has_n) {
+        nw = window01(ph, has_t ? CLOCK_NEXT_SPLIT : CLOCK_TEMP_FROM, CLOCK_TEMP_TO);
+        tw = has_t ? window01(ph, CLOCK_NEXT_FROM, CLOCK_NEXT_SPLIT) : 0;
+    } else if (has_t) {
+        tw = window01(ph, CLOCK_TEMP_FROM, CLOCK_TEMP_TO);
+    }
+    *temp = tw * g->near_mix;
+    *next = nw * g->near_mix;
+    *clock = 1 - *temp - *next;
 }
 
 static int clock_cell(const globe_t *g, int col, int row) {
     int d[5] = {g->clock_hh / 10, g->clock_hh % 10, -1, g->clock_mm / 10, g->clock_mm % 10};
     return text_cell(d, 5, col, row);
+}
+
+static int next_cell(const globe_t *g, int col, int row) {
+    int m = g->next_min, glyph[3], n = 0;
+    glyph[n++] = 12;
+    if (m >= 10) glyph[n++] = m / 10;
+    glyph[n++] = m % 10;
+    return text_cell(glyph, n, col, row);
 }
 
 static int temp_cell(const globe_t *g, int col, int row) {
@@ -554,6 +581,7 @@ void globe_tick(globe_t *g, uint32_t dt_ms) {
     g->rest_mix = approach(g->rest_mix, g->rest ? 1.0f : 0.0f, (float)dt_ms / 1200.0f);
     int show_clock = g->rest && g->standby == STANDBY_CLOCK && g->clock_valid && g->night_dim >= 1;
     g->clock_mix = approach(g->clock_mix, show_clock ? 1.0f : 0.0f, (float)dt_ms / 1500.0f);
+    g->near_mix = approach(g->near_mix, g->near ? 1.0f : 0.0f, (float)dt_ms / 800.0f);
     g->band_flash = approach(g->band_flash, 0, (float)dt_ms / 2500.0f);
     face_tick(&g->face, dt_ms);
     g->t_ms += dt_ms;
@@ -825,8 +853,8 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
         for (int i = 0; i < GLOBE_TOTAL * 3; i++) out[i] = 0;
         return;
     }
-    float clock_w, temp_w;
-    clock_weights(g, &clock_w, &temp_w);
+    float clock_w, temp_w, next_w;
+    clock_weights(g, &clock_w, &temp_w, &next_w);
     for (int k = 0; k < GLOBE_TOTAL; k++) {
         const globe_led_info_t *L = &GLOBE_LEDS[k];
         float a[3], b[3], c[3];
@@ -846,11 +874,12 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
         if (g->clock_mix > 0) {
             int col = (int)lroundf(L->gu), row = (int)lroundf(L->gv);
             if (L->front < GLOBE_FACE_HALF_DEG && fabsf(L->gu - col) < 0.3f)
-                clock_px = clock_w * clock_cell(g, col, row) + temp_w * temp_cell(g, col, row);
+                clock_px = clock_w * clock_cell(g, col, row) + temp_w * temp_cell(g, col, row) + next_w * next_cell(g, col, row);
             weather_light(g, L, k, tmp);
             /* 字那一块天气淡一点，数字才清楚 */
             float behind = (fabsf(L->gu - 15.5f) < 15 && L->gv > CLOCK_ROW - 2 && L->gv < CLOCK_ROW + 9 && L->front < GLOBE_FACE_HALF_DEG) ? 0.2f : 1;
-            for (int i = 0; i < 3; i++) extra[i] += tmp[i] * behind * g->clock_mix;
+            float far_dim = 0.5f + 0.5f * g->near_mix;                 /* 远处的样子：天气淡一半，字更显眼 */
+            for (int i = 0; i < 3; i++) extra[i] += tmp[i] * behind * far_dim * g->clock_mix;
         }
         band_light(g, L, tmp);
         for (int i = 0; i < 3; i++) extra[i] = fmaxf(extra[i], tmp[i]);
@@ -866,7 +895,8 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
         if (clock_px > 0) {
             /* 字用眼睛的蓝，晚上更暗 */
             static const float EYE_C[3] = {0x56 / 255.0f, 0xDE / 255.0f, 0xFF / 255.0f};
-            float b = (g->night ? 0.25f : 0.55f) * clock_px * g->clock_mix;
+            float far_k = 1.0f + 0.35f * (1 - g->near_mix);           /* 远处的样子：字亮 35% */
+            float b = (g->night ? 0.25f : 0.55f) * far_k * clock_px * g->clock_mix;
             for (int i = 0; i < 3; i++) extra[i] = fmaxf(extra[i], EYE_C[i] * b);
         }
         if (L->front < GLOBE_FACE_HALF_DEG && g->eyes > 0 && reveal > 0) {

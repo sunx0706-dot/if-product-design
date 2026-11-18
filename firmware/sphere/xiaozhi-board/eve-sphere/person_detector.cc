@@ -44,6 +44,6 @@ void PersonDetector::Loop() {
         uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
         bool changed = pt_update(&track_, boxes, n, kH, now);
         if (changed) ESP_LOGI(TAG, "%s", track_.present ? "看到人了" : "人走了");
-        if (changed || track_.present) on_person_(track_.present, track_.az, track_.el);
+        if (changed || track_.present) on_person_(track_.present, track_.az, track_.el, track_.size);
     }
 }

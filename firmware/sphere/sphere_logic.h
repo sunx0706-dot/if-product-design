@@ -38,6 +38,8 @@ extern "C" {
 #define EVE_EVENT_LEN 256             /* 要告诉大脑的一件事（「【事件：回家】」），硬件那层用小智的 WakeWordInvoke 发出去 */
 #define EVE_HOME_AWAY_MS (10u * 60u * 1000u)   /* 挂坠离开底座超过这么久再放回来，才算「回家」 */
 #define EVE_FOCUS_AWAY_MS 60000       /* 专注时人走开这么久：露出疑问的表情 */
+#define EVE_NEAR_SIZE 0.45f          /* 摄像头里人的框高占画面这么多（约 3 米内）：待机画面换成近处的样子（时钟、气温、日程轮流） */
+#define EVE_WAKE_SIZE 0.75f          /* 再近（约 2 米内，站着的人）才醒过来看你；远处走过不叫醒。两个数要拿实物调 */
 #define EVE_ALERT_FACE_MS 3000        /* 计时器到了：惊讶的表情显示多久 */
 
 /* 小智框架的状态（硬件那层把小智的 DeviceState 换成这个） */
@@ -62,6 +64,9 @@ typedef struct {
     int fp_enrolling;                 /* 正在录指纹（等手指按两次） */
     /* 人 */
     int person;
+    int person_close;                 /* 人走到了 EVE_WAKE_SIZE 那么近 */
+    float person_size;
+    uint32_t next_event_at;           /* 下一个日程几点开始（e->now 的毫秒；0 = 没有） */
     float person_az;                  /* 人相对伊芙正前方的方向（度，往右为正） */
     float person_el;                  /* 人脸相对摄像头正前方的高低（度，往上为正） */
     float voice_az;                   /* 最近一次说话声的方向（底座坐标，度） */
@@ -108,7 +113,8 @@ void eve_init(eve_t *e, uint32_t seed);
 void eve_app_state(eve_t *e, eve_app_t s);
 int eve_emotion(eve_t *e, const char *name);        /* 大脑 / 小智给的表情名 → 用哪个表情；返回表情编号，不认识返回 -1 */
 void eve_talk_level(eve_t *e, uint8_t level);
-void eve_person(eve_t *e, int present, float az_deg, float el_deg);   /* el：人脸比摄像头正前方高多少度（往上为正） */
+void eve_person(eve_t *e, int present, float az_deg, float el_deg, float size);   /* el：人脸比摄像头正前方高多少度（往上为正）；size：框高占画面的比例（越大越近） */
+void eve_next_event(eve_t *e, int minutes);   /* 大脑说下一个日程还有几分钟（-1 = 今天没有了）；球自己往下数 */
 /* 听到有人说话（唤醒词、或在听的时候开口），声音从 az_base_deg 来（底座坐标：0 = 底座正前方，往右为正）。
  * 摄像头已经看到人时不管声音；没看到时：眼睛先看过去，偏得多就转身朝那边。 */
 void eve_voice(eve_t *e, float az_base_deg);

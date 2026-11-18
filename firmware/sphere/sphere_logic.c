@@ -228,12 +228,16 @@ void eve_app_state(eve_t *e, eve_app_t s) {
 
 void eve_talk_level(eve_t *e, uint8_t level) { face_set_talk(&e->globe.face, e->app == EVE_APP_SPEAKING ? level : 0); }
 
-void eve_person(eve_t *e, int present, float az_deg, float el_deg) {
-    if (present && !e->person) wake(e);                     /* 有人走过来：醒 */
+void eve_person(eve_t *e, int present, float az_deg, float el_deg, float size) {
+    int close = present && size >= (e->person_close ? EVE_WAKE_SIZE - 0.1f : EVE_WAKE_SIZE);   /* 留一点回差，不在门槛上来回跳 */
+    if (close && !e->person_close) wake(e);                 /* 有人走到跟前：醒（远处走过不叫醒，待机画面换成近处的样子就够了） */
+    e->person_close = close;
+    e->person_size = present ? size : 0;
+    globe_set_near(&e->globe, present && size >= EVE_NEAR_SIZE);
     e->person = present;
     e->person_az = az_deg;
     e->person_el = el_deg;
-    if (present) e->last_activity = e->now;
+    if (close) e->last_activity = e->now;               /* 远处有人不算「有动静」：她照样去休息、显示大时钟 */
 }
 
 static float wrap180(float d) {
@@ -277,6 +281,10 @@ void eve_ambient(eve_t *e, int on, uint8_t r, uint8_t g, uint8_t b, ambient_styl
 }
 
 void eve_pendant_full(eve_t *e, int full) { e->pendant_full = full ? 1 : 0; }
+
+void eve_next_event(eve_t *e, int minutes) {
+    e->next_event_at = minutes >= 0 ? e->now + (uint32_t)minutes * 60000u + 1 : 0;
+}
 
 void eve_fp_enroll(eve_t *e, int slot) {
     link_msg_t m;
@@ -442,8 +450,15 @@ void eve_tick(eve_t *e, uint32_t now) {
     /* 睡：没人、没在对话、没开灯光模式，过一阵就睡 */
     if (e->person || !e->person_seen) e->person_seen = now ? now : 1;
     if (!e->off) clock_tick(e);
+    if (e->next_event_at) {                                 /* 下一个日程还有几分钟：大脑 5 分钟给一次，中间自己往下数 */
+        int32_t left = (int32_t)(e->next_event_at - now);
+        globe_set_next_event(&e->globe, left > 0 ? (int)(left / 60000) : -1);
+        if (left <= 0) e->next_event_at = 0;
+    } else {
+        globe_set_next_event(&e->globe, -1);
+    }
     int busy = e->app == EVE_APP_LISTENING || e->app == EVE_APP_THINKING || e->app == EVE_APP_SPEAKING ||
-               e->confirm_pending || e->person || e->ringing;
+               e->confirm_pending || e->person_close || e->ringing;   /* 远处有人不算忙：她去休息、显示大时钟 */
     if (busy) e->last_activity = now;
     if (!e->asleep && !e->off && !e->globe.shutting && !busy && now - e->last_activity >= EVE_SLEEP_AFTER_MS) {
         e->asleep = 1;                                      /* 休息：闭上眼睛，暗暗地呼吸（不是全黑） */

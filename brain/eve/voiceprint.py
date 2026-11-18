@@ -16,9 +16,12 @@ import math
 import time
 import wave
 
+from . import presence
+
 ENROLL_LINES = ['今天天气不错，我们出去走走吧。', '伊芙，帮我看看明天有什么安排。', '提醒我晚上八点给家里打个电话。']
 ENROLL_MIN_SEC = 1.0          # 太短的一句（「嗯」「好」）不算
 ENROLL_WINDOW = 180           # 说「记住我的声音」以后 3 分钟内念完
+BORDERLINE = 0.06            # 分数差门槛这么一点、而且主人的手机在家：算主人（见 presence.py）
 SPEAKER_FRESH = 30            # 认人的结果多久内有效（这一句的录音和这一句的文字几乎同时到）
 ROLE_SLOTS = ('owner', 'family')   # 回给小智服务端的 speaker_id：小智配置里写这两个（见 README）
 
@@ -125,7 +128,11 @@ class Voiceprints:
         if who and best >= self.threshold:
             self._remember(uid, who['role'], who['name'], best)
             return {'speaker_id': who['role'], 'score': round(best, 3)}
+        if who and who['role'] == 'owner' and best >= self.threshold - BORDERLINE and presence.phone_home(self.store, uid):
+            self._remember(uid, 'owner', who['name'], best)          # 像主人、差一点点，主人的手机就在家：算主人
+            return {'speaker_id': 'owner', 'score': round(best, 3)}
         self._remember(uid, 'guest', None, best)
+        presence.guest_heard(self.store, uid)
         return {'speaker_id': '', 'score': round(best, 3)}
 
     def _remember(self, uid, role, name, score):

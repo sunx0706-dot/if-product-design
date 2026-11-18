@@ -4,7 +4,7 @@ import re
 import time
 from zoneinfo import ZoneInfo
 
-from . import billing, faces, tools
+from . import billing, faces, presence, tools
 from .llm import dump_blocks
 
 # 表情名、中文和传给小智服务端用的 emoji 在 faces.py；confirm / error 由代码决定，不让模型选
@@ -25,6 +25,9 @@ PERSONA = '''你是伊芙（iF），住在主人家客厅里的一颗会转身�
 - 付款和发消息一律用 request_payment / send_message，它们只会生成「等你确认」，绝不能说「已经付了」「已经发了」。生成后，把商家、内容、金额（或收件人、内容）复述一遍，告诉主人怎么确认。
 - 不确定主人要什么时，先问一句，别猜。
 - 用户消息开头的【说话人】是声纹识别的结果。家人只能用基础功能，访客只能聊天；他们要办付款这类事时，礼貌地说需要主人来。
+- 认出是谁（【说话人】后面有名字）就当认识他：偶尔叫一声名字（别每句都叫），按「关于他你记得的事」照顾他的习惯和喜好；
+  家人说自己的喜好、习惯（「我不吃香菜」「我每周三游泳」），用 remember 记下，会自动记在他名下。
+- 分寸：主人的消息、邮件、日程细节、付款金额是主人的私事，只对主人说；「此刻家里」写着有客人时，就算是主人问，也先只说个大概，等主人说「念吧」再说细节。
 - 「关于主人你记得的事」里有编号。主人让你忘掉某件事时，用 forget 删掉对应编号。
 - 微信、短信：主人问新消息时用 messages_unread（在外面没戴耳机时它只给谁发来的，主人说「念吧」再用 messages_read_aloud）；回复用 send_message（渠道选微信或短信），主人说「确认」后由主人的手机自动发出，主人不用动手。
 - 「刚才没发出去的消息」里有的，主动告诉主人没发出去和原因，说已经在手机上准备好了、点一下就能发。
@@ -42,16 +45,28 @@ PERSONA = '''你是伊芙（iF），住在主人家客厅里的一颗会转身�
 - 你没有的能力（比如订外卖、上网搜索）就直说现在还做不到，不要假装做了。'''.replace('__MODEL_FACES__', _MODEL_FACES)
 
 
-def system_prompt(store, uid, role, tz):
+def system_prompt(store, uid, role, tz, speaker=None):
     now = datetime.datetime.now(ZoneInfo(tz))
-    mems = store.memories(uid) if role == tools.OWNER else []
-    mem_text = '\n'.join(f'- （{m["id"]}）[{m["category"]}] {m["text"]}' for m in mems) or '（还没有）'
+    if role == tools.OWNER:
+        mems = store.memories(uid)                       # 主人看得到全部（家人的也标着是谁的）
+        mem_title = '关于主人和家人你记得的事'
+    elif role == tools.FAMILY and speaker:
+        mems = store.memories(uid, speaker)              # 家人只看得到自己的
+        mem_title = f'关于{speaker}你记得的事'
+    else:
+        mems, mem_title = [], '关于这个人你记得的事'
+    mem_text = '\n'.join(f'- （{m["id"]}）[{m["category"]}]{"〔" + m["person"] + "〕" if m.get("person") else ""} {m["text"]}' for m in mems) or '（还没有）'
     waiting = store.pending(uid)
-    wait_text = '\n'.join(f'- （{p["id"]}）{p["summary"]}' for p in waiting) or '（没有）'
+    if role == tools.OWNER:
+        wait_text = '\n'.join(f'- （{p["id"]}）{p["summary"]}' for p in waiting) or '（没有）'
+    else:                                                # 家人、客人：只知道有几件，不知道内容和金额（主人的私事）
+        wait_text = f'有 {len(waiting)} 件（内容只告诉主人）' if waiting else '（没有）'
     failed = store.failed_phone_tasks(uid, time.time() - 3600) if role == tools.OWNER else []
     fail_text = '\n'.join(f'- {t["payload"]["channel"]}给{t["payload"]["to"]}：{t["error"] or "原因不明"}' for t in failed) or '（没有）'
+    here = presence.summary(store, uid)
     dynamic = (f'现在是 {now:%Y-%m-%d %H:%M}（{"一二三四五六日"[now.weekday()]}），时区 {tz}。\n\n'
-               f'关于主人你记得的事：\n{mem_text}\n\n还在等主人确认的事：\n{wait_text}\n\n刚才没发出去的消息：\n{fail_text}')
+               f'{mem_title}：\n{mem_text}\n\n还在等主人确认的事：\n{wait_text}\n\n刚才没发出去的消息：\n{fail_text}'
+               + (f'\n\n此刻家里：{here}' if here else ''))
     # 固定的人设放前面并开启缓存；时间、记忆这些会变的放后面
     # 工具说明 + 人设约 5 千 token、从不变：缓存留 1 小时（家里说话是一阵一阵的，5 分钟的缓存下一阵就没了，每次都要重新写）
     return [{'type': 'text', 'text': PERSONA, 'cache_control': {'type': 'ephemeral', 'ttl': '1h'}}, {'type': 'text', 'text': dynamic}]
@@ -96,7 +111,7 @@ class Agent:
         else:
             messages.append({'role': 'user', 'content': [block]})
 
-        system = system_prompt(self.store, uid, role, self.settings.timezone)
+        system = system_prompt(self.store, uid, role, self.settings.timezone, speaker)
         tool_defs = tools.tools_for(role)
         pending_before = {p['id'] for p in self.store.pending(uid)}
         spent, reply = 0, ''
@@ -118,7 +133,7 @@ class Agent:
             results = []
             for u in uses:
                 try:
-                    out = tools.execute(self.store, uid, role, _get(u, 'name'), _get(u, 'input'))
+                    out = tools.execute(self.store, uid, role, _get(u, 'name'), _get(u, 'input'), speaker)
                     results.append({'type': 'tool_result', 'tool_use_id': _get(u, 'id'), 'content': out})
                 except tools.ToolError as e:
                     results.append({'type': 'tool_result', 'tool_use_id': _get(u, 'id'), 'content': str(e), 'is_error': True})

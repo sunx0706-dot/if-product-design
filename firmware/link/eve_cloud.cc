@@ -137,6 +137,18 @@ bool EveCloud::PostInbox(const std::string& app, const std::string& sender, cons
     return status == 200;
 }
 
+int EveCloud::NextEventMin() {
+    if (!Linked()) return -2;
+    int status;
+    std::string body = Request("GET", "/v1/users/" + user_ + "/glance", "", &status);
+    if (status != 200) return -2;
+    cJSON* o = cJSON_Parse(body.c_str());
+    const cJSON* v = o ? cJSON_GetObjectItem(o, "next_event_min") : nullptr;
+    int m = cJSON_IsNumber(v) ? v->valueint : -1;
+    cJSON_Delete(o);
+    return m;
+}
+
 bool EveCloud::PostPendantState(bool docked, bool earphone, int battery) {
     if (!Linked()) return false;
     int status;

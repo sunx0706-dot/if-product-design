@@ -24,6 +24,7 @@ extern "C" {
 #define TAG "EveHome"
 
 static constexpr int kWeatherEveryS = 30 * 60;
+static constexpr int kGlanceEveryS = 5 * 60;                    // 下一个日程还有几分钟（待机画面走近了显示）
 
 EveHome::EveHome(GlobeDisplay* display, EveCodec* codec) : display_(display), codec_(codec) {}
 
@@ -178,6 +179,7 @@ void EveHome::FetchWeather() {
 
 void EveHome::ClockLoop() {
     int weather_in = 10;                                          // 开机 10 秒后先拿一次天气
+    int glance_in = 15;
     char event[EVE_EVENT_LEN];
     while (true) {
         time_t now = time(nullptr);
@@ -204,6 +206,11 @@ void EveHome::ClockLoop() {
         if (--weather_in <= 0) {
             weather_in = kWeatherEveryS;
             FetchWeather();
+        }
+        if (--glance_in <= 0) {
+            glance_in = kGlanceEveryS;
+            int m = cloud_.NextEventMin();                        // -2 = 没连上：保持原来的，球自己接着往下数
+            if (m != -2) display_->WithEve([m](eve_t* e) { eve_next_event(e, m); });
         }
         vTaskDelay(pdMS_TO_TICKS(1000));
     }

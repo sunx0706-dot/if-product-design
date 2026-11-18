@@ -17,7 +17,7 @@ class EveVideo;
 
 class PersonDetector {
 public:
-    using Callback = std::function<void(bool present, float az_deg, float el_deg)>;
+    using Callback = std::function<void(bool present, float az_deg, float el_deg, float size)>;   // size：框高占画面比例（远近）
     PersonDetector(EveVideo* camera, Callback on_person);
     void Start();
 

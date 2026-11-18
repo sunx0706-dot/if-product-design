@@ -496,6 +496,12 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
         store.set_kv(uid, 'pendant_state', {'docked': body.docked, 'earphone': body.earphone, 'battery': body.battery, 'at': time.time()})
         return {'ok': True}
 
+    # 球待机时的「一眼看」：下一个日程还有几分钟（只给分钟数、不给标题——客人站在球前也看不出是什么事）。球每 5 分钟来取一次
+    @app.get('/v1/users/{uid}/glance', dependencies=[Depends(device_auth)])
+    def glance(uid: str):
+        user_or_404(uid)
+        return {'next_event_min': tools.next_event_minutes(store, uid)}
+
     # 每台设备的钥匙：小智服务端插件第一次把大脑地址交给设备时来领一把（用总密码），设备之后只拿这把钥匙来
     class DeviceKeyIn(BaseModel):
         device: str                                              # 设备编号（小智里是 MAC 地址）

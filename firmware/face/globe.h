@@ -151,6 +151,9 @@ typedef struct {
     int8_t temp_c;                    /* 气温（整数度） */
     int night;                        /* 1 = 晚上（天气画成夜空，时钟更暗） */
     float clock_mix;                  /* 时钟显示了多少 0–1（渐变） */
+    int near;                         /* 有人在近处（约 3 米内）：时钟、气温、下一个日程轮流；没人或人在远处：只显示时钟，字更亮 */
+    float near_mix;                   /* 0 = 远处的样子，1 = 近处的样子（渐变） */
+    int next_min;                     /* 下一个日程还有几分钟（-1 = 没有）；0–99 才显示 */
     /* 晨间唤醒：日出光 0–1（0 = 没有） */
     float sunrise;
     /* 进度光带 */
@@ -184,6 +187,8 @@ float globe_eye_hue(float hue);             /* 音乐颜色 → 眼睛能用的�
 void globe_set_clock(globe_t *g, int hh, int mm);                       /* hh < 0：时间未知，不显示时钟 */
 void globe_set_weather(globe_t *g, weather_t w, int temp_c, int night);
 void globe_set_standby(globe_t *g, standby_style_t s);
+void globe_set_near(globe_t *g, int near);                              /* 待机时有人在近处（学 HomeView：远处看大字，走近了看细节） */
+void globe_set_next_event(globe_t *g, int minutes);                     /* 下一个日程还有几分钟，-1 = 没有 */
 void globe_set_sunrise(globe_t *g, float progress);                     /* 0–1，闹钟前慢慢加到 1 */
 void globe_set_band(globe_t *g, band_kind_t kind, float left);          /* 进度光带：还剩多少 */
 void globe_band_flash(globe_t *g);                                      /* 时间到了：光带闪一下 */

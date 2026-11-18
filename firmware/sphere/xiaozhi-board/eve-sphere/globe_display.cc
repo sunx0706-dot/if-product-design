@@ -126,9 +126,9 @@ void GlobeDisplay::SetPendantFull(bool full) {
     eve_pendant_full(&eve_, full);
 }
 
-void GlobeDisplay::SetPerson(bool present, float az_deg, float el_deg) {
+void GlobeDisplay::SetPerson(bool present, float az_deg, float el_deg, float size) {
     DisplayLockGuard lock(this);
-    eve_person(&eve_, present, az_deg, el_deg);
+    eve_person(&eve_, present, az_deg, el_deg, size);
 }
 
 void GlobeDisplay::WithEve(const std::function<void(eve_t*)>& fn) {

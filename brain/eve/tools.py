@@ -7,7 +7,7 @@
 """
 import json
 
-from . import calendar_sync, home, homeassistant, mail, music, outdoor, voiceprint
+from . import calendar_sync, home, homeassistant, mail, music, outdoor, presence, voiceprint
 from .store import new_id
 
 OWNER, FAMILY, GUEST = 'owner', 'family', 'guest'
@@ -15,10 +15,12 @@ OWNER, FAMILY, GUEST = 'owner', 'family', 'guest'
 TOOLS = [
     {
         'name': 'remember',
-        'description': '记住关于主人的一件事（人、习惯、地点、约定）。只在主人明确说出、或明显以后用得上时才记。记之前不需要问。',
+        'description': ('记住一件事（人、习惯、地点、约定）。只在对方明确说出、或明显以后用得上时才记。记之前不需要问。'
+                        '家人说的关于他自己的事（「我不吃香菜」）会自动记在他名下，以后他来说话时你就记得'),
         'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['category', 'text'], 'properties': {
             'category': {'type': 'string', 'enum': ['人', '习惯', '地点', '约定', '其他']},
-            'text': {'type': 'string', 'description': '一句话，比如「妈妈对花粉过敏」'}}},
+            'text': {'type': 'string', 'description': '一句话，比如「妈妈对花粉过敏」'},
+            'person': {'type': 'string', 'description': '主人说的是某位家人的喜好、习惯时，填这位家人的名字（和声纹里的名字一样）；关于主人自己的不填'}}},
     },
     {
         'name': 'forget',
@@ -73,7 +75,8 @@ TOOLS = [
     {
         'name': 'email_unread',
         'description': '看主人邮箱里没读的邮件（谁发的、标题）。主人问「有新邮件吗」时用。只看不动：不会标成已读。',
-        'input_schema': {'type': 'object', 'additionalProperties': False, 'properties': {}},
+        'input_schema': {'type': 'object', 'additionalProperties': False, 'properties': {
+            'read_anyway': {'type': 'boolean', 'description': '家里有客人时只给封数；主人明确说「念吧」「没关系」后再调一次，填 true'}}},
     },
     {
         'name': 'email_read',
@@ -149,7 +152,7 @@ FUN_TOOLS = MUSIC_TOOLS                         # 谁都能用：点歌
 # 每种身份能用哪些工具
 ALLOWED = {
     OWNER: {t['name'] for t in TOOLS},
-    FAMILY: {'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'} | FUN_TOOLS | home.FAMILY_OK,   # 私人消息只有主人能听
+    FAMILY: {'remember', 'forget', 'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'} | FUN_TOOLS | home.FAMILY_OK,   # 私人消息只有主人能听
     GUEST: set(FUN_TOOLS),                                                                               # 客人也能点歌、看画
 }
 
@@ -168,19 +171,25 @@ def _need(inp, *keys):
             raise ToolError(f'缺少参数 {k}')
 
 
-def execute(store, uid, role, name, inp):
-    """执行一个工具，返回给模型看的结果（字符串）。出错时抛 ToolError。"""
+def execute(store, uid, role, name, inp, speaker=None):
+    """执行一个工具，返回给模型看的结果（字符串）。出错时抛 ToolError。speaker：声纹认出来的名字（家人记事、加日程用）"""
     if name not in ALLOWED[role]:
         raise ToolError('这个身份不能用这个功能。请告诉对方需要主人来办。')
     inp = inp or {}
 
     if name == 'remember':
         _need(inp, 'category', 'text')
-        mid = store.add_memory(uid, inp['category'], inp['text'])
-        return f'已记住（编号 {mid}）'
+        if role == FAMILY:
+            if not speaker:
+                raise ToolError('不知道是哪位家人在说，先不记')
+            person = speaker                                   # 家人只能记自己的事
+        else:
+            person = (inp.get('person') or '').strip() or None
+        mid = store.add_memory(uid, inp['category'], inp['text'], person)
+        return f'已记住（编号 {mid}{"，记在" + person + "名下" if person else ""}）'
     if name == 'forget':
         _need(inp, 'memory_id')
-        if not store.delete_memory(uid, inp['memory_id']):
+        if not (store.delete_memory(uid, inp['memory_id'], speaker) if role == FAMILY else store.delete_memory(uid, inp['memory_id'])):
             raise ToolError('没有这条记忆')
         return '已删除'
 
@@ -214,6 +223,8 @@ def execute(store, uid, role, name, inp):
         return json.dumps([{k: e[k] for k in ('id', 'title', 'start', 'end')} for e in evs], ensure_ascii=False) if evs else '这天没有日程'
     if name == 'calendar_add':
         _need(inp, 'title', 'start', 'end')
+        if role == FAMILY and speaker and not inp['title'].startswith(speaker):
+            inp = {**inp, 'title': f'{speaker}：{inp["title"]}'}       # 家人加的日程标上是谁的，主人一看就知道
         eid = store.add_event(uid, inp['title'], inp['start'], inp['end'])
         store.log_action(uid, f'加了日程：{inp["start"]} {inp["title"]}', undo={'type': 'delete_event', 'id': eid})
         return f'已加入日程（编号 {eid}）'
@@ -267,6 +278,12 @@ def execute(store, uid, role, name, inp):
         msgs = store.inbox(uid)
         if not msgs:
             return '没有新消息'
+        if presence.guests_around(store, uid):
+            who = {}
+            for m in msgs:
+                who[f'{m["app"]}·{m["sender"]}'] = who.get(f'{m["app"]}·{m["sender"]}', 0) + 1
+            return ('家里有客人，只告诉主人谁发来的、几条，内容等主人说「念吧」再念（或者到手机上看）：'
+                    + json.dumps(who, ensure_ascii=False))
         pend = store.kv(uid, 'pendant_state', {})
         if pend and not pend.get('docked') and not pend.get('earphone'):
             # 在外面、没戴耳机：内容会从挂坠的小喇叭念出来，旁边的人也听得见 → 只说谁发来的，不标已读
@@ -312,6 +329,34 @@ def _tz():
     return Settings().timezone
 
 
+def next_event_minutes(store, uid, now=None):
+    """今天接下来最近的一个日程还有几分钟开始（没有 → None）。接了真日历就看真日历，查不到就退回伊芙自己记的"""
+    import datetime
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo(_tz())
+    now = now or datetime.datetime.now(tz)
+    day = now.strftime('%Y-%m-%d')
+    evs = None
+    cfg = store.integration(uid, 'caldav')
+    if cfg:
+        try:
+            evs = calendar_sync.CalDAV(cfg['url'], cfg['username'], cfg['password'], cfg.get('calendar')).events(day, _tz())
+        except Exception:
+            evs = None
+    if evs is None:
+        evs = store.events(uid, day)
+    best = None
+    for e in evs:
+        try:
+            start = datetime.datetime.fromisoformat(e['start'][:16]).replace(tzinfo=tz)
+        except (ValueError, TypeError):
+            continue
+        mins = int((start - now).total_seconds() // 60)
+        if mins >= 0 and (best is None or mins < best):
+            best = mins
+    return best
+
+
 def _caldav(store, uid, name, inp):
     """主人接了自己的日历（iCloud、QQ 邮箱…）：查、加都在那里，手机上马上能看到"""
     cfg = store.integration(uid, 'caldav')
@@ -338,6 +383,8 @@ def _email(store, uid, name, inp):
         try:
             if name == 'email_unread':
                 msgs = box.unread()
+                if msgs and presence.guests_around(store, uid) and not inp.get('read_anyway'):
+                    return f'家里有客人：只告诉主人有 {len(msgs)} 封没读的邮件，主人说「念吧」再说标题和发件人'
                 return json.dumps(msgs, ensure_ascii=False) if msgs else '没有没读的邮件'
             _need(inp, 'id')
             return json.dumps(box.read(inp['id']), ensure_ascii=False)
