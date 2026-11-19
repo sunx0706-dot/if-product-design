@@ -286,6 +286,19 @@ void eve_next_event(eve_t *e, int minutes) {
     e->next_event_at = minutes >= 0 ? e->now + (uint32_t)minutes * 60000u + 1 : 0;
 }
 
+int eve_local_command(eve_t *e, const char *key) {
+    if (!key || e->off) return 0;
+    if (!strcmp(key, "light_on")) { wake(e); eve_ambient(e, 1, 255, 170, 100, AMBIENT_SOLID); }
+    else if (!strcmp(key, "light_off")) { wake(e); eve_ambient(e, 0, 0, 0, 0, AMBIENT_SOLID); }
+    else if (!strcmp(key, "time")) { e->peek_until = e->now + EVE_PEEK_MS; e->last_activity = e->now; }
+    else if (!strcmp(key, "alarm_stop")) eve_alarm_stop(e);
+    else if (!strcmp(key, "snooze")) eve_alarm_snooze(e);
+    else if (!strcmp(key, "sleep")) eve_bedtime(e, 15, 0);
+    else return 0;
+    if (strcmp(key, "time") && strcmp(key, "sleep")) e->speak_face = FACE_HAPPY;   /* 听懂了：开心一下 */
+    return 1;
+}
+
 void eve_fp_enroll(eve_t *e, int slot) {
     link_msg_t m;
     if (slot < 1 || slot > 200) slot = 1;
@@ -463,6 +476,10 @@ void eve_tick(eve_t *e, uint32_t now) {
     if (!e->asleep && !e->off && !e->globe.shutting && !busy && now - e->last_activity >= EVE_SLEEP_AFTER_MS) {
         e->asleep = 1;                                      /* 休息：闭上眼睛，暗暗地呼吸（不是全黑） */
         globe_rest(&e->globe, 1);
+    }
+    if (e->peek_until) {                                    /* 「几点了」：时钟亮出来一会儿（醒着也亮），到时间收回去 */
+        if ((int32_t)(e->peek_until - now) > 0) globe_rest(&e->globe, 1);
+        else { e->peek_until = 0; globe_rest(&e->globe, e->asleep); }
     }
     if (e->globe.off && !e->off) e->off = 1;                 /* 关机动画放完了 */
 

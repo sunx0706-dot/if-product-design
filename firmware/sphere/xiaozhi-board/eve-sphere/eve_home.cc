@@ -24,7 +24,9 @@ extern "C" {
 #define TAG "EveHome"
 
 static constexpr int kWeatherEveryS = 30 * 60;
-static constexpr int kGlanceEveryS = 5 * 60;                    // 下一个日程还有几分钟（待机画面走近了显示）
+static constexpr int kGlanceEveryS = 5 * 60;
+static constexpr int kRoomEmptyS = 10 * 60;                     // 摄像头这么久没看到人，再看到就算「有人来了」
+static constexpr int kRoomOffS = 30 * 60;                       // 没人这么久：告诉大脑「没人了」（关灯）                    // 下一个日程还有几分钟（待机画面走近了显示）
 
 EveHome::EveHome(GlobeDisplay* display, EveCodec* codec) : display_(display), codec_(codec) {}
 
@@ -133,10 +135,14 @@ std::string EveHome::Command(const std::string& json) {
         } else if (type == "steps") {
             eve_steps(e, json_int(o, "step", 0), json_int(o, "total", 0));
         } else if (type == "standby") {
-            standby_style_t st = json_str(o, "style") == "eyes" ? STANDBY_EYES : STANDBY_CLOCK;
+            std::string s = json_str(o, "style");
+            standby_style_t st = s == "eyes" ? STANDBY_EYES : s == "minimal" ? STANDBY_MINIMAL : s == "sky" ? STANDBY_SKY : STANDBY_CLOCK;
             eve_standby(e, st);
             nvs_handle_t h;
             if (nvs_open("eve", NVS_READWRITE, &h) == ESP_OK) { nvs_set_u8(h, "standby", (uint8_t)st); nvs_commit(h); nvs_close(h); }
+        } else if (type == "remind") {                          // 大脑要伊芙主动说一句（出门提醒……）：空闲时照着念
+            std::lock_guard<std::mutex> lk(remind_mutex_);
+            remind_ = json_str(o, "text");
         } else if (type == "location") {
             const cJSON* la = cJSON_GetObjectItem(o, "lat");
             const cJSON* lo = cJSON_GetObjectItem(o, "lon");
@@ -180,6 +186,8 @@ void EveHome::FetchWeather() {
 void EveHome::ClockLoop() {
     int weather_in = 10;                                          // 开机 10 秒后先拿一次天气
     int glance_in = 15;
+    int no_person_s = kRoomEmptyS;                                // 开机时当作房间是空的
+    bool told_empty = true;
     char event[EVE_EVENT_LEN];
     while (true) {
         time_t now = time(nullptr);
@@ -198,6 +206,9 @@ void EveHome::ClockLoop() {
             eve_set_time(e, &w);
             if (idle && !e->ringing) has_event = eve_pop_event(e, event);   // 闹钟在响时先不说话
         });
+        std::string say;
+        if (idle && !has_event) { std::lock_guard<std::mutex> lk(remind_mutex_); say.swap(remind_); }
+        if (!say.empty()) app.WakeWordInvoke("【念出来】" + say);   // 大脑照着念，不经过模型（和挂坠的提醒一样）
         if (has_event) {
             ESP_LOGI(TAG, "告诉大脑：%s", event);
             app.WakeWordInvoke(event);                            // 像有人对伊芙说了这句话；断网时这句就丢了（闹钟、计时器本身不受影响）
@@ -206,6 +217,15 @@ void EveHome::ClockLoop() {
         if (--weather_in <= 0) {
             weather_in = kWeatherEveryS;
             FetchWeather();
+        }
+        bool someone = false;
+        display_->WithEve([&](eve_t* e) { someone = e->person != 0; });
+        if (someone) {
+            if (no_person_s >= kRoomEmptyS) cloud_.PostPresence("arrived");   // 空了一阵的房间来了人：大脑看要不要开灯
+            no_person_s = 0;
+            told_empty = false;
+        } else if (++no_person_s >= kRoomOffS && !told_empty) {
+            told_empty = cloud_.PostPresence("empty");
         }
         if (--glance_in <= 0) {
             glance_in = kGlanceEveryS;

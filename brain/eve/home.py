@@ -87,9 +87,9 @@ TOOLS = [
     },
     {
         'name': 'standby_style',
-        'description': '待机（没人时）显示什么：clock 时钟和天气（默认），eyes 闭着眼睛暗暗呼吸。',
+        'description': '待机（没人时）的画面，像换表盘：clock 时钟和天气（默认）、minimal 极简（只有时钟，不画天气）、sky 窗（只有天空和天气，不显示字）、eyes 闭着眼睛暗暗呼吸。',
         'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['style'], 'properties': {
-            'style': {'type': 'string', 'enum': ['clock', 'eyes']}}},
+            'style': {'type': 'string', 'enum': ['clock', 'minimal', 'sky', 'eyes']}}},
     },
     {
         'name': 'set_city',

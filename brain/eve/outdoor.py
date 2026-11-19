@@ -134,6 +134,12 @@ class AMap:
         return steps
 
 
+    def driving_minutes(self, origin, dest):
+        """开车（按现在的路况）要几分钟：出门提醒用"""
+        r = self._get('/v3/direction/driving', origin=f'{origin[1]:.6f},{origin[0]:.6f}', destination=f'{dest[1]:.6f},{dest[0]:.6f}', strategy=0)
+        return max(1, round(int(r['route']['paths'][0]['duration']) / 60))
+
+
 MAP = {'provider': None}         # configure() 或测试里设
 
 

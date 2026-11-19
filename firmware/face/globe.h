@@ -97,7 +97,8 @@ extern "C" {
 typedef enum { GLOBE_FACE, GLOBE_AMBIENT, GLOBE_MUSIC, GLOBE_COVER } globe_mode_t;
 typedef enum { AMBIENT_SOLID, AMBIENT_BREATHE, AMBIENT_AURORA } ambient_style_t;
 /* 待机（休息）时显示什么：时钟 + 天气（默认），或者闭着的眼睛 */
-typedef enum { STANDBY_CLOCK, STANDBY_EYES } standby_style_t;
+/* 待机画面（学 HomeView 的表盘，App 或说一声就能换）：时钟 + 天气（默认）、闭眼呼吸、极简（只有时钟，不画天气）、窗（只有天空和天气，不显示字） */
+typedef enum { STANDBY_CLOCK, STANDBY_EYES, STANDBY_MINIMAL, STANDBY_SKY } standby_style_t;
 typedef enum { WEATHER_NONE, WEATHER_CLEAR, WEATHER_CLOUDY, WEATHER_RAIN, WEATHER_SNOW, WEATHER_STORM, WEATHER_FOG } weather_t;
 /* 碗沿上方一圈「进度光带」：专注计时、厨房计时器用 */
 typedef enum { BAND_NONE, BAND_FOCUS, BAND_BREAK, BAND_TIMER } band_kind_t;

@@ -1287,3 +1287,105 @@ def test_glance_next_event_minutes(tmp_path):
     store.add_event(uid, '看牙', '2026-11-20T09:40', '2026-11-20T10:30')
     store.add_event(uid, '取快递', '2026-11-20T09:25', '2026-11-20T09:35')
     assert tools.next_event_minutes(store, uid, now) == 25
+
+
+def test_household_chores_shared(tmp_path):
+    """家务共享记录：妈妈说狗喂过了 → 小林问狗喂了吗，知道是妈妈几点喂的；说法不一样也对得上"""
+    from eve import companion
+    store = Store(str(tmp_path / 'c.db'))
+    uid = store.create_user('小林', Settings())
+    t0 = time.time() - 3600
+    assert companion.chore_log(store, uid, '喂狗', '妈妈', '半碗', now=t0) == '喂狗'
+    out = tools.execute(store, uid, tools.OWNER, 'chore_check', {'item': '狗喂了吗'}, '小林')
+    assert '妈妈' in out and '半碗' in out and '1 小时前' in out
+    assert '记下了' in tools.execute(store, uid, tools.FAMILY, 'chore_log', {'item': '给狗喂饭'}, '爸爸')
+    out = companion.chore_check(store, uid, '喂狗')
+    assert out.startswith('「喂狗」最近一次：爸爸') and '再往前：妈妈' in out
+    assert '没人记过' in companion.chore_check(store, uid, '浇花')
+    assert 'chore_log' in [t['name'] for t in tools.tools_for(tools.FAMILY)]
+    assert 'chore_log' not in [t['name'] for t in tools.tools_for(tools.GUEST)]
+
+
+def test_closeness_grows_and_milestone(tmp_path):
+    """越处越熟：刚认识 → 熟悉了 → 老朋友；第 100 天提一句纪念日，提过就不再提"""
+    from eve import companion
+    store = Store(str(tmp_path / 'k.db'))
+    uid = store.create_user('小林', Settings())
+    created = store.user(uid)['created']
+    days, stage, text = companion.closeness(store, uid, now=created + 3600)
+    assert days == 1 and stage == '刚认识'
+    store.set_kv(uid, 'turns', 120)
+    assert companion.closeness(store, uid, now=created + 20 * 86400)[1] == '熟悉了'
+    store.set_kv(uid, 'turns', 900)
+    days, stage, text = companion.closeness(store, uid, now=created + 99 * 86400 + 3600)
+    assert days == 100 and stage == '老朋友' and '纪念日' in text and '轻轻提一句' in text
+    store.set_kv(uid, 'milestone_said', 100)
+    assert '已经提过了' in companion.closeness(store, uid, now=created + 99 * 86400 + 7200)[2]
+
+
+class FakeHA:
+    def __init__(self, dark=True):
+        self.calls, self.dark = [], dark
+
+    def devices(self):
+        return [{'id': 'light.living', 'name': '客厅灯', 'kind': 'light', 'state': {'on': False}},
+                {'id': 'light.porch', 'name': '玄关灯', 'kind': 'light', 'state': {'on': False}}]
+
+    def control(self, e, action, value=None):
+        self.calls.append((e, action))
+
+    def _req(self, method, path, **kw):
+        return {'state': 'below_horizon' if self.dark else 'above_horizon'}
+
+
+def test_auto_lights_on_presence(tmp_path, monkeypatch):
+    """看到人就开灯：天黑后房间来人 → 开选好的灯；没人 30 分钟 → 关；白天来人不开；没开这个功能什么都不做"""
+    from eve import companion
+    store = Store(str(tmp_path / 'l.db'))
+    uid = store.create_user('小林', Settings())
+    ha = FakeHA()
+    monkeypatch.setattr(companion, '_ha', lambda s, u: ha)
+    assert companion.on_presence(store, uid, 'arrived') == 'off'
+    out = tools.execute(store, uid, tools.OWNER, 'auto_lights', {'action': 'on', 'lights': ['客厅']})
+    assert '客厅灯' in out
+    assert companion.on_presence(store, uid, 'arrived') == 'on' and ha.calls == [('light.living', 'on')]
+    assert companion.on_presence(store, uid, 'empty') == 'off-lights' and ha.calls[-1] == ('light.living', 'off')
+    assert companion.on_presence(store, uid, 'empty') == 'nothing'          # 不是伊芙开的灯不去关
+    ha.dark = False
+    assert companion.on_presence(store, uid, 'arrived') == 'bright'
+    with pytest.raises(tools.ToolError):
+        tools.execute(store, uid, tools.OWNER, 'auto_lights', {'action': 'on', 'lights': ['厨房']})
+    assert 'auto_lights' not in [t['name'] for t in tools.tools_for(tools.FAMILY)]
+
+
+def test_leave_reminder_with_traffic(tmp_path, monkeypatch):
+    """出门提醒：日程有地点 → 按路况算路上时间，提前 10 分钟提醒；只提醒一次；挂坠戴在身上就从挂坠说"""
+    import datetime
+    from zoneinfo import ZoneInfo
+    from eve import companion, outdoor
+
+    class FakeMap:
+        def find(self, text, near=None):
+            return text, 31.24, 121.50
+
+        def driving_minutes(self, o, d):
+            return 35
+
+    monkeypatch.setattr(outdoor, 'MAP', {'provider': FakeMap()})
+    store = Store(str(tmp_path / 'r.db'))
+    uid = store.create_user('小林', Settings())
+    store.set_kv(uid, 'places', {'家': {'lat': 31.23, 'lon': 121.47, 'address': '家'}})
+    tz = ZoneInfo(Settings().timezone)
+    day = datetime.datetime(2026, 11, 20, tzinfo=tz)
+    tools.execute(store, uid, tools.OWNER, 'calendar_add', {'title': '看牙', 'start': '2026-11-20T15:00', 'end': '2026-11-20T16:00', 'location': '仁济医院'})
+    tools.execute(store, uid, tools.OWNER, 'calendar_add', {'title': '开会', 'start': '2026-11-20T15:30', 'end': '2026-11-20T16:00'})   # 在家，没地点
+    at = lambda h, m: day.replace(hour=h, minute=m).timestamp()
+    assert companion.due_reminders(store, uid, now=at(14, 0)) == []             # 还早：14:15 才该提醒
+    out = companion.due_reminders(store, uid, now=at(14, 16), weather_fn=lambda: {'rain_pct': 70})
+    assert len(out) == 1 and '仁济医院' in out[0][1] and '35 分钟' in out[0][1] and '带伞' in out[0][1]
+    assert companion.due_reminders(store, uid, now=at(14, 20)) == []            # 只提醒一次
+    assert companion.send_reminder(store, uid, out[0][1]) == 'sphere'
+    store.set_kv(uid, 'pendant_state', {'docked': False, 'earphone': False, 'at': time.time()})
+    assert companion.send_reminder(store, uid, '测试') == 'pendant'
+    c = store.take_device_cmds(uid, 'pendant')[-1]
+    assert c['type'] == 'remind' and c['text'] == '测试'

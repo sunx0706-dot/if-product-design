@@ -7,7 +7,7 @@
 """
 import json
 
-from . import calendar_sync, home, homeassistant, mail, music, outdoor, presence, voiceprint
+from . import calendar_sync, companion, home, homeassistant, mail, music, outdoor, presence, voiceprint
 from .store import new_id
 
 OWNER, FAMILY, GUEST = 'owner', 'family', 'guest'
@@ -36,11 +36,12 @@ TOOLS = [
     },
     {
         'name': 'calendar_add',
-        'description': '加一个日程。小事，直接办，不用确认。',
+        'description': '加一个日程。小事，直接办，不用确认。要去别的地方的，把地点也填上：到时候伊芙按路况提醒该出门了。',
         'input_schema': {'type': 'object', 'additionalProperties': False, 'required': ['title', 'start', 'end'], 'properties': {
             'title': {'type': 'string'},
             'start': {'type': 'string', 'description': 'YYYY-MM-DDTHH:MM'},
-            'end': {'type': 'string', 'description': 'YYYY-MM-DDTHH:MM'}}},
+            'end': {'type': 'string', 'description': 'YYYY-MM-DDTHH:MM'},
+            'location': {'type': 'string', 'description': '要去的地方（地址或店名），在家里的事不填'}}},
     },
     {
         'name': 'note_add',
@@ -144,7 +145,7 @@ TOOLS = [
     },
 ]
 
-TOOLS += home.TOOLS + outdoor.TOOLS
+TOOLS += home.TOOLS + outdoor.TOOLS + companion.TOOLS
 
 MUSIC_TOOLS = {'music_play', 'music_control'}
 FUN_TOOLS = MUSIC_TOOLS                         # 谁都能用：点歌
@@ -152,7 +153,7 @@ FUN_TOOLS = MUSIC_TOOLS                         # 谁都能用：点歌
 # 每种身份能用哪些工具
 ALLOWED = {
     OWNER: {t['name'] for t in TOOLS},
-    FAMILY: {'remember', 'forget', 'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'} | FUN_TOOLS | home.FAMILY_OK,   # 私人消息只有主人能听
+    FAMILY: {'remember', 'forget', 'calendar_list', 'calendar_add', 'note_add', 'home_list', 'home_control'} | FUN_TOOLS | home.FAMILY_OK | companion.FAMILY_OK,   # 私人消息只有主人能听
     GUEST: set(FUN_TOOLS),                                                                               # 客人也能点歌、看画
 }
 
@@ -176,6 +177,9 @@ def execute(store, uid, role, name, inp, speaker=None):
     if name not in ALLOWED[role]:
         raise ToolError('这个身份不能用这个功能。请告诉对方需要主人来办。')
     inp = inp or {}
+
+    if name in {t['name'] for t in companion.TOOLS}:
+        return companion.execute(store, uid, name, inp, speaker, ToolError)
 
     if name == 'remember':
         _need(inp, 'category', 'text')
@@ -220,12 +224,12 @@ def execute(store, uid, role, name, inp, speaker=None):
     if name == 'calendar_list':
         _need(inp, 'date')
         evs = store.events(uid, inp['date'])
-        return json.dumps([{k: e[k] for k in ('id', 'title', 'start', 'end')} for e in evs], ensure_ascii=False) if evs else '这天没有日程'
+        return json.dumps([{k: e.get(k) for k in ('id', 'title', 'start', 'end', 'location') if e.get(k)} for e in evs], ensure_ascii=False) if evs else '这天没有日程'
     if name == 'calendar_add':
         _need(inp, 'title', 'start', 'end')
         if role == FAMILY and speaker and not inp['title'].startswith(speaker):
             inp = {**inp, 'title': f'{speaker}：{inp["title"]}'}       # 家人加的日程标上是谁的，主人一看就知道
-        eid = store.add_event(uid, inp['title'], inp['start'], inp['end'])
+        eid = store.add_event(uid, inp['title'], inp['start'], inp['end'], inp.get('location'))
         store.log_action(uid, f'加了日程：{inp["start"]} {inp["title"]}', undo={'type': 'delete_event', 'id': eid})
         return f'已加入日程（编号 {eid}）'
     if name == 'note_add':

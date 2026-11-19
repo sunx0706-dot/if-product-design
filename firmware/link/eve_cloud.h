@@ -22,7 +22,8 @@ public:
     std::vector<std::string> PopCmds();                             // 主循环里取走队列里的命令去执行
     bool PostInbox(const std::string& app, const std::string& sender, const std::string& text);
     bool PostPendantState(bool docked, bool earphone, int battery); // 挂坠：在不在底座上、插没插耳机、电量（%）
-    int NextEventMin();                                             // 球：下一个日程还有几分钟（-1 = 今天没有了，-2 = 没连上）
+    int NextEventMin();
+    bool PostPresence(const char* state);                           // 球：「arrived」房间空了一阵后来了人、「empty」没人一阵了（大脑按这个开关灯，见 brain/eve/presence.py）                                             // 球：下一个日程还有几分钟（-1 = 今天没有了，-2 = 没连上）
 
 private:
     std::string url_, token_, user_;

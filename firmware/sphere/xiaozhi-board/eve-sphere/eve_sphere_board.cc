@@ -20,6 +20,25 @@
 
 #define TAG "EveSphere"
 
+// ---------- 本地口令：断网也能用（小智的离线命令词引擎 MultiNet 和唤醒词「你好伊芙」一起听；install.sh 给小智打了个小补丁把这些转过来） ----------
+static GlobeDisplay* g_eve_display = nullptr;
+extern "C" const char* const* eve_offline_commands() {
+    // 每两项一组：拼音（MultiNet 要的写法，字之间空格）、伊芙的口令名（sphere_logic.c 的 eve_local_command）
+    static const char* const kCmds[] = {
+        "kai deng", "light_on",          // 开灯
+        "guan deng", "light_off",        // 关灯
+        "ji dian le", "time",            // 几点了
+        "bie xiang le", "alarm_stop",    // 别响了
+        "zai shui wu fen zhong", "snooze",   // 再睡五分钟
+        "shui jiao le", "sleep",         // 睡觉了
+        nullptr};
+    return kCmds;
+}
+extern "C" void eve_offline_command(const char* key) {
+    ESP_LOGI("EveSphere", "本地口令：%s", key);
+    if (g_eve_display) g_eve_display->WithEve([key](eve_t* e) { eve_local_command(e, key); });
+}
+
 class EveSphereBoard : public WifiBoard {
 private:
     Button boot_button_;
@@ -201,6 +220,7 @@ private:
 public:
     EveSphereBoard() : boot_button_(BOOT_BUTTON_GPIO) {
         display_ = new GlobeDisplay(Codec());
+        g_eve_display = display_;
         home_ = new EveHome(display_, Codec());
         InitializeButtons();
         InitializeCamera();

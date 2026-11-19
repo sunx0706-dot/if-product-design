@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from . import faces as _faces
 from . import integrations as integ
-from . import diary, music, outdoor, sms, voiceprint
+from . import companion, diary, music, outdoor, sms, voiceprint
 from . import tools
 from .agent import Agent, split_face
 from .config import Settings
@@ -153,6 +153,8 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
 
     if settings.backup_dir:
         start_backups(store, settings.backup_dir, settings.backup_hours)
+    if settings.reminders and not settings.db_path.endswith(':memory:'):
+        companion.start_reminders(store)
     # 手机 App 的网页预览（npx expo start --web）在别的地址上：EVE_CORS_ORIGINS=http://localhost:8081 才放行；手机上的 App 不需要
     if os.environ.get('EVE_CORS_ORIGINS'):
         from fastapi.middleware.cors import CORSMiddleware
@@ -495,6 +497,17 @@ def create_app(settings=None, llm=None, store=None, voice_embedder=None, llm_cn=
         user_or_404(uid)
         store.set_kv(uid, 'pendant_state', {'docked': body.docked, 'earphone': body.earphone, 'battery': body.battery, 'at': time.time()})
         return {'ok': True}
+
+    # 球的摄像头在本地判断：房间空了一阵后来了人（arrived）/ 没人好一阵了（empty）。画面不上传，只报这一个字
+    class PresenceIn(BaseModel):
+        state: str
+
+    @app.post('/v1/users/{uid}/presence', dependencies=[Depends(device_auth)])
+    def presence_in(uid: str, body: PresenceIn):
+        user_or_404(uid)
+        if body.state not in ('arrived', 'empty'):
+            raise HTTPException(400, 'state 只能是 arrived 或 empty')
+        return {'did': companion.on_presence(store, uid, body.state)}
 
     # 球待机时的「一眼看」：下一个日程还有几分钟（只给分钟数、不给标题——客人站在球前也看不出是什么事）。球每 5 分钟来取一次
     @app.get('/v1/users/{uid}/glance', dependencies=[Depends(device_auth)])

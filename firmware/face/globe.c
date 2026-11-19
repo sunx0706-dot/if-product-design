@@ -579,7 +579,7 @@ void globe_tick(globe_t *g, uint32_t dt_ms) {
         if (g->shut_ms >= GLOBE_SHUTDOWN_MS) { g->shutting = 0; g->off = 1; g->awake = 0; g->eyes = 0; }
     }
     g->rest_mix = approach(g->rest_mix, g->rest ? 1.0f : 0.0f, (float)dt_ms / 1200.0f);
-    int show_clock = g->rest && g->standby == STANDBY_CLOCK && g->clock_valid && g->night_dim >= 1;
+    int show_clock = g->rest && g->standby != STANDBY_EYES && (g->clock_valid || g->standby == STANDBY_SKY) && g->night_dim >= 1;
     g->clock_mix = approach(g->clock_mix, show_clock ? 1.0f : 0.0f, (float)dt_ms / 1500.0f);
     g->near_mix = approach(g->near_mix, g->near ? 1.0f : 0.0f, (float)dt_ms / 800.0f);
     g->band_flash = approach(g->band_flash, 0, (float)dt_ms / 2500.0f);
@@ -873,12 +873,14 @@ void globe_render(globe_t *g, uint8_t out[GLOBE_TOTAL * 3]) {
         float clock_px = 0;
         if (g->clock_mix > 0) {
             int col = (int)lroundf(L->gu), row = (int)lroundf(L->gv);
-            if (L->front < GLOBE_FACE_HALF_DEG && fabsf(L->gu - col) < 0.3f)
+            if (L->front < GLOBE_FACE_HALF_DEG && fabsf(L->gu - col) < 0.3f && g->standby != STANDBY_SKY && g->clock_valid)
                 clock_px = clock_w * clock_cell(g, col, row) + temp_w * temp_cell(g, col, row) + next_w * next_cell(g, col, row);
-            weather_light(g, L, k, tmp);
+            if (g->standby != STANDBY_MINIMAL) weather_light(g, L, k, tmp);
+            else tmp[0] = tmp[1] = tmp[2] = 0;
             /* 字那一块天气淡一点，数字才清楚 */
             float behind = (fabsf(L->gu - 15.5f) < 15 && L->gv > CLOCK_ROW - 2 && L->gv < CLOCK_ROW + 9 && L->front < GLOBE_FACE_HALF_DEG) ? 0.2f : 1;
-            float far_dim = 0.5f + 0.5f * g->near_mix;                 /* 远处的样子：天气淡一半，字更显眼 */
+            float far_dim = g->standby == STANDBY_SKY ? 1.3f : 0.5f + 0.5f * g->near_mix;   /* 远处的样子：天气淡一半，字更显眼；「窗」只有天，亮一点 */
+            if (g->standby == STANDBY_SKY) behind = 1;
             for (int i = 0; i < 3; i++) extra[i] += tmp[i] * behind * far_dim * g->clock_mix;
         }
         band_light(g, L, tmp);

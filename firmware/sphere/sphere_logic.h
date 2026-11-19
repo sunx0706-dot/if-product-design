@@ -62,6 +62,7 @@ typedef struct {
     face_id_t speak_face;             /* 这次说话用的表情（大脑给的） */
     int confirm_pending;              /* 正在等你确认（付款、发消息） */
     int fp_enrolling;                 /* 正在录指纹（等手指按两次） */
+    uint32_t peek_until;              /* 说「几点了」：这一刻之前把时钟亮出来（e->now 毫秒；0 = 没有） */
     /* 人 */
     int person;
     int person_close;                 /* 人走到了 EVE_WAKE_SIZE 那么近 */
@@ -128,6 +129,11 @@ void eve_shutdown(eve_t *e);                         /* 关机（语音说「关
 void eve_touch(eve_t *e);                            /* 有人碰了 / 按了：当作有动静 */
 /* 录指纹（说「录入指纹」）：请底座进入录入，手指按两次；slot 1–200，家里每个人一个编号。结果作为事件告诉大脑 */
 void eve_fp_enroll(eve_t *e, int slot);
+/* 本地口令（不联网也能用，球里的离线命令词识别出来的）：
+ *   light_on 开灯（整球暖光）、light_off 关灯（关掉氛围灯）、time 几点了（把时钟亮出来 8 秒）、
+ *   alarm_stop 别响了、snooze 再睡五分钟、sleep 睡觉了（15 分钟慢慢暗下去）。认识就返回 1 */
+#define EVE_PEEK_MS 8000
+int eve_local_command(eve_t *e, const char *key);
 /* 删指纹：slot 1–200；0 = 全部删除 */
 void eve_fp_delete(eve_t *e, int slot);
 void eve_rx_byte(eve_t *e, uint8_t b);

@@ -8,6 +8,7 @@
 #ifndef EVE_HOME_H
 #define EVE_HOME_H
 
+#include <mutex>
 #include <string>
 
 #include "eve_cloud.h"
@@ -27,6 +28,8 @@ private:
     EveCodec* codec_;
     float lat_ = 31.23f, lon_ = 121.47f;             // 天气用的位置（默认上海；大脑按主人的城市设）
     bool alarms_dirty_ = false;
+    std::string remind_;                          // 大脑要伊芙主动说的一句（remind 命令），空闲时念
+    std::mutex remind_mutex_;
     EveCloud cloud_;                                 // 每 10 秒问大脑有没有给球的命令
 
     void LoadSettings();

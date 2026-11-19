@@ -134,7 +134,7 @@ def parse_events(ics, z):
         elif line == 'END:VEVENT' and cur is not None:
             if 'start' in cur:
                 cur.setdefault('end', cur['start'])
-                out.append({'title': cur.get('title', '（没写标题）'),
+                out.append({'title': cur.get('title', '（没写标题）'), 'location': cur.get('location', ''),
                             'start': cur['start'].strftime('%Y-%m-%dT%H:%M'), 'end': cur['end'].strftime('%Y-%m-%dT%H:%M')})
             cur = None
         elif cur is not None and ':' in line:
@@ -142,6 +142,8 @@ def parse_events(ics, z):
             name, _, params = head.partition(';')
             if name == 'SUMMARY':
                 cur['title'] = value.replace('\\,', ',').replace('\\;', ';').replace('\\n', ' ')
+            elif name == 'LOCATION':
+                cur['location'] = value.replace('\\,', ',').replace('\\;', ';').replace('\\n', ' ')
             elif name in ('DTSTART', 'DTEND'):
                 try:
                     cur['start' if name == 'DTSTART' else 'end'] = _when(value, params, z)

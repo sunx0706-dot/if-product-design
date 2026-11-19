@@ -237,6 +237,22 @@ int main(void) {
         fflush(stdout);
         assert(w.clock_mix > 0.99f && digits > 40 && sky > 100);
         assert(globe_power_mw(out) <= GLOBE_CAP_STANDBY_MW);                /* 待机要省电 */
+        /* 换表盘：「极简」只有字、天上不亮；「窗」只有天、没有字 */
+        int cnt[2][2];
+        for (int s = 0; s < 2; s++) {
+            globe_set_standby(&w, s ? STANDBY_SKY : STANDBY_MINIMAL);
+            for (int k = 0; k < 60; k++) globe_tick(&w, 20);
+            globe_render(&w, out);
+            cnt[s][0] = cnt[s][1] = 0;
+            for (int k = 0; k < GLOBE_TOTAL; k++) {
+                const globe_led_info_t *L = &GLOBE_LEDS[k];
+                const uint8_t *o = &out[k * 3];
+                if (L->front < GLOBE_FACE_HALF_DEG && L->gv >= 8 && L->gv < 15 && o[1] > 30 && o[2] > 30) cnt[s][0]++;
+                if (L->polar < 30 && lit(k)) cnt[s][1]++;
+            }
+        }
+        printf("表盘：极简 字 %d / 天 %d；窗 字 %d / 天 %d\n", cnt[0][0], cnt[0][1], cnt[1][0], cnt[1][1]);
+        assert(cnt[0][0] > 40 && cnt[0][1] == 0 && cnt[1][0] < 10 && cnt[1][1] > 100);
         /* 改成「闭着的眼睛」：时钟收掉 */
         globe_set_standby(&w, STANDBY_EYES);
         for (int k = 0; k < 150; k++) globe_tick(&w, 20);

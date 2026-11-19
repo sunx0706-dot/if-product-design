@@ -137,6 +137,13 @@ bool EveCloud::PostInbox(const std::string& app, const std::string& sender, cons
     return status == 200;
 }
 
+bool EveCloud::PostPresence(const char* state) {
+    if (!Linked()) return false;
+    int status;
+    Request("POST", "/v1/users/" + user_ + "/presence", std::string("{\"state\":\"") + state + "\"}", &status);
+    return status == 200;
+}
+
 int EveCloud::NextEventMin() {
     if (!Linked()) return -2;
     int status;

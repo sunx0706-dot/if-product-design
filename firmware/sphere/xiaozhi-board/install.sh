@@ -37,5 +37,21 @@ V="$XZ/main/boards/common/esp_video.h"
 if grep -q "^class EspVideo : public Camera {" "$V"; then
   awk '{ if (prev ~ /^class EspVideo : public Camera \{/ && $0 ~ /^private:/) print "protected:"; else print; prev=$0 }' "$V" > "$V.new" && mv "$V.new" "$V"
 fi
+W="$XZ/main/audio/wake_words/custom_wake_word.cc"
+# 本地口令（断网也能用）：小智的离线命令词引擎本来只认唤醒词，别的命令丢掉。这里加两处：
+#   ① 唤醒词后面把伊芙的口令（eve_offline_commands，板子里定义）也登记进去；② 认出来不是唤醒词就交给 eve_offline_command
+if [ -f "$W" ] && ! grep -q eve_offline_command "$W"; then
+  python3 - "$W" <<'PY'
+import sys
+p = sys.argv[1]; t = open(p, encoding='utf-8').read()
+a = 'commands_.push_back({CONFIG_CUSTOM_WAKE_WORD, CONFIG_CUSTOM_WAKE_WORD_DISPLAY, "wake"});'
+b = 'if (command.action == "wake") {'
+assert a in t and b in t, '小智的 custom_wake_word.cc 变了：本地口令的补丁要重新对一下'
+t = t.replace(a, a + '\n        if (eve_offline_commands) for (const char* const* c = eve_offline_commands(); *c; c += 2) commands_.push_back({c[0], c[1], "eve"});', 1)
+t = t.replace(b, 'if (command.action == "eve") {\n                    if (eve_offline_command) eve_offline_command(command.text.c_str());\n                } else ' + b, 1)
+t = t.replace('#include <esp_mn_speech_commands.h>', '#include <esp_mn_speech_commands.h>\n\nextern "C" const char* const* eve_offline_commands() __attribute__((weak));\nextern "C" void eve_offline_command(const char* key) __attribute__((weak));', 1)
+open(p, 'w', encoding='utf-8').write(t)
+PY
+fi
 echo "装好了：$DST"
 echo "接着：cd $XZ && idf.py set-target esp32p4 && idf.py menuconfig（Xiaozhi Assistant → Board Type → 伊芙球内主板）&& idf.py build"

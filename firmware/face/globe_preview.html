@@ -214,7 +214,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
         <button type="button" role="tab" data-tab="demo" aria-selected="true">演示</button>
         <button type="button" role="tab" data-tab="play" aria-selected="false">互动</button>
         <button type="button" role="tab" data-tab="near" aria-selected="false">待机</button>
-        <button type="button" role="tab" data-tab="talk" aria-selected="false">认人</button>
+        <button type="button" role="tab" data-tab="talk" aria-selected="false">生活</button>
         <button type="button" role="tab" data-tab="music" aria-selected="false">放歌</button>
         <button type="button" role="tab" data-tab="dress" aria-selected="false">装扮</button>
         <button type="button" role="tab" data-tab="lib" aria-selected="false">表情</button>
@@ -308,20 +308,34 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
           <button type="button" data-d="1.5">走到跟前</button>
           <button type="button" id="near-ev">＋ 25 分钟后的日程</button>
         </div>
+        <div class="block" style="padding-top:4px">
+          <p class="label">表盘 · 待机画面</p>
+          <div class="live" role="group" aria-label="表盘" id="face-btns">
+            <button type="button" data-st="clock" aria-pressed="true">时钟 + 天气</button>
+            <button type="button" data-st="minimal">极简</button>
+            <button type="button" data-st="sky">窗</button>
+            <button type="button" data-st="eyes">闭眼呼吸</button>
+          </div>
+        </div>
         <p class="say" id="near-note" aria-live="polite">先点「没人」：伊芙休息，球上显示时钟。</p>
         <details class="more"><summary>规则</summary><p>摄像头里人的框高占画面 45% 以上（约 3.5 米内）算「近」：时钟、气温、「小日历 + 还有几分钟」轮流；75% 以上（约 2 米）才醒。远处走过不叫醒。日程只显示分钟数，不显示是什么事。演示里字按白天亮度画，休息前的 90 秒等待缩短了。</p></details>
       </div>
 
       <div class="tab" role="tabpanel" id="t-talk" hidden>
-        <div class="tab-head"><h2>认得人，懂分寸</h2><p>大脑认出是谁以后怎么说话。点一段，大球跟着听和说。</p></div>
+        <div class="tab-head"><h2>像家里的一员</h2><p>认得人、懂分寸、记得琐事、越处越熟。点一段，大球跟着听和说。</p></div>
         <div class="live" role="group" aria-label="对话" id="talk-btns">
           <button type="button" data-sc="family">认出是妈妈</button>
           <button type="button" data-sc="guest">家里有客人</button>
           <button type="button" data-sc="private">家人问私事</button>
           <button type="button" data-sc="cold">主人感冒了</button>
+          <button type="button" data-sc="chore">狗喂了吗</button>
+          <button type="button" data-sc="leave">该出门了</button>
+          <button type="button" data-sc="days">认识 100 天</button>
+          <button type="button" data-sc="offline">断网也听得懂</button>
+          <button type="button" data-sc="lights">看到人就开灯</button>
         </div>
         <ol class="chat" id="chat" aria-live="polite"></ol>
-        <details class="more"><summary>说明</summary><p>声纹认人在服务器上跑（brain/eve/voiceprint.py、presence.py），这里按真实规则演一遍，回答的句子是示例；真机上是大模型按同样规则自己说。</p></details>
+        <details class="more"><summary>说明</summary><p>认人、家务、熟悉程度、出门提醒、开灯都在大脑里（brain/eve/voiceprint.py、presence.py、companion.py），断网口令在球里。这里按真实规则演一遍，回答的句子是示例；真机上是大模型按同样规则自己说。</p></details>
       </div>
 
       <div class="tab" role="tabpanel" id="t-music" hidden>
@@ -2225,14 +2239,14 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     }
     return 0;
   }
-  const STBY = { nearMix: 0, clockMix: 0, t: 0, next: 0, sleepAt: 0, grid: new Float32Array(32 * 32 * 3), leds: new Float32Array(N * 3), out: new Float32Array(N * 3) };
+  const STBY = { style: 'clock', nearMix: 0, clockMix: 0, t: 0, next: 0, sleepAt: 0, grid: new Float32Array(32 * 32 * 3), leds: new Float32Array(N * 3), out: new Float32Array(N * 3) };
   const hash01 = k => { k = (k ^ (k >>> 16)) >>> 0; k = Math.imul(k, 0x7feb352d) >>> 0; k = (k ^ (k >>> 15)) >>> 0; k = Math.imul(k, 0x846ca68b) >>> 0; k = (k ^ (k >>> 16)) >>> 0; return (k & 0xFFFFFF) / 16777216; };
   const personM = () => !SIM.person.shown ? null : (SIM.person.m == null ? 1.5 : SIM.person.m);   // 俯视图里的人算站在跟前
   const nextMin = () => STBY.next ? Math.floor((STBY.next - Date.now()) / 60000) : -1;
   function stbyTick(dt) {
     STBY.t += dt;
     const m = personM(), near = m != null && sizeAt(m) >= NEAR_SIZE;
-    STBY.clockMix += ((SIM.asleep ? 1 : 0) - STBY.clockMix) * Math.min(1, dt / 1500 * 3);
+    STBY.clockMix += ((SIM.asleep && STBY.style !== 'eyes' ? 1 : 0) - STBY.clockMix) * Math.min(1, dt / 1500 * 3);
     STBY.nearMix += ((near ? 1 : 0) - STBY.nearMix) * Math.min(1, dt / 800 * 3);
     if (STBY.next && nextMin() < 0) STBY.next = 0;
     if (STBY.sleepAt && SIM.now >= STBY.sleepAt) {            // 演示：90 秒缩短成 4 秒
@@ -2261,6 +2275,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     const g = STBY.grid; g.fill(0);
     const farK = 1 + 0.35 * (1 - STBY.nearMix), b = 0.55 * farK * STBY.clockMix;   // 真机晚上字暗一半（0.25）；网页里按白天亮度画，免得看不清
     for (let row = 0; row < 32; row++) for (let col = 0; col < 32; col++) {
+      if (STBY.style === 'sky') continue;
       const px = cw * textCell(clockG, col, row) + tw * textCell(tempG, col, row) + (n >= 0 ? nw * textCell(nextG, col, row) : 0);
       if (px <= 0) continue;
       const v = duty(Math.min(1, b * px));
@@ -2270,7 +2285,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     for (let k = 0; k < N; k++) {
       const sky = Math.max(0, Math.min(1, (78 - LED_POLAR[k]) / 55));
       let r = 0, gg = 0, bb = 0;
-      if (sky > 0) {
+      if (sky > 0 && STBY.style !== 'minimal') {
         if (night) {
           r = 0.03; gg = 0.05; bb = 0.16;
           if (hash01(k * 7919) < 0.05) { const tw2 = 0.5 + 0.5 * Math.sin(t * (1.3 + 2 * hash01(k)) + k); r += 0.32 * tw2; gg += 0.32 * tw2; bb += 0.32 * tw2; }
@@ -2281,7 +2296,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
           r += 0.75 * sun; gg += 0.55 * sun; bb += 0.20 * sun;
         }
         const behind = Math.abs(LED_AZ[k]) < 40 && LED_POLAR[k] > 60 ? 0.2 : 1;   // 字那一块天气淡一点
-        const s = sky * behind * farDim * STBY.clockMix;
+        const s = sky * (STBY.style === 'sky' ? 1.3 : behind * farDim) * STBY.clockMix;
         r *= s; gg *= s; bb *= s;
       }
       const keep = 1 - STBY.clockMix;                          // 显示时钟时眼睛退下去
@@ -2368,6 +2383,14 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   room.addEventListener('pointerdown', e => { roomDrag = true; room.setPointerCapture(e.pointerId); setPersonM(Math.round(roomM(e) * 10) / 10); });
   room.addEventListener('pointermove', e => { if (roomDrag) setPersonM(Math.round(roomM(e) * 10) / 10); });
   room.addEventListener('pointerup', () => { roomDrag = false; });
+  const FACE_NOTE = { clock: '时钟 + 天气：默认的待机画面。', minimal: '极简：只有时钟，不画天气，更安静、更省电。', sky: '窗：只有天空和天气，不显示字，像一扇小窗（晴天的太阳、夜里的星星、雨丝、雪）。', eyes: '闭眼呼吸：不显示时钟，闭着眼睛暗暗地呼吸。' };
+  document.querySelectorAll('#face-btns button').forEach(b => b.addEventListener('click', () => {
+    STBY.style = b.dataset.st;
+    document.querySelectorAll('#face-btns button').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+    if (!SIM.asleep) setPersonM(null);
+    SIM.asleep = true; markState();
+    nearNote.textContent = FACE_NOTE[STBY.style] + '（真机上在 App 里换，或者跟伊芙说「待机换成窗」）';
+  }));
   document.getElementById('near-ev').addEventListener('click', () => {
     STBY.next = Date.now() + 25 * 60000 + 30000;
     nearNote.textContent = '加了一个 25 分钟后的日程（球只拿到分钟数，看不到是什么事）。人走近到 3.6 米以内，时钟、气温之后会出现「小日历 + 25」。';
@@ -2413,6 +2436,47 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
       ['eve', '这个要主人来办哦。', '认不准是谁 → 当访客：能聊天、点歌，付款和消息不办'],
     ],
   };
+  Object.assign(SCENES, {
+    chore: [
+      ['sys', '下午 6:05，声纹认出：妈妈'],
+      ['妈妈', '伊芙，狗喂过了，喂了半碗。'],
+      ['eve', '好，记下了。', '全家共用一份：谁、几点、备注'],
+      ['sys', '晚上 8:30，声纹认出：主人·小林（刚回家）'],
+      ['小林', '狗喂了吗？'],
+      ['eve', '喂过了，妈妈 6 点多喂的，喂了半碗。'],
+      ['小林', '那妈妈今天吃药了吗？'],
+      ['eve', '今天还没人跟我说过。等会儿我问问她？'],
+    ],
+    leave: [
+      ['sys', '日程：15:00 看牙 · 仁济医院（定日程时伊芙问了一句地点）'],
+      ['sys', '14:15 · 按现在的路况开车 35 分钟 · 今天降雨概率 70%'],
+      ['eve', '三点要去仁济医院看牙，按现在的路况路上大概 35 分钟，再过 10 分钟该出发了。今天可能下雨，记得带伞。', '挂坠戴在身上就从挂坠说，不在就从球说'],
+      ['小林', '好，我收拾一下。'],
+    ],
+    days: [
+      ['sys', '早上 7:30 闹钟停了 · 今天是认识第 100 天（说过 900 多句话：老朋友）'],
+      ['eve', '早上好小林！今天晴，最高 18 度。对了，今天是我们认识第 100 天。', '只提一次；越熟说话越放松，表情也更丰富'],
+      ['小林', '哈，这么快。'],
+      ['eve', '是啊，第一天你还问我会不会把你的歌单记错呢。'],
+      ['sys', '对比：刚认识第 3 天时，同一个早上她只会客气地说天气和日程'],
+    ],
+    offline: [
+      ['sys', '家里断网了（路由器坏了）'],
+      ['小林', '伊芙，几点了？'],
+      ['eve', '（球上亮出时钟 8 秒）', '断网也认得 6 句：开灯、关灯、几点了、别响了、再睡五分钟、睡觉了'],
+      ['小林', '关灯。'],
+      ['eve', '（氛围灯关掉，眼睛开心地眨一下）', '在球里自己认出来，不经过网络'],
+      ['sys', '闹钟、计时器、看人、表情照常；要聊天、查东西得等网好了'],
+    ],
+    lights: [
+      ['sys', '设置过：「看到人就开灯」管客厅灯（伊芙的摄像头在球里判断，画面不上传）'],
+      ['sys', '19:40 天黑了，客厅空了 40 分钟'],
+      ['sys', '有人走进来 → 球告诉大脑「来人了」→ 客厅灯打开'],
+      ['小林', '哟，灯自己开了。'],
+      ['eve', '欢迎回来。'],
+      ['sys', '22:50 大家都去睡了，客厅没人 30 分钟 → 伊芙开的灯自动关掉'],
+    ],
+  });
   let chatTimer = null;
   document.querySelectorAll('#talk-btns button').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('#talk-btns button').forEach(o => o.setAttribute('aria-pressed', o === b));
@@ -2458,7 +2522,8 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     else if (SIM.muted) { txt = '静音（麦克风断电）'; col = '#ff4d4d'; }
     else if (SIM.asleep) {
       const m = personM();
-      txt = m == null ? '休息 · 没人 · 大字时钟' : sizeAt(m) >= NEAR_SIZE ? `休息 · 有人在 ${m.toFixed(1)} 米 · 时钟/气温/日程轮流` : `休息 · 有人在 ${m.toFixed(1)} 米外 · 大字时钟`;
+      const SN = { clock: '', minimal: '极简 · ', sky: '窗 · ', eyes: '闭眼呼吸 · ' };
+      txt = STBY.style !== 'clock' ? '休息 · ' + SN[STBY.style] + (m == null ? '没人' : `有人在 ${m.toFixed(1)} 米`) : m == null ? '休息 · 没人 · 大字时钟' : sizeAt(m) >= NEAR_SIZE ? `休息 · 有人在 ${m.toFixed(1)} 米 · 时钟/气温/日程轮流` : `休息 · 有人在 ${m.toFixed(1)} 米外 · 大字时钟`;
       col = '#8fa6b8';
     } else {
       txt = (MUS.on ? '放歌 · ' : '') + (APP_CN[SIM.app] || '醒着');

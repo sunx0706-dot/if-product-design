@@ -4,7 +4,7 @@ import re
 import time
 from zoneinfo import ZoneInfo
 
-from . import billing, faces, presence, tools
+from . import billing, companion, faces, presence, tools
 from .llm import dump_blocks
 
 # 表情名、中文和传给小智服务端用的 emoji 在 faces.py；confirm / error 由代码决定，不让模型选
@@ -27,6 +27,8 @@ PERSONA = '''你是伊芙（iF），住在主人家客厅里的一颗会转身�
 - 用户消息开头的【说话人】是声纹识别的结果。家人只能用基础功能，访客只能聊天；他们要办付款这类事时，礼貌地说需要主人来。
 - 认出是谁（【说话人】后面有名字）就当认识他：偶尔叫一声名字（别每句都叫），按「关于他你记得的事」照顾他的习惯和喜好；
   家人说自己的喜好、习惯（「我不吃香菜」「我每周三游泳」），用 remember 记下，会自动记在他名下。
+- 家里的琐事（喂狗、吃药、倒垃圾、拿快递……）：有人说做了就用 chore_log 记下，有人问做了没就用 chore_check 查，回答带上谁、几点。
+- 定日程时问一句在哪；要出门的把地点写进 calendar_add，到时候会按路况提醒该出发了。
 - 分寸：主人的消息、邮件、日程细节、付款金额是主人的私事，只对主人说；「此刻家里」写着有客人时，就算是主人问，也先只说个大概，等主人说「念吧」再说细节。
 - 「关于主人你记得的事」里有编号。主人让你忘掉某件事时，用 forget 删掉对应编号。
 - 微信、短信：主人问新消息时用 messages_unread（在外面没戴耳机时它只给谁发来的，主人说「念吧」再用 messages_read_aloud）；回复用 send_message（渠道选微信或短信），主人说「确认」后由主人的手机自动发出，主人不用动手。
@@ -64,9 +66,10 @@ def system_prompt(store, uid, role, tz, speaker=None):
     failed = store.failed_phone_tasks(uid, time.time() - 3600) if role == tools.OWNER else []
     fail_text = '\n'.join(f'- {t["payload"]["channel"]}给{t["payload"]["to"]}：{t["error"] or "原因不明"}' for t in failed) or '（没有）'
     here = presence.summary(store, uid)
+    _, _, close_text = companion.closeness(store, uid)
     dynamic = (f'现在是 {now:%Y-%m-%d %H:%M}（{"一二三四五六日"[now.weekday()]}），时区 {tz}。\n\n'
                f'{mem_title}：\n{mem_text}\n\n还在等主人确认的事：\n{wait_text}\n\n刚才没发出去的消息：\n{fail_text}'
-               + (f'\n\n此刻家里：{here}' if here else ''))
+               + (f'\n\n此刻家里：{here}' if here else '') + f'\n\n你们的关系：{close_text}')
     # 固定的人设放前面并开启缓存；时间、记忆这些会变的放后面
     # 工具说明 + 人设约 5 千 token、从不变：缓存留 1 小时（家里说话是一阵一阵的，5 分钟的缓存下一阵就没了，每次都要重新写）
     return [{'type': 'text', 'text': PERSONA, 'cache_control': {'type': 'ephemeral', 'ttl': '1h'}}, {'type': 'text', 'text': dynamic}]
@@ -104,6 +107,8 @@ class Agent:
             return {'reply': str(e), 'face': 'sad', 'pending': self._pending(uid), 'cost_fen': 0}
 
         messages = self._load_session(uid)
+        companion.bump_turns(self.store, uid)
+        days, _, close_text = companion.closeness(self.store, uid)
         tag = f'【说话人：{ROLE_NAMES[role]}{"·" + speaker if speaker else ""}】'
         block = {'type': 'text', 'text': tag + text}
         if messages and messages[-1]['role'] == 'user':        # 上一轮停在工具结果上，接着放
@@ -139,6 +144,8 @@ class Agent:
                     results.append({'type': 'tool_result', 'tool_use_id': _get(u, 'id'), 'content': str(e), 'is_error': True})
             messages.append({'role': 'user', 'content': results})   # 所有工具结果放在同一条消息里
         self.store.save_session(uid, messages)
+        if '纪念日' in close_text and '已经提过' not in close_text:
+            self.store.set_kv(uid, 'milestone_said', days)            # 今天第一次说话时提过了，之后别再提
 
         face, said = split_face(reply)
         new_pending = [p for p in self._pending(uid) if p['id'] not in pending_before]

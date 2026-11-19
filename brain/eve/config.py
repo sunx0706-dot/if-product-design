@@ -43,6 +43,7 @@ class Settings:
     # 备份：设了文件夹就每天把数据库拷一份过去（只留最近 14 份）。最好是另一块盘或网盘挂载的文件夹
     backup_dir: str = field(default_factory=lambda: _env('EVE_BACKUP_DIR', ''))
     backup_hours: float = field(default_factory=lambda: _env('EVE_BACKUP_HOURS', 24.0))
+    reminders: bool = field(default_factory=lambda: _env('EVE_REMINDERS', '1') not in ('0', 'false', 'no'))   # 出门提醒的后台检查（每 5 分钟）
     # 防刷：同一把钥匙（或同一个地址）每分钟最多这么多次请求；配对、认人之外的接口都算
     rate_per_min: int = field(default_factory=lambda: _env('EVE_RATE_PER_MIN', 240))
     # 声纹（voiceprint.py）：3D-Speaker 中文声纹模型文件；相似度到这个数才算认出来（越高越严，认错的少、认不出的多）

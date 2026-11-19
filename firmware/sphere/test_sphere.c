@@ -418,6 +418,22 @@ int main(void) {
         assert(E.globe.next_min == -1 && !E.globe.near);
     }
 
+    /* 17. 本地口令（断网也能用）：开灯 → 暖光氛围灯；关灯 → 关掉；几点了 → 时钟亮 8 秒再收回；不认识的口令不理 */
+    {
+        assert(eve_local_command(&E, "light_on") && E.ambient);
+        run(200);
+        assert(E.globe.mode == GLOBE_AMBIENT);
+        assert(eve_local_command(&E, "light_off") && !E.ambient);
+        run(200);
+        assert(!E.asleep);
+        assert(eve_local_command(&E, "time"));
+        run(2000);
+        assert(E.globe.rest && E.globe.clock_mix > 0.5f && !E.asleep);
+        run(EVE_PEEK_MS);
+        assert(!E.globe.rest && E.peek_until == 0);
+        assert(!eve_local_command(&E, "dance"));
+    }
+
     printf("球里主控行为：全部通过\n");
     return 0;
 }

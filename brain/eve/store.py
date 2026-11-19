@@ -125,6 +125,9 @@ class Store:
             if 'last_used' not in {r[1] for r in self.db.execute('PRAGMA table_info(app_tokens)')}:
                 self.db.execute('ALTER TABLE app_tokens ADD COLUMN last_used REAL')
                 self.db.commit()
+            if 'location' not in {r[1] for r in self.db.execute('PRAGMA table_info(events)')}:   # 日程的地点（出门提醒用）
+                self.db.execute('ALTER TABLE events ADD COLUMN location TEXT')
+                self.db.commit()
             if 'person' not in {r[1] for r in self.db.execute('PRAGMA table_info(memories)')}:   # 记忆分人：家人自己的事记在自己名下
                 self.db.execute('ALTER TABLE memories ADD COLUMN person TEXT')
                 self.db.commit()
@@ -197,6 +200,9 @@ class Store:
             self._q('INSERT INTO devices VALUES (?,?,?,?,?,?)', (did, uid, dname, room, kind, json.dumps(state)))
         return uid
 
+    def user_ids(self):
+        return [r['id'] for r in self._q('SELECT id FROM users')]
+
     def user(self, uid):
         rows = self._q('SELECT * FROM users WHERE id=?', (uid,))
         return dict(rows[0]) if rows else None
@@ -260,9 +266,10 @@ class Store:
         self._q('UPDATE pending SET status=?, decided=?, method=? WHERE user_id=? AND id=?', (status, time.time(), method, uid, pid))
 
     # ---------- 日历 / 随口记 ----------
-    def add_event(self, uid, title, start, end):
+    def add_event(self, uid, title, start, end, location=None):
         eid = new_id()
-        self._q('INSERT INTO events VALUES (?,?,?,?,?,?)', (eid, uid, title, start, end, time.time()))
+        self._q('INSERT INTO events (id, user_id, title, start, end, created, location) VALUES (?,?,?,?,?,?,?)',
+                (eid, uid, title, start, end, time.time(), location or None))
         return eid
 
     def events(self, uid, day_prefix=None):
