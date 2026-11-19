@@ -21,13 +21,16 @@ mini = {n: {'color': mini_faces.color(n), 'cells': [[c, r, round(v, 2)] for (c, 
         for n in mini_faces.FACES}
 page = page.replace('/*MINI_DATA*/', json.dumps(mini, separators=(',', ':')))
 page = page.replace('/*FACE_EMOJI*/', json.dumps(faces.EMOJI, ensure_ascii=False))
+# 照片级底图（tools/render_preview_frames.py → static-html/pframes/）：没有就用网页自己画的球
+pf = ROOT / 'static-html' / 'pframes' / 'frames.json'
+page = page.replace('/*PHOTO_FRAMES*/', pf.read_text(encoding='utf-8') if pf.exists() else 'null')
 (HERE / 'preview' / 'globe_body.html').write_text(page, encoding='utf-8')          # 不带外壳（发布成网页用）
 (HERE / 'preview' / 'globe.html').write_text(
     '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>\n'
     + page + '\n</body></html>\n', encoding='utf-8')
 # 头盔 3D 的数据（tools/helmet_models.py → static-html/helmets3d/）：本地打开时用链接；发布网页时把这个文件夹作为附带文件一起发
-for name in ('helmets3d', 'pendant3d'):                         # 头盔、挂坠外壳的 3D 数据
+for name in ('helmets3d', 'pendant3d', 'pframes'):              # 头盔、挂坠外壳的 3D 数据、照片级底图
     link = HERE / 'preview' / name
     if not link.exists():
         link.symlink_to(ROOT / 'static-html' / name)

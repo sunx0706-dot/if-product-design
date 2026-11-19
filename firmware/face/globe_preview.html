@@ -407,6 +407,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 <script>/*FACE_ENGINE*/</script>
 <script>window.FACE_DATA = /*FACE_DATA*/;</script>
 <script>window.MINI = /*MINI_DATA*/; window.FACE_EMOJI = /*FACE_EMOJI*/;</script>
+<script>window.PHOTO_FRAMES = /*PHOTO_FRAMES*/;</script>
 <script>/*GLOBE_DATA*/</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -734,14 +735,58 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     ctx.restore();
   }
 
+  // 照片模式的碗沿光：24 颗状态灯照进碗沿外侧那圈导光圈，按真实位置投影，光散在白色外壁上
+  function drawRimPhoto(ctx, st, rot, R, cx, cy, W) {
+    if (!st || st.mode === 'off') return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rho = 1.03, y = BASE.top - 0.035, r1 = R * 0.07, r0 = R * 0.018;
+    for (let az = 0; az < 360; az += 2.5) {
+      const a = az * Math.PI / 180, [X, Y, Z] = rot(rho * Math.sin(a), y, rho * Math.cos(a));
+      if (Z < 0.05) continue;                                         // 背面那半圈被球挡住
+      const col = rimColor(st, az), k = Math.min(1, 0.35 + Z);
+      if (col[0] + col[1] + col[2] < 6) continue;
+      const px = cx + X * R, py = cy - Y * R, rgb = col.map(v => Math.min(255, v | 0)).join(',');
+      const g = ctx.createRadialGradient(px, py, 0, px, py, r1);
+      g.addColorStop(0, `rgba(${rgb},${0.55 * k})`); g.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = g; ctx.fillRect(px - r1, py - r1, r1 * 2, r1 * 2);
+      ctx.fillStyle = `rgba(${rgb},${0.9 * k})`; ctx.fillRect(px - r0, py - r0 * 0.5, r0 * 2, r0);
+    }
+    ctx.restore();
+  }
+
   // ---------- 画一个球（主画面和表情库的小图共用） ----------
   // src：每颗灯的 RGB（0–255），full：多少算「满亮」
+  // ---------- 照片级底图（tools/render_preview_frames.py：完全体模型绕一圈拍，灯全关）：有就用照片画球和底座，灯照样实时叠上去 ----------
+  const PHOTO = { list: (window.PHOTO_FRAMES && window.PHOTO_FRAMES.frames) || [], size: (window.PHOTO_FRAMES && window.PHOTO_FRAMES.size) || 1000, img: {}, off: false };
+  PHOTO.pitches = [...new Set(PHOTO.list.map(f => f.pitch))];
+  function photoImg(name) {
+    let im = PHOTO.img[name];
+    if (!im) { im = PHOTO.img[name] = new Image(); im.decoding = 'async'; im.onload = () => { if (typeof draw === 'function') try { draw(); } catch (e) {} }; im.src = 'pframes/' + name + '.webp'; }
+    return im;
+  }
+  PHOTO.list.forEach(f => { if (f.pitch === -8) photoImg(f.name); });             // 平视那一圈先全部载入，转起来不等
+  function photoFrame(view, opts) {
+    if (PHOTO.off || !PHOTO.list.length || (opts.zoom || 1) !== 1 || opts.sleeve) return null;   // 表情库小图、穿底座套时用原来的画法
+    const pitch = PHOTO.pitches.reduce((a, b) => Math.abs(b - view.pitch) < Math.abs(a - view.pitch) ? b : a);
+    const yaw = ((view.yaw % 360) + 360) % 360;
+    let best = null, bd = 1e9;
+    for (const f of PHOTO.list) {
+      if (f.pitch !== pitch) continue;
+      const d = Math.abs(((f.yaw - yaw + 540) % 360) - 180);
+      if (d < bd) { bd = d; best = f; }
+    }
+    const im = best && photoImg(best.name);
+    return im && im.complete && im.naturalWidth ? { f: best, im } : null;
+  }
+
   function drawBall(c, glowC, W, src, full, view, opts) {
     const ctx = c.getContext('2d'), gx = glowC.getContext('2d');
     const zoom = opts.zoom || 1;                    // 表情库的小图：放大并对准眼睛
     const fit = opts.fit || 1;                      // 戴着高帽子的头盔：球缩小一点、往下挪，帽子不出画面
-    const R = W * 0.4 * zoom * fit, cx = W / 2, cy = W * 0.45 + (zoom - 1) * W * 0.12 + (1 - fit) * W * 0.45;
-    const yaw = view.yaw, pitch = view.pitch;
+    const ph = photoFrame(view, opts);                // 照片底图（角度就近取一张，灯按照片的角度画，对得上）
+    const R = W * (ph ? 0.33 : 0.4) * zoom * fit, cx = W / 2, cy = (ph ? W * 0.41 : W * 0.45 + (zoom - 1) * W * 0.12) + (1 - fit) * W * 0.45;
+    const yaw = ph ? ph.f.yaw : view.yaw, pitch = ph ? ph.f.pitch : view.pitch;
     const rot = (x, y, z) => {
       const cY = Math.cos(yaw * Math.PI / 180), sY = Math.sin(yaw * Math.PI / 180);
       const cp = Math.cos(pitch * Math.PI / 180), sp = Math.sin(-pitch * Math.PI / 180);
@@ -756,13 +801,13 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     bg.addColorStop(1, '#0b0d10');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, W);
-    if (pitch < 0) {                                  // 桌面：比墙亮一点的一片
+    if (pitch < 0 && !ph) {                           // 桌面：比墙亮一点的一片（照片里自己有桌面和影子）
       const fy0 = cy - rot(0, BASE.floor, 0)[1] * R;
       const tg = ctx.createLinearGradient(0, fy0 - R * 0.05, 0, W);
       tg.addColorStop(0, 'rgba(255,255,255,0.035)'); tg.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = tg; ctx.fillRect(0, fy0 - R * 0.05, W, W);
     }
-    if (pitch < 0) {
+    if (pitch < 0 && !ph) {
       const fy = cy - rot(0, BASE.floor, 0)[1] * R, flat = Math.sin(-pitch * Math.PI / 180);
       const blob = (r, stops) => {
         const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * R);
@@ -776,13 +821,18 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
       blob(1.05, [[0.5, 'rgba(86,222,255,0.42)'], [1, 'rgba(86,222,255,0)']]);               // 待机光
       ctx.globalCompositeOperation = 'source-over';
     }
-    // 熏黑球壳
-    const sh = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
-    sh.addColorStop(0, '#0a0b0d');                   // 熏黑球壳：几乎全黑，只有一点点反光
-    sh.addColorStop(0.7, '#030304');
-    sh.addColorStop(1, '#000000');
-    ctx.fillStyle = sh;
-    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+    // 熏黑球壳（照片模式：整张照片——球、底座、桌上的影子）
+    const phS = ph ? R / ph.f.r : 0, phX = ph ? cx - ph.f.cx * phS : 0, phY = ph ? cy - ph.f.cy * phS : 0;
+    if (ph) {
+      ctx.drawImage(ph.im, phX, phY, PHOTO.size * phS, PHOTO.size * phS);
+    } else {
+      const sh = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
+      sh.addColorStop(0, '#0a0b0d');                   // 熏黑球壳：几乎全黑，只有一点点反光
+      sh.addColorStop(0.7, '#030304');
+      sh.addColorStop(1, '#000000');
+      ctx.fillStyle = sh;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+    }
     // 灯珠：先画到一层，再加一点模糊光晕，模拟光透过熏黑外壳
     gx.clearRect(0, 0, W, W);
     const spin = (opts.spin || 0) * Math.PI / 180, spC = Math.cos(spin), spS = Math.sin(spin);
@@ -797,6 +847,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
       const x = x0 * spC + z0 * spS, z = -x0 * spS + z0 * spC;     // 电机把球转了 spin 度
       const [X, Y, Z] = rot(x, y, z);
       if (Z <= 0.02) continue;                       // 背面的灯被球挡住
+      if (ph && y < BASE.top) continue;              // 照片模式：碗口以下的灯被底座挡住（照片里的底座已经画好了）
       if (r | g | b) {
         // 每颗灯画成一个小方块（像效果图里那样一格一格），方块沿经纬线摆
         let ex = z, ez = -x;
@@ -825,9 +876,16 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     ctx.globalCompositeOperation = 'lighter';
     softGlow(ctx, glowC, 0, 0, W, W, Math.max(4, Math.round(dot * 2.2)), 0.5);
     softGlow(ctx, glowC, 0, 0, W, W, 2, 1);
-    // 球壳的光泽：边缘一圈环境反光（越靠边越亮），右边一道弧形窗户倒影，左上一个小高光
+    // 球壳的光泽：照片模式把照片里球上的反光再叠一层在灯上面（灯在玻璃后面）；不然边缘一圈环境反光、右边一道窗户倒影、左上一个小高光
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+    if (ph) {
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(ph.im, phX, phY, PHOTO.size * phS, PHOTO.size * phS);
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    } else {
     const fres = ctx.createRadialGradient(cx, cy, R * 0.72, cx, cy, R);
     fres.addColorStop(0, 'rgba(180,190,205,0)');
     fres.addColorStop(1, 'rgba(180,190,205,0.16)');
@@ -852,17 +910,17 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     ctx.fillStyle = hl;
     ctx.fillRect(-R * 0.07, -R * 0.045, R * 0.14, R * 0.09);
     ctx.restore();
+    }
     // 头盔（演示页：盖在球上、跟着球转；在底座之前画，碗沿挡住的地方自然挡住）
     ctx.globalCompositeOperation = 'source-over';
     if (opts.overlay) opts.overlay(ctx, W, R, cx, cy, yaw, pitch, opts.spin || 0);
     // 底座：白陶瓷的碗（外形和 3D 模型一样，逐像素算光影）+ 正面的挂坠
     const bimg = baseImage(W, R, cx, cy, pitch, opts.fast ? 0.5 : 1);
-    ctx.drawImage(bimg, 0, 0, W, W);
+    if (!ph) ctx.drawImage(bimg, 0, 0, W, W);                   // 照片模式：底座照片里已经有了，这里只借它的几何画碗沿光
     if (zoom === 1) {                                           // 表情库的小图只看眼睛，底座上的东西在画面外
-      drawSleeve(ctx, bimg, opts.sleeve, yaw);
-      drawRim(ctx, bimg, W, opts.rim, yaw);
-      drawFingerprint(ctx, rot, R, cx, cy);
-      drawPendant(ctx, rot, R, cx, cy, opts.pend || 'base');
+      if (!ph) drawSleeve(ctx, bimg, opts.sleeve, yaw);
+      if (ph) drawRimPhoto(ctx, opts.rim, rot, R, cx, cy, W); else drawRim(ctx, bimg, W, opts.rim, yaw);
+      if (!ph) { drawFingerprint(ctx, rot, R, cx, cy); drawPendant(ctx, rot, R, cx, cy, opts.pend || 'base'); }
     }
     // 摄像头（跟着球转）
     const [cX, cY, cZ] = rot(camDir[0] * spC + camDir[2] * spS, camDir[1], -camDir[0] * spS + camDir[2] * spC);
