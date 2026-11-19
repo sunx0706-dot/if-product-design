@@ -92,6 +92,16 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
 .card .live button { padding: 5px 10px; font-size: 0.9rem; }
 .card button:disabled { opacity: 0.4; cursor: default; }
 .say { min-height: 3.2em; }
+.cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) { .cards.two { grid-template-columns: minmax(0, 1fr); } }
+#room { width: 100%; max-width: none; aspect-ratio: 2.4; touch-action: none; cursor: ew-resize; }
+.chat { gap: 8px; max-height: 360px; overflow-y: auto; }
+.chat li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); line-height: 1.55; font-size: 0.92rem; }
+.chat li.eve { border-color: color-mix(in srgb, var(--eye) 45%, var(--line)); background: color-mix(in srgb, var(--eye) 7%, var(--panel)); }
+.chat li .who { font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em; }
+.chat li.eve .who { color: var(--eye); }
+.chat li.sys { border-style: dashed; color: var(--muted); font-size: 0.82rem; }
+.chat li .tag { color: var(--amber); }
 /* 头盔：大球下面一排，按类分组 */
 .helm { display: grid; gap: 6px; }
 .helm .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -198,6 +208,39 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
         </div>
         <p class="note say" id="pend-note" aria-live="polite"></p>
         <p class="note">圆顶后面是 17×17 颗小灯（1.6 mm 一颗），外面一圈 23 颗状态灯，和底座碗沿用同一套状态色。整个圆顶就是按键。在底座上没充满时显示小电池；充满了就闭上眼睛、盖上被子睡觉，暗暗的不显眼。戴着时底座上的槽是空的。</p>
+      </div>
+    </div>
+  </section>
+  <section class="play" aria-labelledby="near-h">
+    <div class="lib-head">
+      <h2 id="near-h">远近有别、认得人、懂分寸</h2>
+      <p>学 Apple HomeView 的三处。左边：人离伊芙多远，<b>大球的待机画面</b>就怎么变（时间是你电脑上的真实时间）。右边：大脑认出是谁以后怎么说话，点一段看对话，大球跟着说。</p>
+    </div>
+    <div class="cards two">
+      <div class="card">
+        <h3>待机：远处看大字，走近看细节</h3>
+        <canvas id="room" aria-label="侧面图：左边是伊芙，拖动人改变远近"></canvas>
+        <div class="live" role="group" aria-label="人离多远" id="near-btns">
+          <button type="button" data-d="none">没人</button>
+          <button type="button" data-d="5">站在 5 米外</button>
+          <button type="button" data-d="3">走到 3 米</button>
+          <button type="button" data-d="1.5">走到跟前</button>
+        </div>
+        <div class="live">
+          <button type="button" id="near-ev">加一个 25 分钟后的日程</button>
+        </div>
+        <p class="note say" id="near-note" aria-live="polite">点「没人」：伊芙休息，球上显示时钟。再拖动右边的小人，看画面怎么变。</p>
+      </div>
+      <div class="card">
+        <h3>认人和分寸（大脑那边）</h3>
+        <div class="live" role="group" aria-label="对话" id="talk-btns">
+          <button type="button" data-sc="family">认出是妈妈</button>
+          <button type="button" data-sc="guest">家里有客人</button>
+          <button type="button" data-sc="private">家人问主人的私事</button>
+          <button type="button" data-sc="cold">主人感冒了</button>
+        </div>
+        <ol class="chat" id="chat" aria-live="polite"></ol>
+        <p class="note">声纹认人在服务器上跑（brain/eve/voiceprint.py、presence.py），这里按真实规则演一遍对话，回答的句子是示例。</p>
       </div>
     </div>
   </section>
@@ -980,6 +1023,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     } else if (live) {
       src = gridToLeds(engine.render(), liveLeds); full = 255;
       if (SIM.eyes < 0.999) for (let i = 0; i < src.length; i++) src[i] *= SIM.eyes;     // 睡着：眼睛慢慢灭
+      src = stbyLayer(src);                                                              // 休息时：时钟 + 天气（按远近换）
     }
     const extra = { spin: live ? SIM.ball : 0, rim: rimState(), sleeve: SLV.mat ? SLV : null, pend: pendFace === 'charging' ? 'charge' : pendFace === 'charged' ? 'charged' : 'away' };
     if (HELM.key) {                                                     // 戴着头盔：被盖住的灯不点（和固件 helmet_where 一样）
@@ -1652,6 +1696,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   }
   function seen() {                                  // 摄像头（视角 62°）看得到人吗；看得到就给出人相对球正前方的角度
     if (!SIM.person.shown) return null;
+    if (SIM.person.m != null && SIM.person.m > WAKE_D) return null;   // 远处的人不叫醒她（sphere_logic.c：EVE_WAKE_SIZE）
     const rel = wrap(SIM.person.az - SIM.ball);
     return Math.abs(rel) <= CAM_HALF ? rel : null;
   }
@@ -1705,6 +1750,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   }
   function simTick(dt) {
     SIM.now += dt;
+    stbyTick(dt);
     while (SIM.script.length && SIM.script[0][0] <= SIM.now) SIM.script.shift()[1]();
     if (SIM.walking && SIM.person.shown) SIM.person.az = wrap(SIM.person.az + dt * 0.03);
     if (seen() !== null) wake();
@@ -1747,7 +1793,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     confirm: '付款等你确认：眼睛和碗沿变成琥珀色（安全颜色，不会被音乐、氛围灯借走），一直等到你按指纹。',
     error: '连不上网：粉红色，碗沿先快闪两下再常亮。',
     setup: '配网中：碗沿一颗光点转圈，等你在手机上把 Wi-Fi 告诉它。',
-    sleep: '休息（不是关机）：没人、没说话 90 秒，闭上眼睛，暗暗地慢慢呼吸，碗沿也很暗地呼吸。有人走到摄像头前或者叫它，就醒。只有关机才全黑。',
+    sleep: '休息（不是关机）：没人、没说话 90 秒，眼睛退下去，球上显示时钟和天气（时钟、气温轮流；人走近了再加下一个日程），碗沿很暗地呼吸。有人走到跟前或者叫它，就醒。只有关机才全黑。',
   };
   const stateBtns = [...document.querySelectorAll('#states button')];
   function markState() {
@@ -1869,13 +1915,13 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     const near = SIM.person.shown && Math.hypot((e.clientX - r.left) * s - px, (e.clientY - r.top) * s - py) < dialScale() * 0.4;
     dialDrag = { moved: false, near };
     dial.setPointerCapture(e.pointerId);
-    if (!near) { SIM.person.az = az; SIM.person.d = d; callIt(); }
+    if (!near) { SIM.person.az = az; SIM.person.d = d; SIM.person.m = null; callIt(); }
   });
   dial.addEventListener('pointermove', e => {
     if (!dialDrag || !dialDrag.near) return;
     startLive();
     const [az, d] = dialAz(e);
-    SIM.person.az = az; SIM.person.d = d; dialDrag.moved = true;
+    SIM.person.az = az; SIM.person.d = d; SIM.person.m = null; dialDrag.moved = true;
     pNote.textContent = seen() !== null ? '摄像头看得到你：在正前方 ±25° 里只动眼睛，再偏就转身跟着你。' : '摄像头看不到你（不说话它不知道你在哪）。叫它一声试试。';
   });
   dial.addEventListener('pointerup', () => { dialDrag = null; });
@@ -2051,6 +2097,245 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
   // 动画一般跟着屏幕刷新走（requestAnimationFrame）；有的网页查看器会把它暂停，
   // 所以再加一个定时器兜底：超过 120 ms 没动就由定时器来推
   let lastLoop = 0;
+  // ---------- 待机按远近换（照 globe.c 的时钟 / near_mix，sphere_logic.c 的 EVE_NEAR_SIZE / EVE_WAKE_SIZE） ----------
+  const NEAR_SIZE = 0.45, WAKE_SIZE = 0.75;
+  const sizeAt = m => Math.min(1, 1.7 / (1.04 * m));          // 站着的大人（1.7 m）在摄像头里的框高占画面多少（竖直视角约 55°）
+  const NEAR_D = 1.7 / (1.04 * NEAR_SIZE), WAKE_D = 1.7 / (1.04 * WAKE_SIZE);   // ≈ 3.6 米、2.2 米
+  const FONT57 = [[0x0E,0x11,0x13,0x15,0x19,0x11,0x0E],[0x04,0x0C,0x04,0x04,0x04,0x04,0x0E],[0x0E,0x11,0x01,0x02,0x04,0x08,0x1F],
+    [0x1F,0x02,0x04,0x02,0x01,0x11,0x0E],[0x02,0x06,0x0A,0x12,0x1F,0x02,0x02],[0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E],
+    [0x06,0x08,0x10,0x1E,0x11,0x11,0x0E],[0x1F,0x01,0x02,0x04,0x08,0x08,0x08],[0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E],
+    [0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C],[0x00,0x00,0x00,0x1F,0x00,0x00,0x00],[0x0C,0x12,0x12,0x0C,0x00,0x00,0x00],
+    [0x0A,0x1F,0x11,0x15,0x11,0x1F,0x00]];                    // 0–9、负号、度、小日历
+  const CLOCK_ROW = 8;
+  function textCell(glyph, col, row) {                        // 和 globe.c 的 text_cell 一样：居中摆在 32 列的表情网格里
+    let w = 0;
+    glyph.forEach((g, i) => { w += (g < 0 ? 1 : 5) + (i + 1 < glyph.length ? 1 : 0); });
+    let x = col - (16 - Math.floor((w + 1) / 2)); const r = row - CLOCK_ROW;
+    if (r < 0 || r >= 7 || x < 0 || x >= w) return 0;
+    for (const g of glyph) {
+      const gw = g < 0 ? 1 : 5;
+      if (x < gw) return g < 0 ? (r === 2 || r === 4 ? 1 : 0) : (FONT57[g][r] >> (4 - x)) & 1;
+      x -= gw + 1;
+      if (x < 0) return 0;
+    }
+    return 0;
+  }
+  const STBY = { nearMix: 0, clockMix: 0, t: 0, next: 0, sleepAt: 0, grid: new Float32Array(32 * 32 * 3), leds: new Float32Array(N * 3), out: new Float32Array(N * 3) };
+  const hash01 = k => { k = (k ^ (k >>> 16)) >>> 0; k = Math.imul(k, 0x7feb352d) >>> 0; k = (k ^ (k >>> 15)) >>> 0; k = Math.imul(k, 0x846ca68b) >>> 0; k = (k ^ (k >>> 16)) >>> 0; return (k & 0xFFFFFF) / 16777216; };
+  const personM = () => !SIM.person.shown ? null : (SIM.person.m == null ? 1.5 : SIM.person.m);   // 俯视图里的人算站在跟前
+  const nextMin = () => STBY.next ? Math.floor((STBY.next - Date.now()) / 60000) : -1;
+  function stbyTick(dt) {
+    STBY.t += dt;
+    const m = personM(), near = m != null && sizeAt(m) >= NEAR_SIZE;
+    STBY.clockMix += ((SIM.asleep ? 1 : 0) - STBY.clockMix) * Math.min(1, dt / 1500 * 3);
+    STBY.nearMix += ((near ? 1 : 0) - STBY.nearMix) * Math.min(1, dt / 800 * 3);
+    if (STBY.next && nextMin() < 0) STBY.next = 0;
+    if (STBY.sleepAt && SIM.now >= STBY.sleepAt) {            // 演示：90 秒缩短成 4 秒
+      STBY.sleepAt = 0;
+      if (!SIM.asleep && SIM.app === 'idle' && !SIM.confirm && (m == null || m > WAKE_D)) {
+        SIM.asleep = true; markState();
+        nearNote.textContent = m == null ? '没人了：伊芙去休息，球上显示时钟（真机是 90 秒后，这里缩短成 4 秒）。' : '人在远处、没说话：伊芙照样去休息，远处看得到大字时钟（真机 90 秒，这里 4 秒）。';
+      }
+    }
+  }
+  function stbyWeights() {                                    // 时钟、气温、日程各显示多少（和 globe.c 的 clock_weights 一样）
+    const ph = STBY.t % 12000, win = (a, b) => Math.max(0, Math.min(1, (ph - a) / 400)) * Math.max(0, Math.min(1, (b - ph) / 400));
+    const n = nextMin(), hasN = n >= 0 && n <= 99;
+    let tw, nw = 0;
+    if (hasN) { nw = win(9400, 11800); tw = win(7000, 9400); } else tw = win(8800, 11800);
+    tw *= STBY.nearMix; nw *= STBY.nearMix;
+    return [1 - tw - nw, tw, nw, n];
+  }
+  const duty = s => 255 * s * s * Math.sqrt(s);              // 人眼亮度 → 灯珠占空比（≈ s^2.5）
+  function stbyLayer(eyes) {
+    if (STBY.clockMix < 0.003) return eyes;
+    const now = new Date(), hh = now.getHours(), mm = now.getMinutes(), night = hh < 6 || hh >= 19;
+    const [cw, tw, nw, n] = stbyWeights(), temp = 18;
+    const clockG = [Math.floor(hh / 10), hh % 10, -1, Math.floor(mm / 10), mm % 10], tempG = [Math.floor(temp / 10), temp % 10, 11];
+    const nextG = n >= 10 ? [12, Math.floor(n / 10), n % 10] : [12, Math.max(0, n)];
+    const g = STBY.grid; g.fill(0);
+    const farK = 1 + 0.35 * (1 - STBY.nearMix), b = 0.55 * farK * STBY.clockMix;   // 真机晚上字暗一半（0.25）；网页里按白天亮度画，免得看不清
+    for (let row = 0; row < 32; row++) for (let col = 0; col < 32; col++) {
+      const px = cw * textCell(clockG, col, row) + tw * textCell(tempG, col, row) + (n >= 0 ? nw * textCell(nextG, col, row) : 0);
+      if (px <= 0) continue;
+      const v = duty(Math.min(1, b * px));
+      for (let i = 0; i < 3; i++) g[(row * 32 + col) * 3 + i] = v * EYE[i] / 255;
+    }
+    const txt = gridToLeds(g, STBY.leds), out = STBY.out, farDim = 0.5 + 0.5 * STBY.nearMix, t = STBY.t / 1000;
+    for (let k = 0; k < N; k++) {
+      const sky = Math.max(0, Math.min(1, (78 - LED_POLAR[k]) / 55));
+      let r = 0, gg = 0, bb = 0;
+      if (sky > 0) {
+        if (night) {
+          r = 0.03; gg = 0.05; bb = 0.16;
+          if (hash01(k * 7919) < 0.05) { const tw2 = 0.5 + 0.5 * Math.sin(t * (1.3 + 2 * hash01(k)) + k); r += 0.32 * tw2; gg += 0.32 * tw2; bb += 0.32 * tw2; }
+        } else {
+          r = 0.10; gg = 0.22; bb = 0.42;
+          const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2];
+          const sun = Math.exp(-Math.pow(Math.acos(Math.max(-1, Math.min(1, y * 0.82 + z * 0.57))) / 0.38, 2));
+          r += 0.75 * sun; gg += 0.55 * sun; bb += 0.20 * sun;
+        }
+        const behind = Math.abs(LED_AZ[k]) < 40 && LED_POLAR[k] > 60 ? 0.2 : 1;   // 字那一块天气淡一点
+        const s = sky * behind * farDim * STBY.clockMix;
+        r *= s; gg *= s; bb *= s;
+      }
+      const keep = 1 - STBY.clockMix;                          // 显示时钟时眼睛退下去
+      out[k * 3] = eyes[k * 3] * keep + Math.max(txt[k * 3], duty(Math.min(1, r)));
+      out[k * 3 + 1] = eyes[k * 3 + 1] * keep + Math.max(txt[k * 3 + 1], duty(Math.min(1, gg)));
+      out[k * 3 + 2] = eyes[k * 3 + 2] * keep + Math.max(txt[k * 3 + 2], duty(Math.min(1, bb)));
+    }
+    return out;
+  }
+  // 侧面图：左边伊芙，右边一个人，拖动改远近
+  const room = document.getElementById('room'), nearNote = document.getElementById('near-note');
+  const ROOM_MAX = 6;
+  let RW = 0, RH = 0;
+  const roomX = m => RW * (0.13 + 0.82 * (m - 0.5) / (ROOM_MAX - 0.5));
+  function drawRoom() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(room.clientWidth * dpr);
+    if (!w) return;
+    const h = Math.round(w / 2.4);
+    if (w !== RW || h !== RH) { RW = room.width = w; RH = room.height = h; }
+    const c = room.getContext('2d'), fy = RH * 0.8, fs = Math.round(RW / 38);
+    c.fillStyle = '#0f1216'; c.fillRect(0, 0, RW, RH);
+    const zones = [[0.5, WAKE_D, 'rgba(86,222,255,0.14)', '跟前', '醒来看你'], [WAKE_D, NEAR_D, 'rgba(86,222,255,0.07)', '近', '时钟·气温·日程'], [NEAR_D, ROOM_MAX, 'rgba(255,255,255,0.02)', '远', '只有大字时钟']];
+    c.font = `${fs}px ${getComputedStyle(document.body).fontFamily}`; c.textAlign = 'center';
+    for (const [a, b2, col, name, desc] of zones) {
+      const mx = (roomX(a) + roomX(b2)) / 2;
+      c.fillStyle = col; c.fillRect(roomX(a), 0, roomX(b2) - roomX(a), fy);
+      c.fillStyle = '#e4e7ec'; c.fillText(name, mx, fs * 1.5);
+      c.fillStyle = '#8b929d'; c.fillText(desc, mx, fs * 2.9);
+    }
+    c.strokeStyle = '#2b3038'; c.lineWidth = Math.max(1, RW / 500);
+    c.beginPath(); c.moveTo(0, fy); c.lineTo(RW, fy); c.stroke();
+    c.fillStyle = '#8b929d';
+    for (let mm = 1; mm <= ROOM_MAX; mm++) { const x = roomX(mm); c.fillRect(x, fy, 1, RH * 0.03); c.fillText(mm + ' 米', x, fy + fs * 1.6); }
+    // 伊芙：白色底座 + 黑球 + 眼睛
+    const bx = RW * 0.06, br = RH * 0.12;
+    c.fillStyle = '#e9e9e6'; c.beginPath(); c.moveTo(bx - br * 1.05, fy); c.lineTo(bx + br * 1.05, fy); c.lineTo(bx + br * 0.95, fy - br * 0.75); c.lineTo(bx - br * 0.95, fy - br * 0.75); c.fill();
+    c.fillStyle = '#050607'; c.beginPath(); c.arc(bx, fy - br * 1.55, br, 0, Math.PI * 2); c.fill();
+    c.fillStyle = SIM.asleep ? 'rgba(86,222,255,0.35)' : '#56deff';
+    if (SIM.asleep) c.fillRect(bx + br * 0.2, fy - br * 1.75, br * 0.6, br * 0.28); else for (const dy of [0]) { c.beginPath(); c.arc(bx + br * 0.62, fy - br * 1.6 + dy, br * 0.13, 0, Math.PI * 2); c.fill(); }
+    // 人
+    const m = personM();
+    if (m != null && SIM.person.m != null) {
+      const x = roomX(m), H = RH * 0.46, hr = H * 0.1;
+      c.fillStyle = m <= WAKE_D ? '#56deff' : '#e4e7ec';
+      c.beginPath(); c.arc(x, fy - H + hr, hr, 0, Math.PI * 2); c.fill();
+      c.fillRect(x - hr * 0.75, fy - H + hr * 2.2, hr * 1.5, H * 0.45);
+      c.fillRect(x - hr * 0.6, fy - H * 0.38, hr * 0.5, H * 0.38); c.fillRect(x + hr * 0.1, fy - H * 0.38, hr * 0.5, H * 0.38);
+      c.fillStyle = '#e4e7ec'; c.fillText(m.toFixed(1) + ' 米', x, fy - H - hr * 0.6);
+    } else {
+      c.fillStyle = '#8b929d'; c.fillText(m == null ? '没人（拖这里放一个人）' : '人在俯视图里的位置（算在跟前）', RW * 0.6, fy - RH * 0.3);
+    }
+  }
+  function setPersonM(m) {
+    startLive();
+    if (m == null) {
+      SIM.person.shown = false; SIM.person.m = null; SIM.walking = false;
+      hideBtn.setAttribute('aria-pressed', 'true'); walkBtn.setAttribute('aria-pressed', 'false');
+      if (!SIM.asleep) { setApp('idle'); STBY.sleepAt = SIM.now + 4000; }
+      nearNote.textContent = SIM.asleep ? '没人：伊芙在休息，球上是时钟和天气，眼睛退下去了。' : '人走开了：4 秒后伊芙去休息（真机是 90 秒）。';
+    } else {
+      const was = personM();
+      SIM.person.shown = true; SIM.person.m = m; SIM.person.az = 0; SIM.walking = false;
+      SIM.person.d = 1.45 + 0.8 * (Math.min(m, ROOM_MAX) - 0.5) / (ROOM_MAX - 0.5);
+      hideBtn.setAttribute('aria-pressed', 'false'); walkBtn.setAttribute('aria-pressed', 'false');
+      if (m > WAKE_D) {
+        if (!SIM.asleep && !STBY.sleepAt) { setApp('idle'); STBY.sleepAt = SIM.now + 4000; }
+        nearNote.textContent = sizeAt(m) >= NEAR_SIZE
+          ? `走近到 ${m.toFixed(1)} 米：近处的样子，时钟、气温${nextMin() >= 0 ? '、「小日历 + 还有几分钟」' : ''}轮流（12 秒一轮）。还没醒，不打扰你。`
+          : `${m.toFixed(1)} 米外：远处走过不叫醒她。球上只有时钟，字亮 35%、天气淡一半，远远一眼看清几点。`;
+      } else {
+        STBY.sleepAt = 0;
+        nearNote.textContent = `走到 ${m.toFixed(1)} 米跟前：醒过来，眼睛看着你（摄像头里人的框高过了画面的 75%）。`;
+      }
+      if (was != null && was <= WAKE_D && m > WAKE_D) STBY.sleepAt = SIM.now + 4000;
+    }
+    markState();
+  }
+  document.querySelectorAll('#near-btns button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.d === 'none') { setPersonM(null); if (!SIM.asleep) { SIM.asleep = true; STBY.sleepAt = 0; markState(); nearNote.textContent = '没人：伊芙在休息（演示里直接跳过 90 秒），球上是时钟和天气，眼睛退下去了。'; } }
+    else setPersonM(+b.dataset.d);
+  }));
+  let roomDrag = false;
+  const roomM = e => { const r = room.getBoundingClientRect(); const fx = (e.clientX - r.left) / r.width; return Math.max(0.5, Math.min(ROOM_MAX, 0.5 + (fx - 0.13) / 0.82 * (ROOM_MAX - 0.5))); };
+  room.addEventListener('pointerdown', e => { roomDrag = true; room.setPointerCapture(e.pointerId); setPersonM(Math.round(roomM(e) * 10) / 10); });
+  room.addEventListener('pointermove', e => { if (roomDrag) setPersonM(Math.round(roomM(e) * 10) / 10); });
+  room.addEventListener('pointerup', () => { roomDrag = false; });
+  document.getElementById('near-ev').addEventListener('click', () => {
+    STBY.next = Date.now() + 25 * 60000 + 30000;
+    nearNote.textContent = '加了一个 25 分钟后的日程（球只拿到分钟数，看不到是什么事）。人走近到 3.6 米以内，时钟、气温之后会出现「小日历 + 25」。';
+  });
+
+  // ---------- 认人和分寸：按大脑的真实规则演对话 ----------
+  const chat = document.getElementById('chat');
+  const SCENES = {
+    family: [
+      ['sys', '声纹认出：妈妈（家人）'],
+      ['妈妈', '伊芙，我不吃香菜，记一下。'],
+      ['eve', '记住了，妈妈。', '记在「妈妈」名下：只有妈妈来说话时、和小林能看到'],
+      ['sys', '第二天'],
+      ['妈妈', '今晚做什么菜好？'],
+      ['eve', '妈妈，来个番茄牛腩吧，香菜就不放了。'],
+      ['妈妈', '周三晚上七点我去游泳，帮我记上。'],
+      ['eve', '好，日程里写的是「妈妈：游泳」，小林一看就知道是你的。'],
+    ],
+    guest: [
+      ['sys', '声纹：认不出 → 当成家里有客人（10 分钟内都算）'],
+      ['客人', '哇，这个球好可爱！'],
+      ['eve', '谢谢！我是伊芙。'],
+      ['sys', '声纹认出：主人·小林'],
+      ['小林', '伊芙，有新消息吗？'],
+      ['eve', '老王发来 2 条微信。有客人在，等会儿念给你，还是现在念？', '只说谁发来的、几条，不念内容，也不标成已读'],
+      ['小林', '没关系，念吧。'],
+      ['eve', '老王说：明天的会改到下午三点，记得带合同。'],
+    ],
+    private: [
+      ['sys', '声纹认出：妈妈（家人）'],
+      ['妈妈', '伊芙，小林最近要买什么？'],
+      ['eve', '有 1 件在等小林确认，具体的要小林自己来看哦。', '家人只知道有几件，看不到内容和金额'],
+      ['sys', '声纹认出：主人·小林'],
+      ['小林', '刚才那件是什么？'],
+      ['eve', '湖边酒店明晚大床房，468 元，按一下底座指纹就订。'],
+    ],
+    cold: [
+      ['sys', '小林感冒了，声音和录的声纹差一点点（0.61，门槛 0.65）；小林的手机定位就在家'],
+      ['小林', '伊芙……帮我把空调调到 26 度。'],
+      ['eve', '小林，调好了，26 度。嗓子哑了？多喝点热水。', '差一点 + 手机在家 → 认成小林（学 HomeView：旁边的 iPhone 帮忙确认是你）'],
+      ['sys', '对比：同样哑的声音，小林的手机在 2 公里外'],
+      ['小林?', '伊芙，帮我付一下房租。'],
+      ['eve', '这个要主人来办哦。', '认不准是谁 → 当访客：能聊天、点歌，付款和消息不办'],
+    ],
+  };
+  let chatTimer = null;
+  document.querySelectorAll('#talk-btns button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#talk-btns button').forEach(o => o.setAttribute('aria-pressed', o === b));
+    chat.textContent = ''; clearTimeout(chatTimer);
+    startLive();
+    SIM.person.m = null; SIM.person.shown = true; SIM.person.az = 0; STBY.sleepAt = 0;
+    if (SIM.asleep) { SIM.asleep = false; markState(); }
+    const lines = SCENES[b.dataset.sc].slice();
+    const step = () => {
+      const ln = lines.shift();
+      if (!ln) { setApp('idle'); return; }
+      const [who, text, tag] = ln, li = document.createElement('li');
+      li.className = who === 'eve' ? 'eve' : who === 'sys' ? 'sys' : '';
+      if (who === 'sys') li.textContent = text;
+      else {
+        const w = document.createElement('span'); w.className = 'who'; w.textContent = who === 'eve' ? '伊芙' : who.replace('?', '（声音哑）');
+        const p2 = document.createElement('span'); p2.textContent = text;
+        li.append(w, p2);
+        if (tag) { const tg = document.createElement('span'); tg.className = 'who tag'; tg.textContent = '↳ ' + tag; li.append(tg); }
+      }
+      chat.append(li); chat.scrollTop = chat.scrollHeight;
+      if (who === 'eve') { SIM.speakFace = 'happy'; SIM.app = 'speaking'; }
+      else if (who !== 'sys') SIM.app = 'listening';
+      chatTimer = setTimeout(step, who === 'sys' ? 900 : who === 'eve' ? 2600 : 1600);
+    };
+    step();
+  }));
+
   function loop(now, fallback) {
     lastLoop = performance.now();
     const dt = Math.max(0, Math.min(500, now - last)); last = now;   // 按真实时间走：网页卡的时候也不会把变形拖慢
@@ -2085,6 +2370,7 @@ ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb
     } else if (pendFace === 'charging' || pendEvNow()) draw();  // 底座上挂坠的充电图案在呼吸；在外面的事在动
     drawDial();
     drawPend();
+    drawRoom();
     if (!fallback) requestAnimationFrame(loop);
   }
   setInterval(() => { if (performance.now() - lastLoop > 120) loop(performance.now(), true); }, 33);
