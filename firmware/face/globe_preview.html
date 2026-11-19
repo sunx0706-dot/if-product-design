@@ -3,295 +3,387 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* 布局：左边一个熏黑的球（可拖动转），右边是剧本时间线；窄屏上下排。整页单一深色：像在暗房间里看灯 */
+/* 伊芙球面预览：左边一个产品展台（大球，固定不动），右边一块分页面板。一次只看一件事 */
 :root {
-  --bg: #0c0e11;
-  --panel: #14171c;
-  --line: #252a31;
-  --fg: #e4e7ec;
-  --muted: #8b929d;
+  --bg: #090b0e;
+  --bg2: #0e1115;
+  --panel: #12161b;
+  --panel2: #171b21;
+  --line: #222830;
+  --line2: #2d343d;
+  --fg: #eceff3;
+  --fg2: #b7bec8;
+  --muted: #7f8792;
   --eye: #56deff;
+  --eye-soft: rgba(86, 222, 255, 0.12);
   --amber: #ffc233;
   --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   color-scheme: dark;
 }
+* { box-sizing: border-box; }
 html, body { background: var(--bg); color: var(--fg); }
-body { font-family: var(--sans); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 32px; }
-.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 20px; }
-header { display: grid; gap: 6px; }
-h1 { font-size: 1.5rem; font-weight: 700; margin: 0; text-wrap: balance; letter-spacing: 0.01em; }
-header p { margin: 0; color: var(--muted); max-width: 62ch; line-height: 1.6; }
-.main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 760px) { .main { grid-template-columns: minmax(0, 1fr); } }
-.stage { display: grid; gap: 12px; min-width: 0; }
-.ball { position: relative; width: 100%; max-width: 100%; aspect-ratio: 1; touch-action: none; cursor: grab; }
+body { margin: 0; font-family: var(--sans); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 24px;
+  background: radial-gradient(1200px 700px at 22% 30%, #11161c 0%, var(--bg) 60%) fixed, var(--bg); }
+button, input { font: inherit; }
+canvas { display: block; width: 100%; height: 100%; }
+.app { max-width: 1320px; margin: 0 auto; }
+
+/* 顶栏 */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 18px 14px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.brand h1 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: 0.02em; }
+.brand span { color: var(--muted); font-size: 0.85rem; }
+.stats { display: flex; gap: 6px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.stats div { display: flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg2); }
+.stats span { font-family: var(--sans); font-size: 0.72rem; color: var(--muted); }
+.stats b { font-weight: 500; font-size: 0.9rem; }
+
+/* 两栏：左展台（随页面固定），右面板 */
+.layout { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.stage { position: sticky; top: 12px; display: grid; gap: 10px; min-width: 0; }
+.ball { position: relative; width: 100%; aspect-ratio: 1; border-radius: 20px; overflow: hidden; touch-action: none; cursor: grab;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 30px 60px -30px rgba(0,0,0,0.8); }
 .ball:active { cursor: grabbing; }
-/* 往下翻到表情库时，大球看不见了：右下角浮一个小球，跟大球同步变 */
+.tools { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg2); }
+.seg button { border: 0; background: transparent; color: var(--muted); padding: 4px 12px; border-radius: 999px; font-size: 0.85rem; cursor: pointer; }
+.seg button:hover { color: var(--fg); }
+.seg button[aria-pressed="true"] { background: var(--panel2); color: var(--fg); box-shadow: 0 0 0 1px var(--line2) inset; }
+.toggles { display: inline-flex; gap: 6px; }
 .mini { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); z-index: 5;
-  width: clamp(132px, 34vw, 220px); aspect-ratio: 1; padding: 0; border-radius: 14px; overflow: hidden;
-  border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
-.mini[hidden] { display: none; }
-.mini canvas { display: block; width: 100%; height: 100%; }
-canvas { width: 100%; height: 100%; display: block; }
-.views { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.vlabel { color: var(--muted); font-size: 0.8rem; letter-spacing: 0.04em; margin-right: 2px; }
-button { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
-button:hover { border-color: var(--muted); }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--eye); outline-offset: 2px; }
-button[aria-pressed="true"] { border-color: var(--eye); color: var(--eye); }
-.readout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.readout div { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: grid; gap: 2px; }
-.readout span { font-family: var(--sans); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em; }
-.readout b { font-weight: 500; font-size: 1.05rem; }
-aside { display: grid; gap: 12px; min-width: 0; }
+  width: clamp(120px, 30vw, 200px); aspect-ratio: 1; padding: 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--line2);
+  box-shadow: 0 12px 30px rgba(0,0,0,0.5); cursor: pointer; background: none; }
+.mini[hidden], [hidden] { display: none !important; }
+
+/* 通用按钮：小胶囊 */
+.chip, .live button, .tools .toggles button, .file-btn { font-size: 0.86rem; color: var(--fg2); background: var(--bg2); border: 1px solid var(--line); border-radius: 999px;
+  padding: 5px 12px; cursor: pointer; line-height: 1.4; transition: border-color .15s, color .15s, background .15s; }
+.live button:hover, .tools .toggles button:hover, .file-btn:hover { border-color: var(--line2); color: var(--fg); }
+.live button[aria-pressed="true"], .tools .toggles button[aria-pressed="true"] { border-color: var(--eye); color: var(--eye); background: var(--eye-soft); }
+.live button:disabled { opacity: 0.35; cursor: default; }
+button:focus-visible, input:focus-visible, .file-btn:focus-visible { outline: 2px solid var(--eye); outline-offset: 2px; }
+.live { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* 面板 + 分页 */
+.panel { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+.tabs { display: flex; gap: 2px; padding: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; background: var(--bg2); }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: 0 0 auto; border: 0; background: transparent; color: var(--muted); padding: 8px 14px; border-radius: 12px; font-size: 0.92rem; cursor: pointer; white-space: nowrap; }
+.tabs button:hover { color: var(--fg); }
+.tabs button[aria-selected="true"] { color: var(--fg); background: var(--panel2); box-shadow: 0 0 0 1px var(--line2) inset; }
+.tabs button[aria-selected="true"]::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--eye); margin-right: 7px; vertical-align: 2px; box-shadow: 0 0 8px var(--eye); }
+.tab { padding: 18px 18px 20px; display: grid; gap: 16px; min-width: 0; }
+.tab-head { display: grid; gap: 4px; }
+.tab-head h2 { margin: 0; font-size: 1.12rem; font-weight: 600; text-wrap: balance; }
+.tab-head p { margin: 0; color: var(--muted); font-size: 0.88rem; max-width: 60ch; }
+.block { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); min-width: 0; }
+.block:first-of-type { border-top: 0; padding-top: 0; }
+.label { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.say { margin: 0; min-height: 3.1em; font-size: 0.88rem; color: var(--fg2); padding: 10px 12px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); }
+.note { margin: 0; color: var(--muted); font-size: 0.82rem; line-height: 1.65; }
+details.more { color: var(--muted); font-size: 0.82rem; }
+details.more summary { cursor: pointer; color: var(--muted); list-style: none; display: inline-flex; gap: 6px; align-items: center; }
+details.more summary::before { content: "＋"; font-size: 0.8rem; }
+details.more[open] summary::before { content: "－"; }
+details.more p { margin: 8px 0 0; line-height: 1.7; }
+.split { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.split > canvas { max-width: 240px; aspect-ratio: 1; height: auto; justify-self: center; touch-action: none; }
+#dial { cursor: pointer; }
+
+/* 演示：时间线 */
 .transport { display: flex; gap: 10px; align-items: center; }
+.transport button { font-size: 0.86rem; color: var(--fg); background: var(--panel2); border: 1px solid var(--line2); border-radius: 999px; padding: 5px 14px; cursor: pointer; }
 .transport input { flex: 1; min-width: 0; accent-color: var(--eye); }
-.time { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.85rem; }
-ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-ol button { width: 100%; text-align: left; display: grid; grid-template-columns: 3.2em minmax(0, 1fr); gap: 8px; padding: 10px 12px; line-height: 1.5; }
-ol button .t { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-ol button.now { border-color: var(--eye); background: color-mix(in srgb, var(--eye) 8%, var(--panel)); }
-ol button.safety.now { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 8%, var(--panel)); }
-.note { color: var(--muted); font-size: 0.85rem; line-height: 1.6; margin: 0; }
-.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 0.8rem; }
-.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
-@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
-.library { display: grid; gap: 14px; }
-.lib-head { display: grid; gap: 8px; }
-.lib-head h2 { margin: 0; font-size: 1.15rem; }
-.lib-head p { margin: 0; color: var(--muted); line-height: 1.6; max-width: 70ch; }
-.lib-head b { color: var(--fg); font-weight: 500; }
-.live { display: flex; flex-wrap: wrap; gap: 8px; }
-.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
-.grid button { width: 100%; display: grid; gap: 4px; justify-items: center; padding: 6px 4px 8px; }
-.grid canvas { width: 100%; max-width: 116px; aspect-ratio: 1; height: auto; border-radius: 4px; }
-.grid span { font-size: 0.8rem; color: var(--muted); }
-.grid button.now { border-color: var(--eye); }
+.time { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.82rem; min-width: 4.5em; text-align: right; }
+ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+#cues button { width: 100%; text-align: left; display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 10px; padding: 9px 12px; line-height: 1.5;
+  background: transparent; border: 0; border-left: 2px solid transparent; border-radius: 0 10px 10px 0; color: var(--fg2); cursor: pointer; font-size: 0.88rem; }
+#cues button:hover { background: var(--bg2); }
+#cues button .t { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.8rem; padding-top: 1px; }
+#cues button.now { border-left-color: var(--eye); background: var(--eye-soft); color: var(--fg); }
+#cues button.safety.now { border-left-color: var(--amber); background: rgba(255,194,51,0.1); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 0.78rem; }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+/* 待机：侧面图 */
+#room { width: 100%; aspect-ratio: 2.4; height: auto; border-radius: 12px; overflow: hidden; touch-action: none; cursor: ew-resize; }
+
+/* 认人：对话 */
+.chat { gap: 8px; max-height: 420px; overflow-y: auto; padding-right: 2px; }
+.chat li { display: grid; gap: 2px; padding: 9px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg2); font-size: 0.9rem; line-height: 1.55; max-width: 88%; justify-self: start; }
+.chat li.eve { justify-self: end; border-color: rgba(86,222,255,0.35); background: var(--eye-soft); }
+.chat li .who { font-size: 0.72rem; color: var(--muted); letter-spacing: 0.04em; }
+.chat li.eve .who { color: var(--eye); }
+.chat li.sys { justify-self: center; max-width: 100%; border: 0; background: transparent; color: var(--muted); font-size: 0.78rem; text-align: center; padding: 2px 8px; }
+.chat li .tag { color: var(--amber); }
+.chat:empty::before { content: "选一段，看伊芙怎么说。"; color: var(--muted); font-size: 0.86rem; }
+
+/* 放歌 */
+.mus-now { display: grid; grid-template-columns: minmax(0, 168px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 560px) { .mus-now { grid-template-columns: minmax(0, 1fr); } }
+#mus-cover { width: 100%; max-width: 168px; aspect-ratio: 1; height: auto; border-radius: 12px; background: var(--line); }
+.mus-meta { display: grid; gap: 10px; min-width: 0; }
+.mus-title { margin: 0; font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
+#mus-file, #mus-img { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-btn { display: inline-block; border-color: rgba(86,222,255,0.5); color: var(--fg); }
+.mus-meta .live:focus-within .file-btn { outline: 2px solid var(--eye); outline-offset: 2px; }
+#mus-bands { width: 100%; max-width: 320px; height: 44px; }
+
+/* 装扮：头盔、底座套 */
+.helm { display: grid; gap: 8px; }
+.helm .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.helm .row .vlabel { min-width: 3em; color: var(--muted); font-size: 0.78rem; }
+.helm button { font-size: 0.84rem; color: var(--fg2); background: var(--bg2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+.helm button:hover { color: var(--fg); border-color: var(--line2); }
+.helm button[aria-pressed="true"] { border-color: var(--eye); color: var(--eye); background: var(--eye-soft); }
+.helm button.swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--panel); outline: 1px solid rgba(255,255,255,0.15); }
+.helm button.swatch[aria-pressed="true"] { outline: 2px solid var(--eye); }
+
+/* 表情库 */
+.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.grid button { width: 100%; display: grid; gap: 4px; justify-items: center; padding: 6px 4px 8px; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.grid button:hover { border-color: var(--line2); }
+.grid canvas { width: 100%; max-width: 92px; aspect-ratio: 1; height: auto; border-radius: 8px; }
+.grid span { font-size: 0.76rem; color: var(--muted); }
+.grid button.now { border-color: var(--eye); background: var(--eye-soft); }
 .grid button.now span { color: var(--eye); }
 .grid button.safety span::after { content: ' · 安全'; color: var(--amber); }
-/* 互动：三张卡片（状态、人在哪、挂坠），窄屏一列 */
-.play { display: grid; gap: 14px; }
-.mus { display: grid; gap: 12px; }
-.mus-now { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 16px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
-@media (max-width: 560px) { .mus-now { grid-template-columns: minmax(0, 1fr); } }
-#mus-cover { width: 100%; max-width: 200px; aspect-ratio: 1; border-radius: 6px; background: var(--line); }
-.mus-meta { display: grid; gap: 10px; min-width: 0; }
-.mus-title { margin: 0; font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
-#mus-file, #mus-img { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.file-btn { cursor: pointer; display: inline-block; color: var(--fg); background: var(--panel); border: 1px solid var(--eye); border-radius: 6px; padding: 6px 12px; }
-.mus-meta .live:focus-within .file-btn { outline: 2px solid var(--eye); outline-offset: 2px; }
-.mus button:disabled { opacity: 0.4; cursor: default; }
-#mus-bands { width: 100%; max-width: 320px; height: 48px; }
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
-@media (max-width: 900px) { .cards { grid-template-columns: minmax(0, 1fr); } }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 10px; min-width: 0; }
-.card h3 { margin: 0; font-size: 1rem; font-weight: 500; }
-.card canvas { width: 100%; max-width: 300px; aspect-ratio: 1; height: auto; justify-self: center; touch-action: none; }
-#dial { cursor: pointer; }
-.card .live button { padding: 5px 10px; font-size: 0.9rem; }
-.card button:disabled { opacity: 0.4; cursor: default; }
-.say { min-height: 3.2em; }
-.cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 760px) { .cards.two { grid-template-columns: minmax(0, 1fr); } }
-#room { width: 100%; max-width: none; aspect-ratio: 2.4; touch-action: none; cursor: ew-resize; }
-.chat { gap: 8px; max-height: 360px; overflow-y: auto; }
-.chat li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); line-height: 1.55; font-size: 0.92rem; }
-.chat li.eve { border-color: color-mix(in srgb, var(--eye) 45%, var(--line)); background: color-mix(in srgb, var(--eye) 7%, var(--panel)); }
-.chat li .who { font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em; }
-.chat li.eve .who { color: var(--eye); }
-.chat li.sys { border-style: dashed; color: var(--muted); font-size: 0.82rem; }
-.chat li .tag { color: var(--amber); }
-/* 头盔：大球下面一排，按类分组 */
-.helm { display: grid; gap: 6px; }
-.helm .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.helm .row .vlabel { min-width: 2.6em; }
-.helm button { font-size: 0.85rem; padding: 4px 10px; }
-.helm button[aria-pressed="true"] { border-color: var(--eye); color: var(--eye); }
-.helm button.swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid transparent; outline: 1px solid rgba(128,128,128,0.35); }
-.helm button.swatch[aria-pressed="true"] { border-color: var(--bg, #fff); outline: 2px solid var(--eye); }
+
+/* 宽屏：整页不滚，面板自己滚（像一个 App） */
+@media (min-width: 861px) {
+  .panel { position: sticky; top: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 92px); }
+  .tab { overflow-y: auto; min-height: 0; flex: 1 1 auto; align-content: start; }
+  .ball { width: min(100%, calc(100vh - 150px)); justify-self: center; }
+  .tools { width: min(100%, calc(100vh - 150px)); justify-self: center; }
+}
+/* 窄屏：球在上面（随页面固定，矮一点），面板在下面 */
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .stage { position: sticky; top: 0; z-index: 3; background: var(--bg); padding-top: env(safe-area-inset-top, 0px); padding-bottom: 8px; }
+  .ball { width: min(100%, 34vh); justify-self: center; border-radius: 16px; }
+  .tools { justify-content: center; flex-wrap: nowrap; gap: 6px; }
+  .seg button { padding: 3px 9px; font-size: 0.8rem; }
+  .tools .toggles button { padding: 3px 9px; font-size: 0.8rem; }
+  .stats div { padding: 3px 8px; }
+  .top { padding-block: 12px 8px; }
+  .brand span { display: none; }
+  .tab { padding: 14px 14px 18px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; transition: none !important; } }
 </style>
 
-<div class="wrap">
-  <header>
-    <h1>伊芙球面预览</h1>
-    <p>整球 1830 颗灯珠，每一帧的颜色都由真正的固件代码（globe.c）算出来。拖动大球换角度看；大球下面能给它<b>戴头盔</b>（18 款，3D 多色打印；挂坠跟着换同款外壳）。往下翻：和它互动、放一首你自己的歌、表情库，点了都在大球上看。</p>
+<div class="app">
+  <header class="top">
+    <div class="brand"><h1>伊芙 · 球面预览</h1><span>1830 颗灯珠，每一帧都由真正的固件代码算出来</span></div>
+    <div class="stats" aria-label="读数">
+      <div><span>亮着</span><b id="r-lit">0</b></div>
+      <div><span>功耗</span><b id="r-w">0 W</b></div>
+      <div><span>上限</span><b id="r-cap">3 W</b></div>
+    </div>
   </header>
-  <div class="main">
-    <section class="stage">
-      <div class="ball" id="ball"><canvas id="cv" aria-label="伊芙球面灯效动画"></canvas></div>
-      <button type="button" class="mini" id="mini" hidden aria-label="回到上面的大球"><canvas id="mini-cv"></canvas></button>
-      <div class="views" role="group" aria-label="视角">
-        <button type="button" id="v-front" data-yaw="0" data-pitch="-8" aria-pressed="true">正面</button>
-        <button type="button" id="v-side" data-yaw="70" data-pitch="-8">侧面</button>
-        <button type="button" id="v-back" data-yaw="180" data-pitch="-8">背面</button>
-        <button type="button" id="v-top" data-yaw="0" data-pitch="-60">俯视</button>
-        <button type="button" id="v-dots" aria-pressed="false">显示灯珠位置</button>
-        <button type="button" id="v-cam" aria-pressed="false">显示摄像头位置</button>
-      </div>
-      <div class="helm" role="group" aria-label="头盔" id="helm"></div>
-      <div class="helm" role="group" aria-label="底座套" id="sleeve"></div>
-      <p class="note" id="helm-note">戴上头盔：整个球包住，正面只露眼睛这一条，被盖住的灯自动不点（球顶的感应芯片认出头盔）。18 款都是能直接 3D 多色打印的一整块、左右对称。</p>
-      <div class="readout">
-        <div><span>灯珠亮着</span><b id="r-lit">0</b></div>
-        <div><span>发光功耗</span><b id="r-w">0 W</b></div>
-        <div><span>上限</span><b id="r-cap">3 W</b></div>
+  <div class="layout">
+    <section class="stage" aria-label="大球">
+      <div class="ball" id="ball"><canvas id="cv" aria-label="伊芙球面灯效（拖动换角度）"></canvas></div>
+      <button type="button" class="mini" id="mini" hidden aria-label="回到大球"><canvas id="mini-cv"></canvas></button>
+      <div class="tools">
+        <div class="seg views" role="group" aria-label="视角">
+          <button type="button" id="v-front" data-yaw="0" data-pitch="-8" aria-pressed="true">正面</button>
+          <button type="button" id="v-side" data-yaw="70" data-pitch="-8">侧面</button>
+          <button type="button" id="v-back" data-yaw="180" data-pitch="-8">背面</button>
+          <button type="button" id="v-top" data-yaw="0" data-pitch="-60">俯视</button>
+        </div>
+        <div class="toggles">
+          <button type="button" id="v-dots" aria-pressed="false">灯珠位置</button>
+          <button type="button" id="v-cam" aria-pressed="false">摄像头</button>
+        </div>
       </div>
     </section>
-    <aside>
-      <div class="transport">
-        <button type="button" id="play" aria-label="暂停">暂停</button>
-        <input type="range" id="scrub" min="0" max="1" step="1" value="0" aria-label="时间">
-        <span class="time" id="time">0.0 s</span>
+
+    <section class="panel" aria-label="控制">
+      <nav class="tabs" role="tablist" aria-label="分页">
+        <button type="button" role="tab" data-tab="demo" aria-selected="true">演示</button>
+        <button type="button" role="tab" data-tab="play" aria-selected="false">互动</button>
+        <button type="button" role="tab" data-tab="near" aria-selected="false">待机</button>
+        <button type="button" role="tab" data-tab="talk" aria-selected="false">认人</button>
+        <button type="button" role="tab" data-tab="music" aria-selected="false">放歌</button>
+        <button type="button" role="tab" data-tab="dress" aria-selected="false">装扮</button>
+        <button type="button" role="tab" data-tab="lib" aria-selected="false">表情</button>
+      </nav>
+
+      <div class="tab" role="tabpanel" id="t-demo">
+        <div class="tab-head"><h2>一段完整的演示</h2><p>开机、听你说、回答、付款确认、放歌……点任意一步跳过去。</p></div>
+        <div class="transport">
+          <button type="button" id="play" aria-label="暂停">暂停</button>
+          <input type="range" id="scrub" min="0" max="1" step="1" value="0" aria-label="时间">
+          <span class="time" id="time">0.0 s</span>
+        </div>
+        <ol id="cues"></ol>
+        <div class="legend"><span><i style="background:var(--eye)"></i>平时的眼睛颜色</span><span><i style="background:var(--amber)"></i>安全颜色（等你确认）</span></div>
+        <details class="more"><summary>功耗怎么算</summary><p>按 WS2812B-2020 每个颜色通道全亮约 12 mA 估算，只算发光。只亮眼睛时上限 3 W；整球氛围灯和音乐跟着底座这会儿能给的电走，最多 13 W，超了程序整体调暗。</p></details>
       </div>
-      <ol id="cues"></ol>
-      <div class="legend"><span><i style="background:var(--eye)"></i>平时的眼睛颜色</span><span><i style="background:var(--amber)"></i>安全颜色（等你确认）</span></div>
-      <p class="note">功耗按 WS2812B-2020 每个颜色通道全亮约 12 mA 估算，只算发光，不含灯珠自身的静态电流。只亮眼睛时上限 3 W；整球氛围灯和音乐跟着底座这会儿能给的电走，最多 13 W（滑环能过的电和球里的发热限制），超了程序会整体调暗。</p>
-    </aside>
-  </div>
-  <section class="play" aria-labelledby="play-h">
-    <div class="lib-head">
-      <h2 id="play-h">试试和它互动</h2>
-      <p>下面三块和上面的大球连着：点了以后，球的表情、眼睛往哪看、球转向哪边、<b>碗沿那圈状态光</b>、底座上的挂坠都会跟着变。规则照搬球里主控程序（sphere_logic.c）和底座程序（base_logic.c）。</p>
-    </div>
-    <div class="cards">
-      <div class="card">
-        <h3>它现在在做什么</h3>
-        <div class="live" role="group" aria-label="状态" id="states">
-          <button type="button" id="s-boot">开机</button>
-          <button type="button" id="s-off">说「关机」</button>
-          <button type="button" id="s-cover">放歌（专辑封面）</button>
-          <button type="button" data-app="idle">平时</button>
-          <button type="button" data-app="listening">在听你说</button>
-          <button type="button" data-app="thinking">在想</button>
-          <button type="button" data-app="speaking">在回答</button>
-          <button type="button" data-app="confirm">付款等你确认</button>
-          <button type="button" data-app="error">连不上网</button>
-          <button type="button" data-app="setup">配网中</button>
-          <button type="button" data-app="sleep">没人，休息</button>
+
+      <div class="tab" role="tabpanel" id="t-play" hidden>
+        <div class="tab-head"><h2>和它互动</h2><p>规则照搬球里的主控程序和底座程序：表情、眼神、转身、碗沿灯一起变。</p></div>
+        <div class="block">
+          <p class="label">它在做什么</p>
+          <div class="live" role="group" aria-label="状态" id="states">
+            <button type="button" id="s-boot">开机</button>
+            <button type="button" data-app="idle">平时</button>
+            <button type="button" data-app="listening">在听</button>
+            <button type="button" data-app="thinking">在想</button>
+            <button type="button" data-app="speaking">在回答</button>
+            <button type="button" data-app="confirm">付款等确认</button>
+            <button type="button" data-app="sleep">没人，休息</button>
+            <button type="button" data-app="error">连不上网</button>
+            <button type="button" data-app="setup">配网中</button>
+            <button type="button" id="s-cover">放歌</button>
+            <button type="button" id="s-off">说「关机」</button>
+          </div>
+          <div class="live">
+            <button type="button" id="s-mute" aria-pressed="false">底座静音开关</button>
+            <button type="button" id="s-fp" disabled>按指纹</button>
+          </div>
+          <p class="say" id="s-note" aria-live="polite">点一个状态看看。</p>
         </div>
-        <div class="live">
-          <button type="button" id="s-mute" aria-pressed="false">底座静音开关</button>
-          <button type="button" id="s-fp" disabled>按底座右前方的指纹</button>
+        <div class="block">
+          <p class="label">人在哪 · 俯视</p>
+          <div class="split">
+            <canvas id="dial" aria-label="俯视图：点一下站到那里叫它，拖动人走来走去"></canvas>
+            <div style="display:grid;gap:10px;min-width:0">
+              <div class="live">
+                <button type="button" id="p-call">在这里叫它</button>
+                <button type="button" id="p-walk" aria-pressed="false">绕着走</button>
+                <button type="button" id="p-hide" aria-pressed="false">走开</button>
+              </div>
+              <p class="say" id="p-note" aria-live="polite">点圆外任意一点：站到那里叫它。拖动人：走动。</p>
+            </div>
+          </div>
         </div>
-        <p class="note say" id="s-note" aria-live="polite">点一个状态看看。</p>
+        <div class="block">
+          <p class="label">挂坠 · Ø40 mm</p>
+          <div class="split">
+            <canvas id="pend" aria-label="挂坠正面"></canvas>
+            <div style="display:grid;gap:10px;min-width:0">
+              <div class="live" role="group" aria-label="挂坠" id="pend-btns">
+                <button type="button" data-pend="charging" aria-pressed="true">底座上充电</button>
+                <button type="button" data-pend="charged">充满了</button>
+                <button type="button" data-pend="calm">戴着</button>
+                <button type="button" data-pend="happy">开心</button>
+                <button type="button" data-pend="sleepy">困</button>
+                <button type="button" data-pend="surprised">惊讶</button>
+              </div>
+              <div class="live" role="group" aria-label="挂坠在外面" id="pend-ev">
+                <button type="button" data-ev="wechat">来微信</button>
+                <button type="button" data-ev="left">往左</button>
+                <button type="button" data-ev="right">往右</button>
+                <button type="button" data-ev="arrive">到了</button>
+                <button type="button" data-ev="phone">手机落下</button>
+                <button type="button" data-ev="sos">长按报警</button>
+                <button type="button" data-ev="earphone" aria-pressed="false">插耳机</button>
+              </div>
+              <p class="say" id="pend-note" aria-live="polite"></p>
+            </div>
+          </div>
+          <details class="more"><summary>挂坠说明</summary><p>圆顶后面是 17×17 颗小灯，外面一圈 23 颗状态灯，和底座碗沿同一套状态色。整个圆顶就是按键。在底座上没充满时显示小电池；充满了就闭眼、盖被子睡觉。</p></details>
+        </div>
       </div>
-      <div class="card">
-        <h3>人在哪（从上往下看）</h3>
-        <canvas id="dial" aria-label="俯视图：点一下就是站在那里叫它，拖动人可以走来走去"></canvas>
-        <div class="live">
-          <button type="button" id="p-call">在这里叫它一声</button>
-          <button type="button" id="p-walk" aria-pressed="false">人绕着走</button>
-          <button type="button" id="p-hide" aria-pressed="false">人走开</button>
-        </div>
-        <p class="note say" id="p-note" aria-live="polite">点圆外任意一点：人站到那里叫它。拖动人：人走动。</p>
-      </div>
-      <div class="card">
-        <h3>挂坠（Ø40 mm，正面放大）</h3>
-        <canvas id="pend" aria-label="挂坠正面"></canvas>
-        <div class="live" role="group" aria-label="挂坠" id="pend-btns">
-          <button type="button" data-pend="charging" aria-pressed="true">放在底座上充电</button>
-          <button type="button" data-pend="charged">充满了</button>
-          <button type="button" data-pend="calm">戴着：平静</button>
-          <button type="button" data-pend="happy">开心</button>
-          <button type="button" data-pend="sleepy">困</button>
-          <button type="button" data-pend="surprised">惊讶</button>
-        </div>
-        <div class="live" role="group" aria-label="挂坠在外面" id="pend-ev">
-          <button type="button" data-ev="wechat">来微信</button>
-          <button type="button" data-ev="left">导航：往左</button>
-          <button type="button" data-ev="right">导航：往右</button>
-          <button type="button" data-ev="arrive">到了</button>
-          <button type="button" data-ev="phone">手机落下了</button>
-          <button type="button" data-ev="sos">按住圆顶 10 秒：报警</button>
-          <button type="button" data-ev="earphone" aria-pressed="false">插 USB-C 耳机</button>
-        </div>
-        <p class="note say" id="pend-note" aria-live="polite"></p>
-        <p class="note">圆顶后面是 17×17 颗小灯（1.6 mm 一颗），外面一圈 23 颗状态灯，和底座碗沿用同一套状态色。整个圆顶就是按键。在底座上没充满时显示小电池；充满了就闭上眼睛、盖上被子睡觉，暗暗的不显眼。戴着时底座上的槽是空的。</p>
-      </div>
-    </div>
-  </section>
-  <section class="play" aria-labelledby="near-h">
-    <div class="lib-head">
-      <h2 id="near-h">远近有别、认得人、懂分寸</h2>
-      <p>学 Apple HomeView 的三处。左边：人离伊芙多远，<b>大球的待机画面</b>就怎么变（时间是你电脑上的真实时间）。右边：大脑认出是谁以后怎么说话，点一段看对话，大球跟着说。</p>
-    </div>
-    <div class="cards two">
-      <div class="card">
-        <h3>待机：远处看大字，走近看细节</h3>
+
+      <div class="tab" role="tabpanel" id="t-near" hidden>
+        <div class="tab-head"><h2>远处看大字，走近看细节</h2><p>拖动小人改远近，看大球的待机画面怎么变。时间是你电脑上的真实时间。</p></div>
         <canvas id="room" aria-label="侧面图：左边是伊芙，拖动人改变远近"></canvas>
         <div class="live" role="group" aria-label="人离多远" id="near-btns">
           <button type="button" data-d="none">没人</button>
-          <button type="button" data-d="5">站在 5 米外</button>
+          <button type="button" data-d="5">5 米外</button>
           <button type="button" data-d="3">走到 3 米</button>
           <button type="button" data-d="1.5">走到跟前</button>
+          <button type="button" id="near-ev">＋ 25 分钟后的日程</button>
         </div>
-        <div class="live">
-          <button type="button" id="near-ev">加一个 25 分钟后的日程</button>
-        </div>
-        <p class="note say" id="near-note" aria-live="polite">点「没人」：伊芙休息，球上显示时钟。再拖动右边的小人，看画面怎么变。</p>
+        <p class="say" id="near-note" aria-live="polite">先点「没人」：伊芙休息，球上显示时钟。</p>
+        <details class="more"><summary>规则</summary><p>摄像头里人的框高占画面 45% 以上（约 3.5 米内）算「近」：时钟、气温、「小日历 + 还有几分钟」轮流；75% 以上（约 2 米）才醒。远处走过不叫醒。日程只显示分钟数，不显示是什么事。演示里字按白天亮度画，休息等待从 90 秒缩短成 4 秒。</p></details>
       </div>
-      <div class="card">
-        <h3>认人和分寸（大脑那边）</h3>
+
+      <div class="tab" role="tabpanel" id="t-talk" hidden>
+        <div class="tab-head"><h2>认得人，懂分寸</h2><p>大脑认出是谁以后怎么说话。点一段，大球跟着听和说。</p></div>
         <div class="live" role="group" aria-label="对话" id="talk-btns">
           <button type="button" data-sc="family">认出是妈妈</button>
           <button type="button" data-sc="guest">家里有客人</button>
-          <button type="button" data-sc="private">家人问主人的私事</button>
+          <button type="button" data-sc="private">家人问私事</button>
           <button type="button" data-sc="cold">主人感冒了</button>
         </div>
         <ol class="chat" id="chat" aria-live="polite"></ol>
-        <p class="note">声纹认人在服务器上跑（brain/eve/voiceprint.py、presence.py），这里按真实规则演一遍对话，回答的句子是示例。</p>
+        <details class="more"><summary>说明</summary><p>声纹认人在服务器上跑（brain/eve/voiceprint.py、presence.py），这里按真实规则演一遍，回答的句子是示例；真机上是大模型按同样规则自己说。</p></details>
       </div>
-    </div>
-  </section>
-  <section class="play" aria-labelledby="mus-h">
-    <div class="lib-head">
-      <h2 id="mus-h">放一首你自己的歌</h2>
-      <p>选一首手机或电脑里的歌（mp3、m4a、flac 都行，可以一次选好几首）。网页读出歌里自带的<b>专辑封面</b>，真的放出声音，用这首歌此刻的声音驱动上面的大球：整球是封面颜色化成的一片海，封面浮在上面慢慢绕着转，跟着节拍轻轻一亮。算法和球里的固件（globe.c）一样。歌只在你的浏览器里播放，不会上传。</p>
-    </div>
-    <div class="mus">
-      <div class="mus-now">
-        <canvas id="mus-cover" width="240" height="240" aria-label="专辑封面"></canvas>
-        <div class="mus-meta">
-          <p class="mus-title" id="mus-title">还没放歌</p>
-          <p class="note" id="mus-artist">选一首歌，或者先听听示例</p>
-          <div class="live" role="group" aria-label="放歌">
-            <label class="file-btn" for="mus-file">选歌…</label>
-            <input type="file" id="mus-file" accept="audio/*,.mp3,.m4a,.flac,.aac,.wav,.ogg" multiple>
-            <label class="file-btn" for="mus-img">只换封面…</label>
-            <input type="file" id="mus-img" accept="image/*">
-            <button type="button" id="mus-demo">听示例</button>
-            <button type="button" id="mus-tap" disabled>跟着拍子点</button>
-            <button type="button" id="mus-pause" disabled>暂停</button>
-            <button type="button" id="mus-next" disabled>下一首</button>
-            <button type="button" id="mus-stop" disabled>不放了</button>
+
+      <div class="tab" role="tabpanel" id="t-music" hidden>
+        <div class="tab-head"><h2>放一首你自己的歌</h2><p>读出歌里的专辑封面，真的放出声音，整球化成封面颜色的海，跟着节拍亮。歌不会上传。</p></div>
+        <div class="mus-now">
+          <canvas id="mus-cover" width="240" height="240" aria-label="专辑封面"></canvas>
+          <div class="mus-meta">
+            <p class="mus-title" id="mus-title">还没放歌</p>
+            <p class="note" id="mus-artist">选一首歌，或者先听听示例</p>
+            <div class="live" role="group" aria-label="放歌">
+              <label class="file-btn" for="mus-file">选歌…</label>
+              <input type="file" id="mus-file" accept="audio/*,.mp3,.m4a,.flac,.aac,.wav,.ogg" multiple>
+              <label class="file-btn" for="mus-img">只换封面…</label>
+              <input type="file" id="mus-img" accept="image/*">
+              <button type="button" id="mus-demo">听示例</button>
+              <button type="button" id="mus-tap" disabled>跟着拍子点</button>
+              <button type="button" id="mus-pause" disabled>暂停</button>
+              <button type="button" id="mus-next" disabled>下一首</button>
+              <button type="button" id="mus-stop" disabled>不放了</button>
+            </div>
+            <canvas id="mus-bands" width="320" height="48" aria-label="此刻的频谱"></canvas>
           </div>
-          <canvas id="mus-bands" width="320" height="48" aria-label="此刻的频谱（8 段，低音在左）"></canvas>
-          <p class="note say" id="mus-note" aria-live="polite">示例是网页现场合成的两段小曲，配两张自己画的封面（落日海面、青色底上的圆），不是别人的歌。</p>
-          <p class="note">歌在酷我、QQ 音乐这些 App 里（下载的是加密的 .kwm、.mflac 等，浏览器放不了）：歌在 App 里照常放，这里点「只换封面」选一张封面图（App 播放页截个图就行，也可以直接粘贴截图）。网页听不到 App 的声音，球按模拟的节拍动；跟着歌的鼓点点几下「跟着拍子点」，它就按这首歌的快慢跳。</p>
         </div>
+        <p class="say" id="mus-note" aria-live="polite">示例是网页现场合成的两段小曲，配两张自己画的封面。</p>
+        <details class="more"><summary>App 里的加密歌曲怎么办</summary><p>酷我、QQ 音乐下载的是加密文件，浏览器放不了：歌在 App 里照常放，这里点「只换封面」选一张封面截图。网页听不到 App 的声音，球按模拟的节拍动；跟着鼓点点几下「跟着拍子点」，它就按这首歌的快慢跳。</p></details>
       </div>
-    </div>
-  </section>
-  <section class="library" aria-labelledby="lib-h">
-    <div class="lib-head">
-      <h2 id="lib-h">表情库</h2>
-      <p>点任意一个表情，上面的球会从现在的表情<b>连续变形</b>过去：眼睛的形状、位置、眼皮一起慢慢变，不是两张图切换。可以一个接一个点，看任意两个之间怎么变。前面带 emoji 的是大脑聊天时自己会挑的表情（回答最前面放这个 emoji，球就换成这个表情）；没带的是球自己在特定时候用的（在听、睡着、说话的嘴型等）。</p>
-      <div class="live" role="group" aria-label="实时">
-        <button type="button" id="l-blink">眨眼</button>
-        <button type="button" id="l-talk" aria-pressed="false">说话</button>
-        <button type="button" id="l-left">往左看</button>
-        <button type="button" id="l-right">往右看</button>
-        <button type="button" id="l-center">看正前方</button>
-        <button type="button" id="l-up">往上看</button>
-        <button type="button" id="l-down">往下看</button>
-        <button type="button" id="l-tour" aria-pressed="false">自动轮播</button>
-        <button type="button" id="l-back">回到演示</button>
+
+      <div class="tab" role="tabpanel" id="t-dress" hidden>
+        <div class="tab-head"><h2>给它穿戴</h2><p>18 款头盔（挂坠跟着换同款外壳），4 种材质的底座套。拖动大球转着看。</p></div>
+        <div class="helm" role="group" aria-label="头盔" id="helm"></div>
+        <div class="helm" role="group" aria-label="底座套" id="sleeve"></div>
+        <p class="say" id="helm-note">戴上头盔：正面只露眼睛这一条，被盖住的灯自动不点（球顶的感应芯片认出头盔）。</p>
       </div>
-    </div>
-    <ul class="grid" id="lib"></ul>
-  </section>
+
+      <div class="tab" role="tabpanel" id="t-lib" hidden>
+        <div class="tab-head"><h2>表情库</h2><p>点任意一个，球从现在的表情连续变形过去。带 emoji 的是大脑聊天时会挑的。</p></div>
+        <div class="live" role="group" aria-label="实时">
+          <button type="button" id="l-blink">眨眼</button>
+          <button type="button" id="l-talk" aria-pressed="false">说话</button>
+          <button type="button" id="l-left">往左看</button>
+          <button type="button" id="l-right">往右看</button>
+          <button type="button" id="l-up">往上看</button>
+          <button type="button" id="l-down">往下看</button>
+          <button type="button" id="l-center">看前面</button>
+          <button type="button" id="l-tour" aria-pressed="false">自动轮播</button>
+          <button type="button" id="l-back" hidden>回到演示</button>
+        </div>
+        <ul class="grid" id="lib"></ul>
+      </div>
+    </section>
+  </div>
 </div>
+<script>
+(() => {                                                  // 分页：一次只看一页；点「演示」回到时间线
+  const tabs = [...document.querySelectorAll('.tabs [role="tab"]')];
+  const show = name => {
+    tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+    document.querySelectorAll('.tab').forEach(p => { p.hidden = p.id !== 't-' + name; });
+    try { localStorage.setItem('eve-tab', name); } catch (e) {}
+  };
+  tabs.forEach(t => t.addEventListener('click', () => {
+    show(t.dataset.tab);
+    if (t.dataset.tab === 'demo') document.getElementById('l-back').click();
+  }));
+  let saved = null;
+  try { saved = localStorage.getItem('eve-tab'); } catch (e) {}
+  if (saved && saved !== 'demo' && tabs.some(t => t.dataset.tab === saved)) show(saved);
+})();
+</script>
 
 <script>/*FACE_ENGINE*/</script>
 <script>window.FACE_DATA = /*FACE_DATA*/;</script>
