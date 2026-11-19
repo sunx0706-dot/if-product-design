@@ -407,7 +407,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 <script>/*FACE_ENGINE*/</script>
 <script>window.FACE_DATA = /*FACE_DATA*/;</script>
 <script>window.MINI = /*MINI_DATA*/; window.FACE_EMOJI = /*FACE_EMOJI*/;</script>
-<script>window.PHOTO_FRAMES = /*PHOTO_FRAMES*/;</script>
+<script>window.PHOTO_FRAMES = /*PHOTO_FRAMES*/; window.PHOTO_LAYERS = /*PHOTO_LAYERS*/;</script>
 <script>/*GLOBE_DATA*/</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -766,10 +766,35 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     return im;
   }
   PHOTO.list.forEach(f => { if (f.pitch === -8) photoImg(f.name); });             // 平视那一圈先全部载入，转起来不等
+  // 穿戴层（tools/render_preview_layers.py）：每款头盔连同挂坠外壳、每种底座套（浅灰，网页上色）各一层，往下看 8°、每 30° 一张
+  const LAYERS = window.PHOTO_LAYERS || null;
+  const hasLayer = (kind, key) => !!(LAYERS && key && (LAYERS[kind] || []).includes(key));
+  const snap = (a, st) => ((Math.round(a / st) * st) % 360 + 360) % 360;
+  function layerImg(prefix, key, yaw) { return photoImg(`${prefix}_${key}_${String(snap(yaw, LAYERS.step)).padStart(3, '0')}`); }
+  const tintCache = new Map();
+  function tinted(im, hex) {                                          // 浅灰的底座套层 × 选的颜色（保留布纹明暗）
+    const k = im.src + hex;
+    let c = tintCache.get(k);
+    if (c) return c;
+    if (tintCache.size > 24) tintCache.clear();
+    c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const g = c.getContext('2d');
+    g.drawImage(im, 0, 0);
+    g.globalCompositeOperation = 'multiply';
+    const n = parseInt(hex.slice(1), 16), up = v => Math.min(255, Math.round(v * 1.55));
+    g.fillStyle = `rgb(${up(n >> 16)},${up((n >> 8) & 255)},${up(n & 255)})`; g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(im, 0, 0);
+    tintCache.set(k, c);
+    return c;
+  }
   function photoFrame(view, opts) {
-    if (PHOTO.off || !PHOTO.list.length || (opts.zoom || 1) !== 1 || opts.sleeve) return null;   // 表情库小图、穿底座套时用原来的画法
-    const pitch = PHOTO.pitches.reduce((a, b) => Math.abs(b - view.pitch) < Math.abs(a - view.pitch) ? b : a);
-    const yaw = ((view.yaw % 360) + 360) % 360;
+    if (PHOTO.off || !PHOTO.list.length || (opts.zoom || 1) !== 1) return null;   // 表情库小图用原来的画法
+    const dressed = !!(opts.helmKey || opts.sleeve);
+    if (opts.helmKey && !hasLayer('helm', opts.helmKey)) return null;             // 没有这一款的照片层：用原来的画法
+    if (opts.sleeve && !hasLayer('sleeve', opts.sleeve.mat)) return null;
+    const pitch = dressed ? LAYERS.pitch : PHOTO.pitches.reduce((a, b) => Math.abs(b - view.pitch) < Math.abs(a - view.pitch) ? b : a);
+    const yaw = dressed ? snap(view.yaw, LAYERS.step) : ((view.yaw % 360) + 360) % 360;   // 穿戴时每 30° 一张
     let best = null, bd = 1e9;
     for (const f of PHOTO.list) {
       if (f.pitch !== pitch) continue;
@@ -777,7 +802,17 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
       if (d < bd) { bd = d; best = f; }
     }
     const im = best && photoImg(best.name);
-    return im && im.complete && im.naturalWidth ? { f: best, im } : null;
+    if (!(im && im.complete && im.naturalWidth)) return null;
+    const out = { f: best, im };
+    if (opts.helmKey) {                                               // 头盔跟着球转：取「看的角度 − 球转过的角度」那一张
+      out.helm = layerImg('h', opts.helmKey, best.yaw - (opts.spin || 0));
+      if (!(out.helm.complete && out.helm.naturalWidth)) return null;
+    }
+    if (opts.sleeve) {
+      out.sleeve = layerImg('s', opts.sleeve.mat, best.yaw);
+      if (!(out.sleeve.complete && out.sleeve.naturalWidth)) return null;
+    }
+    return out;
   }
 
   function drawBall(c, glowC, W, src, full, view, opts) {
@@ -913,7 +948,11 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     }
     // 头盔（演示页：盖在球上、跟着球转；在底座之前画，碗沿挡住的地方自然挡住）
     ctx.globalCompositeOperation = 'source-over';
-    if (opts.overlay) opts.overlay(ctx, W, R, cx, cy, yaw, pitch, opts.spin || 0);
+    if (ph && (ph.helm || ph.sleeve)) {                               // 照片层：底座套（按选的颜色上色）、头盔
+      const ls = R / LAYERS.r, lx = cx - LAYERS.cx * ls, ly = cy - LAYERS.cy * ls, lw = LAYERS.size * ls;
+      if (ph.sleeve) ctx.drawImage(tinted(ph.sleeve, (SLEEVE_COLS.find(c => c[0] === opts.sleeve.col) || SLEEVE_COLS[0])[1]), lx, ly, lw, lw);
+      if (ph.helm) ctx.drawImage(ph.helm, lx, ly, lw, lw);
+    } else if (opts.overlay) opts.overlay(ctx, W, R, cx, cy, yaw, pitch, opts.spin || 0);
     // 底座：白陶瓷的碗（外形和 3D 模型一样，逐像素算光影）+ 正面的挂坠
     const bimg = baseImage(W, R, cx, cy, pitch, opts.fast ? 0.5 : 1);
     if (!ph) ctx.drawImage(bimg, 0, 0, W, W);                   // 照片模式：底座照片里已经有了，这里只借它的几何画碗沿光
@@ -1200,7 +1239,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
       if (SIM.eyes < 0.999) for (let i = 0; i < src.length; i++) src[i] *= SIM.eyes;     // 睡着：眼睛慢慢灭
       src = stbyLayer(src);                                                              // 休息时：时钟 + 天气（按远近换）
     }
-    const extra = { spin: live ? SIM.ball : 0, rim: rimState(), sleeve: SLV.mat ? SLV : null, pend: pendFace === 'charging' ? 'charge' : pendFace === 'charged' ? 'charged' : 'away' };
+    const extra = { spin: live ? SIM.ball : 0, rim: rimState(), helmKey: HELM.key || '', sleeve: SLV.mat ? SLV : null, pend: pendFace === 'charging' ? 'charge' : pendFace === 'charged' ? 'charged' : 'away' };
     if (HELM.key) {                                                     // 戴着头盔：被盖住的灯不点（和固件 helmet_where 一样）
       const out = HELM.out;
       for (let i = 0; i < N * 3; i++) out[i] = src[i] * HELM.mask[(i / 3) | 0];

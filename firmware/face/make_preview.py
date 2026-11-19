@@ -24,6 +24,8 @@ page = page.replace('/*FACE_EMOJI*/', json.dumps(faces.EMOJI, ensure_ascii=False
 # 照片级底图（tools/render_preview_frames.py → static-html/pframes/）：没有就用网页自己画的球
 pf = ROOT / 'static-html' / 'pframes' / 'frames.json'
 page = page.replace('/*PHOTO_FRAMES*/', pf.read_text(encoding='utf-8') if pf.exists() else 'null')
+pl = ROOT / 'static-html' / 'pframes' / 'layers.json'                # 穿戴层（tools/render_preview_layers.py）
+page = page.replace('/*PHOTO_LAYERS*/', pl.read_text(encoding='utf-8') if pl.exists() else 'null')
 (HERE / 'preview' / 'globe_body.html').write_text(page, encoding='utf-8')          # 不带外壳（发布成网页用）
 (HERE / 'preview' / 'globe.html').write_text(
     '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'
