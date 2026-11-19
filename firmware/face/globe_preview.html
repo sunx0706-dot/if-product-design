@@ -57,6 +57,13 @@ canvas { display: block; width: 100%; height: 100%; }
   box-shadow: 0 12px 30px rgba(0,0,0,0.5); cursor: pointer; background: none; }
 .mini[hidden], [hidden] { display: none !important; }
 
+.cap { position: absolute; left: 14px; top: 14px; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 999px;
+  background: rgba(10,12,15,0.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08);
+  font-size: 0.82rem; color: var(--fg); pointer-events: none; max-width: calc(100% - 28px); }
+.cap i { width: 7px; height: 7px; border-radius: 50%; background: var(--cap, var(--eye)); box-shadow: 0 0 10px var(--cap, var(--eye)); flex: none; }
+.cap span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hint { position: absolute; right: 14px; bottom: 12px; font-size: 0.72rem; color: rgba(255,255,255,0.32); pointer-events: none; }
+.ball { background: #0b0d10; }
 /* 通用按钮：小胶囊 */
 .chip, .live button, .tools .toggles button, .file-btn { font-size: 0.86rem; color: var(--fg2); background: var(--bg2); border: 1px solid var(--line); border-radius: 999px;
   padding: 5px 12px; cursor: pointer; line-height: 1.4; transition: border-color .15s, color .15s, background .15s; }
@@ -90,7 +97,7 @@ details.more[open] summary::before { content: "－"; }
 details.more p { margin: 8px 0 0; line-height: 1.7; }
 .split { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 1100px) { .split { grid-template-columns: minmax(0, 1fr); } }
-.split > canvas { max-width: 240px; aspect-ratio: 1; height: auto; justify-self: center; touch-action: none; }
+.split > canvas { max-width: 240px; aspect-ratio: 1; height: auto; justify-self: center; touch-action: none; border-radius: 14px; }
 #dial { cursor: pointer; }
 
 /* 演示：时间线 */
@@ -186,7 +193,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   </header>
   <div class="layout">
     <section class="stage" aria-label="大球">
-      <div class="ball" id="ball"><canvas id="cv" aria-label="伊芙球面灯效（拖动换角度）"></canvas></div>
+      <div class="ball" id="ball"><canvas id="cv" aria-label="伊芙球面灯效（拖动换角度）"></canvas><div class="cap" id="cap" aria-live="polite"><i></i><span>演示</span></div><div class="hint">拖动转着看</div></div>
       <button type="button" class="mini" id="mini" hidden aria-label="回到大球"><canvas id="mini-cv"></canvas></button>
       <div class="tools">
         <div class="seg views" role="group" aria-label="视角">
@@ -302,7 +309,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
           <button type="button" id="near-ev">＋ 25 分钟后的日程</button>
         </div>
         <p class="say" id="near-note" aria-live="polite">先点「没人」：伊芙休息，球上显示时钟。</p>
-        <details class="more"><summary>规则</summary><p>摄像头里人的框高占画面 45% 以上（约 3.5 米内）算「近」：时钟、气温、「小日历 + 还有几分钟」轮流；75% 以上（约 2 米）才醒。远处走过不叫醒。日程只显示分钟数，不显示是什么事。演示里字按白天亮度画，休息等待从 90 秒缩短成 4 秒。</p></details>
+        <details class="more"><summary>规则</summary><p>摄像头里人的框高占画面 45% 以上（约 3.5 米内）算「近」：时钟、气温、「小日历 + 还有几分钟」轮流；75% 以上（约 2 米）才醒。远处走过不叫醒。日程只显示分钟数，不显示是什么事。演示里字按白天亮度画，休息前的 90 秒等待缩短了。</p></details>
       </div>
 
       <div class="tab" role="tabpanel" id="t-talk" hidden>
@@ -375,13 +382,11 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     document.querySelectorAll('.tab').forEach(p => { p.hidden = p.id !== 't-' + name; });
     try { localStorage.setItem('eve-tab', name); } catch (e) {}
   };
-  tabs.forEach(t => t.addEventListener('click', () => {
-    show(t.dataset.tab);
-    if (t.dataset.tab === 'demo') document.getElementById('l-back').click();
-  }));
+  const go = name => { show(name); if (window.EVE_DEMO) window.EVE_DEMO.scene(name); };
+  tabs.forEach(t => t.addEventListener('click', () => go(t.dataset.tab)));
   let saved = null;
   try { saved = localStorage.getItem('eve-tab'); } catch (e) {}
-  if (saved && saved !== 'demo' && tabs.some(t => t.dataset.tab === saved)) show(saved);
+  if (saved && saved !== 'demo' && tabs.some(t => t.dataset.tab === saved)) window.addEventListener('eve-ready', () => setTimeout(() => go(saved), 300), { once: true });
 })();
 </script>
 
@@ -731,12 +736,18 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     };
     // 摄影棚背景 + 地上的影子（地面 = 底脚下沿）+ 底脚缝里的待机光照在桌面上
     ctx.globalCompositeOperation = 'source-over';
-    const bg = ctx.createLinearGradient(0, 0, 0, W);
-    bg.addColorStop(0, '#e9ebee');
-    bg.addColorStop(0.62, '#f4f5f6');
-    bg.addColorStop(1, '#d9dce0');
+    const bg = ctx.createRadialGradient(cx, cy - R * 0.1, R * 0.2, cx, cy, W * 0.78);   // 夜里的客厅：球后面一团柔光，四周暗下去
+    bg.addColorStop(0, '#2b3038');
+    bg.addColorStop(0.45, '#1a1e24');
+    bg.addColorStop(1, '#0b0d10');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, W);
+    if (pitch < 0) {                                  // 桌面：比墙亮一点的一片
+      const fy0 = cy - rot(0, BASE.floor, 0)[1] * R;
+      const tg = ctx.createLinearGradient(0, fy0 - R * 0.05, 0, W);
+      tg.addColorStop(0, 'rgba(255,255,255,0.035)'); tg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = tg; ctx.fillRect(0, fy0 - R * 0.05, W, W);
+    }
     if (pitch < 0) {
       const fy = cy - rot(0, BASE.floor, 0)[1] * R, flat = Math.sin(-pitch * Math.PI / 180);
       const blob = (r, stops) => {
@@ -745,10 +756,10 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
         ctx.save(); ctx.translate(cx, fy); ctx.scale(1, flat); ctx.fillStyle = g;
         ctx.beginPath(); ctx.arc(0, 0, r * R, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       };
-      blob(1.35, [[0, 'rgba(20,24,30,0.3)'], [1, 'rgba(20,24,30,0)']]);                       // 大片柔影
-      blob(0.82, [[0.6, 'rgba(14,16,20,0.75)'], [1, 'rgba(14,16,20,0)']]);                    // 贴地的深影
+      blob(1.35, [[0, 'rgba(0,0,0,0.45)'], [1, 'rgba(0,0,0,0)']]);                       // 大片柔影
+      blob(0.82, [[0.6, 'rgba(0,0,0,0.8)'], [1, 'rgba(0,0,0,0)']]);                    // 贴地的深影
       ctx.globalCompositeOperation = 'lighter';
-      blob(0.95, [[0.55, 'rgba(86,222,255,0.3)'], [1, 'rgba(86,222,255,0)']]);               // 待机光
+      blob(1.05, [[0.5, 'rgba(86,222,255,0.42)'], [1, 'rgba(86,222,255,0)']]);               // 待机光
       ctx.globalCompositeOperation = 'source-over';
     }
     // 熏黑球壳
@@ -2040,7 +2051,9 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     if (pend.width !== w || pend.height !== w) pend.width = pend.height = w;
     const skin = HELM.key && PSKIN.cache[HELM.key];                     // 大球选了头盔：挂坠套上对应的外壳
     const c = pend.getContext('2d'), k = w / 2 / (skin ? Math.max(23, skin.top + 1.5) : 21);   // 1 mm = k 像素
-    c.fillStyle = '#e9ebee'; c.fillRect(0, 0, w, w);
+    const bgp = c.createRadialGradient(w / 2, w / 2, w * 0.15, w / 2, w / 2, w * 0.75);   // 和大球一样的夜色背景
+    bgp.addColorStop(0, '#262b32'); bgp.addColorStop(1, '#0e1014');
+    c.fillStyle = bgp; c.fillRect(0, 0, w, w);
     const C = w / 2 + (pendMotorOn() ? Math.sin(performance.now() * 0.9) * 0.35 * k : 0);   // 马达在震：整个挂坠微微抖
     const sh = c.createRadialGradient(C, C + k, 17 * k, C, C + k * 1.5, 21 * k);
     sh.addColorStop(0, 'rgba(0,0,0,0.25)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
@@ -2226,7 +2239,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
       STBY.sleepAt = 0;
       if (!SIM.asleep && SIM.app === 'idle' && !SIM.confirm && (m == null || m > WAKE_D)) {
         SIM.asleep = true; markState();
-        nearNote.textContent = m == null ? '没人了：伊芙去休息，球上显示时钟（真机是 90 秒后，这里缩短成 4 秒）。' : '人在远处、没说话：伊芙照样去休息，远处看得到大字时钟（真机 90 秒，这里 4 秒）。';
+        nearNote.textContent = m == null ? '没人了：伊芙去休息，球上显示时钟（真机是 90 秒后，这里缩短了）。' : '人在远处、没说话：伊芙照样去休息，远处看得到大字时钟（真机 90 秒，这里缩短了）。';
       }
     }
   }
@@ -2326,15 +2339,15 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     if (m == null) {
       SIM.person.shown = false; SIM.person.m = null; SIM.walking = false;
       hideBtn.setAttribute('aria-pressed', 'true'); walkBtn.setAttribute('aria-pressed', 'false');
-      if (!SIM.asleep) { setApp('idle'); STBY.sleepAt = SIM.now + 4000; }
-      nearNote.textContent = SIM.asleep ? '没人：伊芙在休息，球上是时钟和天气，眼睛退下去了。' : '人走开了：4 秒后伊芙去休息（真机是 90 秒）。';
+      if (!SIM.asleep) { setApp('idle'); STBY.sleepAt = SIM.now + 1500; }
+      nearNote.textContent = SIM.asleep ? '没人：伊芙在休息，球上是时钟和天气，眼睛退下去了。' : '人走开了：伊芙马上去休息（真机是 90 秒后）。';
     } else {
       const was = personM();
       SIM.person.shown = true; SIM.person.m = m; SIM.person.az = 0; SIM.walking = false;
       SIM.person.d = 1.45 + 0.8 * (Math.min(m, ROOM_MAX) - 0.5) / (ROOM_MAX - 0.5);
       hideBtn.setAttribute('aria-pressed', 'false'); walkBtn.setAttribute('aria-pressed', 'false');
       if (m > WAKE_D) {
-        if (!SIM.asleep && !STBY.sleepAt) { setApp('idle'); STBY.sleepAt = SIM.now + 4000; }
+        if (!SIM.asleep && !STBY.sleepAt) { setApp('idle'); STBY.sleepAt = SIM.now + 1500; }
         nearNote.textContent = sizeAt(m) >= NEAR_SIZE
           ? `走近到 ${m.toFixed(1)} 米：近处的样子，时钟、气温${nextMin() >= 0 ? '、「小日历 + 还有几分钟」' : ''}轮流（12 秒一轮）。还没醒，不打扰你。`
           : `${m.toFixed(1)} 米外：远处走过不叫醒她。球上只有时钟，字亮 35%、天气淡一半，远远一眼看清几点。`;
@@ -2342,7 +2355,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
         STBY.sleepAt = 0;
         nearNote.textContent = `走到 ${m.toFixed(1)} 米跟前：醒过来，眼睛看着你（摄像头里人的框高过了画面的 75%）。`;
       }
-      if (was != null && was <= WAKE_D && m > WAKE_D) STBY.sleepAt = SIM.now + 4000;
+      if (was != null && was <= WAKE_D && m > WAKE_D) STBY.sleepAt = SIM.now + 1500;
     }
     markState();
   }
@@ -2428,6 +2441,62 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     step();
   }));
 
+  // ---------- 分页 = 场景：点进哪一页，大球就切到那一页该有的样子（上一页的状态不带过来） ----------
+  const capEl = document.getElementById('cap');
+  let capLast = '';
+  const APP_CN = { idle: '醒着 · 平时', listening: '在听你说', thinking: '在想', speaking: '在回答', error: '连不上网', setup: '配网中' };
+  function caption() {
+    let txt, col = 'var(--eye)';
+    if (!live && !MUS.on) {
+      const tt = f / FPS; let cur = 0;
+      G.cues.forEach(([ct], i) => { if (tt >= ct) cur = i; });
+      txt = '演示 · ' + G.cues[cur][1].split(/[：:]/)[0];
+      if (G.cues[cur][1].includes('琥珀')) col = 'var(--amber)';
+    } else if (MUS.on && !live) txt = '放歌';
+    else if (SIM.confirm) { txt = '等你按指纹确认'; col = 'var(--amber)'; }
+    else if (SIM.app === 'error') { txt = '连不上网'; col = '#ff3d8b'; }
+    else if (SIM.muted) { txt = '静音（麦克风断电）'; col = '#ff4d4d'; }
+    else if (SIM.asleep) {
+      const m = personM();
+      txt = m == null ? '休息 · 没人 · 大字时钟' : sizeAt(m) >= NEAR_SIZE ? `休息 · 有人在 ${m.toFixed(1)} 米 · 时钟/气温/日程轮流` : `休息 · 有人在 ${m.toFixed(1)} 米外 · 大字时钟`;
+      col = '#8fa6b8';
+    } else {
+      txt = (MUS.on ? '放歌 · ' : '') + (APP_CN[SIM.app] || '醒着');
+      if (HELM.key) { const h = HELM.list.find(x => x.key === HELM.key); if (h) txt += ' · 戴着' + h.name; }
+    }
+    const key = txt + col;
+    if (key === capLast) return;
+    capLast = key;
+    capEl.lastChild.textContent = txt;
+    capEl.style.setProperty('--cap', col);
+  }
+  function awakeFront() {
+    startLive();
+    clearTimeout(chatTimer);
+    Object.assign(SIM, { asleep: false, confirm: false, walking: false, speakFace: 'calm' });
+    SIM.person.shown = true; SIM.person.az = 0; SIM.person.d = 1.8; SIM.person.m = null;
+    STBY.sleepAt = 0;
+    setApp('idle');
+    hideBtn.setAttribute('aria-pressed', 'false'); walkBtn.setAttribute('aria-pressed', 'false');
+    markState();
+  }
+  window.EVE_DEMO = {
+    scene(name) {
+      if (name === 'demo') { if (live || !playing) document.getElementById('l-back').click(); return; }
+      if (name === 'music') { if (live && SIM.asleep) { SIM.asleep = false; markState(); } return; }
+      awakeFront();
+      if (name === 'near') {
+        setPersonM(null); SIM.asleep = true; STBY.sleepAt = 0; markState();
+        nearNote.textContent = '没人：伊芙在休息，眼睛退下去，球上是时钟和天气。拖动小人走近看看。';
+      } else if (name === 'talk') {
+        if (!chat.children.length) document.querySelector('#talk-btns button[data-sc="family"]').click();
+      } else if (name === 'play') {
+        sNote.textContent = '醒着，看着站在正前方的你。点一个状态，或者在俯视图里换个位置叫它。';
+      }
+    },
+  };
+  window.dispatchEvent(new Event('eve-ready'));
+
   function loop(now, fallback) {
     lastLoop = performance.now();
     const dt = Math.max(0, Math.min(500, now - last)); last = now;   // 按真实时间走：网页卡的时候也不会把变形拖慢
@@ -2463,6 +2532,7 @@ ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     drawDial();
     drawPend();
     drawRoom();
+    caption();
     if (!fallback) requestAnimationFrame(loop);
   }
   setInterval(() => { if (performance.now() - lastLoop > 120) loop(performance.now(), true); }, 33);
