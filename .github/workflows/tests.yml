@@ -39,6 +39,7 @@ jobs:
           python tools/build_face_data.py
           python tools/gen_pendant_fw.py
           sh firmware/eye-test-board/sync.sh
+          (cd firmware/base/base-board && sh ./sync.sh)
           git diff --exit-code -- firmware
       - name: 底座、联网、挂坠、球、表情
         run: |
